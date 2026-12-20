@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="DriveRadar Radar Findings placeholder">
+  <rect width="1200" height="675" fill="#0D0D10"/>
+  <rect x="24" y="24" width="1152" height="627" fill="#121217" stroke="#2B2B35" stroke-width="2"/>
+  <text x="60" y="86" fill="#F4F4F5" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="4">DRIVERADAR</text>
+  <text x="60" y="140" fill="#FFE200" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700">Radar Findings — placeholder screenshot</text>
+  <text x="60" y="176" fill="#8D8D9B" font-family="Segoe UI, Arial, sans-serif" font-size="16">Duplicate clusters · protected unique Collect assets · read-only trims/collisions · single-copy risk folders</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="60" y="210" width="240" height="96" fill="#16161C" stroke="#2B2B35"/>
+    <text x="78" y="236" fill="#8D8D9B" font-size="12">DUPLICATE CLUSTERS</text>
+    <text x="78" y="280" fill="#FFE200" font-family="Consolas, monospace" font-size="30" font-weight="700">12</text>
+    <rect x="312" y="210" width="240" height="96" fill="#16161C" stroke="#2B2B35"/>
+    <text x="330" y="236" fill="#8D8D9B" font-size="12">RECLAIMABLE</text>
+    <text x="330" y="280" fill="#00E5C0" font-family="Consolas, monospace" font-size="30" font-weight="700">1.84 TB</text>
+    <rect x="564" y="210" width="240" height="96" fill="#16161C" stroke="#2B2B35"/>
+    <text x="582" y="236" fill="#8D8D9B" font-size="12">PROTECTED COLLECT</text>
+    <text x="582" y="280" fill="#00E5C0" font-family="Consolas, monospace" font-size="30" font-weight="700">37</text>
+    <rect x="816" y="210" width="240" height="96" fill="#16161C" stroke="#2B2B35"/>
+    <text x="834" y="236" fill="#8D8D9B" font-size="12">TRIMS / COLLISIONS</text>
+    <text x="834" y="280" fill="#FF9F1C" font-family="Consolas, monospace" font-size="30" font-weight="700">9</text>
+
+    <rect x="60" y="328" width="1116" height="256" fill="#16161C" stroke="#2B2B35"/>
+    <text x="84" y="366" fill="#F4F4F5" font-size="18" font-weight="700">Cluster #4 · 4.20 GB · SHA-256 VERIFIED</text>
+    <rect x="870" y="344" width="280" height="30" fill="none" stroke="#00E5C0"/>
+    <text x="886" y="364" fill="#00E5C0" font-family="Consolas, monospace" font-size="13">sha256: 9f2ac41b0e77…</text>
+    <text x="84" y="408" fill="#00E5C0" font-family="Consolas, monospace" font-size="14">MASTER   AA000001 :: Rush/Scene1.mp4</text>
+    <text x="84" y="440" fill="#F4F4F5" font-family="Consolas, monospace" font-size="14">DUPLICATE   BB000002 :: Collect/Scene1.mp4   [COLLECT] [QUARANTINABLE]</text>
+    <text x="84" y="472" fill="#8D8D9B" font-size="13">reason: cleanup folder marker: collect</text>
+    <rect x="84" y="500" width="300" height="54" fill="none" stroke="#FF4D5A" stroke-width="1.5"/>
+    <text x="100" y="524" fill="#FF4D5A" font-size="13" font-weight="700">READ-ONLY: C0001.MP4 trim suspect</text>
+    <text x="100" y="543" fill="#8D8D9B" font-size="12">Keep larger master · never overwrite · never auto-quarantine</text>
+  </g>
+  <text x="60" y="626" fill="#63636F" font-family="Segoe UI, Arial, sans-serif" font-size="13">Placeholder — replace docs/screenshots/findings.svg with a real capture.</text>
+</svg>

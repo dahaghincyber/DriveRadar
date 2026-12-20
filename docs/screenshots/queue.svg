@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="DriveRadar Execution Queue placeholder">
+  <rect width="1200" height="675" fill="#0D0D10"/>
+  <rect x="24" y="24" width="1152" height="627" fill="#121217" stroke="#2B2B35" stroke-width="2"/>
+  <text x="60" y="86" fill="#F4F4F5" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="4">DRIVERADAR</text>
+  <text x="60" y="140" fill="#FFE200" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700">Execution Queue — Drive-Swap Wizard placeholder</text>
+  <text x="60" y="176" fill="#8D8D9B" font-family="Segoe UI, Arial, sans-serif" font-size="16">3/14 drives mapped · Batch A single-drive first · Batch B two-drive verified copies · resumable per file</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="60" y="216" width="1116" height="86" fill="#16161C" stroke="#2B2B35"/>
+    <text x="84" y="250" fill="#F4F4F5" font-size="16" font-weight="700">3/14 drives mapped</text>
+    <rect x="84" y="268" width="1040" height="8" fill="#22222A"/>
+    <rect x="84" y="268" width="223" height="8" fill="#00E5C0"/>
+    <text x="84" y="294" fill="#8D8D9B" font-size="12">Plug in next drive → Scan → Done! Safely eject and plug in the next drive.</text>
+
+    <rect x="60" y="326" width="546" height="260" fill="#16161C" stroke="#FFE200" stroke-width="2"/>
+    <text x="84" y="362" fill="#F4F4F5" font-size="18" font-weight="700">Batch A #1 · Single-drive</text>
+    <rect x="400" y="342" width="90" height="26" fill="none" stroke="#00E5C0"/>
+    <text x="412" y="360" fill="#00E5C0" font-family="Consolas, monospace" font-size="12">READY</text>
+    <text x="84" y="394" fill="#8D8D9B" font-size="13">Required: ● Archive A · AA000001 · ONLINE</text>
+    <rect x="84" y="414" width="498" height="72" fill="#0D0D10" stroke="#2B2B35"/>
+    <text x="98" y="440" fill="#F4F4F5" font-family="Consolas, monospace" font-size="12">QUARANTINE_DUPLICATES · 1/2 files</text>
+    <text x="98" y="462" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">Old/dup.mp4 → _DRIVERADAR_QUARANTINE_…</text>
+    <rect x="84" y="516" width="250" height="42" fill="#FFE200"/>
+    <text x="110" y="543" fill="#0A0A0C" font-size="15" font-weight="800">▶ Start This Batch</text>
+
+    <rect x="630" y="326" width="546" height="260" fill="#16161C" stroke="#2B2B35"/>
+    <text x="654" y="362" fill="#F4F4F5" font-size="18" font-weight="700">Batch B #3 · Two-drive</text>
+    <rect x="958" y="342" width="180" height="26" fill="none" stroke="#8D8D9B"/>
+    <text x="970" y="360" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">WAITING FOR DRIVE</text>
+    <text x="654" y="394" fill="#8D8D9B" font-size="13">Required: ● Archive A · AA000001 · ONLINE   ○ Archive B · BB000002 · OFFLINE</text>
+    <rect x="654" y="414" width="498" height="72" fill="#0D0D10" stroke="#2B2B35"/>
+    <text x="668" y="440" fill="#F4F4F5" font-family="Consolas, monospace" font-size="12">MOVE_PROJECT · copy + SHA-256 verify → quarantine source</text>
+    <text x="668" y="462" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">Projects/Proj → Archive B :: Moved/Proj</text>
+    <rect x="654" y="516" width="420" height="42" fill="none" stroke="#2B2B35"/>
+    <text x="668" y="543" fill="#8D8D9B" font-size="14">Waiting for drive(s): Archive B (BB000002)</text>
+  </g>
+  <text x="60" y="626" fill="#63636F" font-family="Segoe UI, Arial, sans-serif" font-size="13">Placeholder — replace docs/screenshots/queue.svg with a real capture.</text>
+</svg>

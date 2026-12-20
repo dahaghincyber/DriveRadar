@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to DriveRadar are documented in this file.
+The project follows [Semantic Versioning](https://semver.org/).
+
+## [3.0.0] - 2026-12-20
+
+### Added
+- **Auto-Radar engine** (`radar_core/radar_engine.py`) with single-pass drive indexing: one traversal builds the ASCII tree map and stores file metadata (size + 3-point quick hash) in SQLite (`driveradar_catalog.db`) keyed by hardware volume serial.
+- **Automatic duplicate detection** across intra-drive and cross-drive scopes with strict `Size -> 3-point Quick Hash -> full SHA-256` verification and smart Master vs Cleanup ranking (Rush/Master/Final vs Copied_/Collect/Old/Backup/Temp, depth, mtime).
+- **Protected unique Collect assets**: assets found only inside Collect/Cleanup folders are explicitly surfaced and protected from quarantine.
+- **Read-only trim & collision radar**: suspected Premiere trimmed clips and camera filename collisions (for example `C0001.MP4`, `ZOOM0001.WAV`) with larger/longer master highlighting and optional `ffprobe.exe` duration extraction.
+- **Single-copy high-risk folders**: configurable threshold (default 50 GB) for large folders with zero backup on any other drive in the fleet.
+- **Hardware drive identity** (`radar_core/drive_identity.py`) via Windows `GetVolumeInformationW` Volume Serial Number + label + capacity, with live USB plug/unplug detection and drive-letter-independent resolution.
+- **Pure-Python mapper** (`radar_core/mapper.py`) ported from the legacy mapping logic: iterative loop-protected traversal, reparse-point/junction skipping, ignored OS folders, folded media cache children, Edit/Media/Name/Fallback date resolution, and pure-Python Gregorian <-> Persian Shamsi conversion.
+- **AI Brain Bridge** (`radar_core/ai_bridge.py`): token-efficient `DriveRadar_AI_Brief.txt` export and `DriveRadar Plan JSON` (`schema_version: "1.0"`) import with non-negotiable hard safety guardrails and explicit rejection reasons.
+- **Drive-Swap Traffic Controller** (`radar_core/orchestrator.py`): SQLite-persisted fleet discovery (mapped/total progress) and a resumable execution queue that batches single-drive operations first (Batch A), then two-drive operations (Batch B), with per-file resumability after power loss or USB disconnect.
+- **Atomic same-drive quarantine** into `_DRIVERADAR_QUARANTINE_<timestamp>` with incremental JSON undo manifests and 1-click Undo.
+- **Verified copy/backup and MOVE_PROJECT**: streaming copy with full SHA-256 verification of the destination; MOVE_PROJECT quarantines source files only after each destination file passes full SHA-256 verification. Nothing is ever hard-deleted.
+- **New bilingual brutalist dark UI** in `ui/` (Persian RTL Vazirmatn / English LTR Inter) with Drive Fleet cards, Radar Findings tabs, AI Brain Bridge, and Drive-Swap Execution Queue; secondary tools live in the `☰ Menu`.
+- **Test suite** in `tests/` covering mapper, Auto-Radar, AI Bridge guardrails and orchestrator batching/resumability/quarantine/undo.
+- **Documentation and release automation**: MIT `LICENSE`, bilingual `README.md` / `README.fa.md`, `CHANGELOG.md`, `Run_DriveRadar.bat`, `Build_EXE.bat`, and `.github/workflows/release.yml` (pytest + PyInstaller build + GitHub Release on tag push).
+
+### Changed
+- Entry point `DriveRadar.py` now serves the local HTTP API and `ui/` assets, opens an Edge/Chrome `--app=` desktop window, and dispatches native Windows Tk dialogs.
+- Replaced the previous `vault_engine.py` / `ui_template.py` implementation with the `radar_core/` package and `ui/` front-end.
+- Settings (language, calendar, large-folder threshold) are persisted in SQLite and exposed through the top menu.
+
+### Security & Safety
+- Hard guardrails reject hard deletes, permanent delete flags, SHA-256 verification bypass flags, quarantining masters or unique Collect assets, and overwriting larger/longer masters with smaller trimmed clips.
+- Mandatory full SHA-256 verification for duplicate quarantine and MOVE_PROJECT source quarantine; failed verification fails closed.
+- Zero external runtime dependencies (Python 3.10+ standard library only); `pytest` and `pyinstaller` are dev/build-only tools.
+
+## [2.0.0] - 2026-12-20
+
+### Added
+- Native RTL Vazirmatn desktop web-app UI, local gadget-free window, and offline catalog keyed by drive label.
+- Settings, offline catalog, undo history, CSV export and FFprobe tools moved into the top menu.
+
+### Changed
+- Redesigned UI with full RTL layout, row actions, and single-path / dual-path modes.
+
+## [1.0.0] - 2026-12-20
+
+### Added
+- Initial Windows desktop prototype (Tkinter) with 3-stage SHA-256 verification (size -> 3-point quick hash -> full SHA-256), quarantine-by-move safety model, JSON undo manifests, and Persian quick-start guide.

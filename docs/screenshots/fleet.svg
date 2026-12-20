@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="DriveRadar Drive Fleet placeholder">
+  <rect width="1200" height="675" fill="#0D0D10"/>
+  <rect x="24" y="24" width="1152" height="627" fill="#121217" stroke="#2B2B35" stroke-width="2"/>
+  <text x="60" y="86" fill="#F4F4F5" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="4">DRIVERADAR</text>
+  <rect x="290" y="58" width="88" height="28" fill="#00E5C0"/>
+  <text x="302" y="78" fill="#0D0D10" font-family="Consolas, monospace" font-size="16" font-weight="700">v3.0.0</text>
+  <text x="60" y="140" fill="#FFE200" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700">Drive Fleet — placeholder screenshot</text>
+  <text x="60" y="176" fill="#8D8D9B" font-family="Segoe UI, Arial, sans-serif" font-size="16">Online / Offline cards · volume serial identity · capacity bars · single-pass tree maps · live USB polling every 2s</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="60" y="220" width="330" height="360" fill="#16161C" stroke="#00E5C0" stroke-width="2"/>
+    <text x="84" y="262" fill="#F4F4F5" font-size="22" font-weight="700">Archive A</text>
+    <text x="84" y="288" fill="#8D8D9B" font-family="Consolas, monospace" font-size="13">SN AA00-0001 · F:</text>
+    <rect x="84" y="314" width="282" height="10" fill="#22222A"/>
+    <rect x="84" y="314" width="188" height="10" fill="#00E5C0"/>
+    <text x="84" y="352" fill="#8D8D9B" font-family="Consolas, monospace" font-size="13">1.42 TB / 2.00 TB · 71.0%</text>
+    <text x="84" y="386" fill="#F4F4F5" font-size="14">Files indexed: 184,203</text>
+    <text x="84" y="410" fill="#F4F4F5" font-size="14">Quick hashes: 184,203</text>
+    <text x="84" y="434" fill="#F4F4F5" font-size="14">Full SHA-256: 2,418</text>
+    <rect x="84" y="500" width="120" height="34" fill="#FFE200"/>
+    <text x="100" y="523" fill="#0A0A0C" font-size="14" font-weight="700">Rescan</text>
+    <rect x="214" y="500" width="150" height="34" fill="none" stroke="#2B2B35"/>
+    <text x="230" y="523" fill="#F4F4F5" font-size="14">View Tree Map</text>
+
+    <rect x="435" y="220" width="330" height="360" fill="#16161C" stroke="#00E5C0" stroke-width="2"/>
+    <text x="459" y="262" fill="#F4F4F5" font-size="22" font-weight="700">Archive B</text>
+    <text x="459" y="288" fill="#8D8D9B" font-family="Consolas, monospace" font-size="13">SN BB00-0002 · G:</text>
+    <rect x="459" y="314" width="282" height="10" fill="#22222A"/>
+    <rect x="459" y="314" width="122" height="10" fill="#00E5C0"/>
+    <text x="459" y="352" fill="#8D8D9B" font-family="Consolas, monospace" font-size="13">0.86 TB / 2.00 TB · 43.0%</text>
+    <text x="459" y="386" fill="#F4F4F5" font-size="14">Files indexed: 96,540</text>
+    <text x="459" y="410" fill="#F4F4F5" font-size="14">Quick hashes: 96,540</text>
+    <text x="459" y="434" fill="#F4F4F5" font-size="14">Full SHA-256: 1,102</text>
+    <rect x="459" y="500" width="120" height="34" fill="#FFE200"/>
+    <text x="475" y="523" fill="#0A0A0C" font-size="14" font-weight="700">Rescan</text>
+    <rect x="589" y="500" width="150" height="34" fill="none" stroke="#2B2B35"/>
+    <text x="605" y="523" fill="#F4F4F5" font-size="14">View Tree Map</text>
+
+    <rect x="810" y="220" width="330" height="360" fill="#16161C" stroke="#2B2B35" stroke-width="2" stroke-dasharray="10 8"/>
+    <text x="834" y="262" fill="#F4F4F5" font-size="22" font-weight="700">Archive C</text>
+    <rect x="1030" y="238" width="88" height="26" fill="none" stroke="#8D8D9B"/>
+    <text x="1044" y="256" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">OFFLINE</text>
+    <text x="834" y="288" fill="#8D8D9B" font-family="Consolas, monospace" font-size="13">SN CC00-0003 · —</text>
+    <text x="834" y="332" fill="#8D8D9B" font-size="14">Last scan: 1403/09/28</text>
+    <text x="834" y="360" fill="#8D8D9B" font-size="14">Plug in to rescan</text>
+  </g>
+  <text x="60" y="626" fill="#63636F" font-family="Segoe UI, Arial, sans-serif" font-size="13">Placeholder — replace docs/screenshots/fleet.svg with a real capture.</text>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="DriveRadar AI Brain Bridge placeholder">
+  <rect width="1200" height="675" fill="#0D0D10"/>
+  <rect x="24" y="24" width="1152" height="627" fill="#121217" stroke="#2B2B35" stroke-width="2"/>
+  <text x="60" y="86" fill="#F4F4F5" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="4">DRIVERADAR</text>
+  <text x="60" y="140" fill="#FFE200" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700">AI Brain Bridge — placeholder screenshot</text>
+  <text x="60" y="176" fill="#8D8D9B" font-family="Segoe UI, Arial, sans-serif" font-size="16">Export DriveRadar_AI_Brief.txt → paste into any online LLM → import DriveRadar Plan JSON → hard guardrails</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="60" y="216" width="520" height="370" fill="#16161C" stroke="#2B2B35"/>
+    <text x="84" y="254" fill="#F4F4F5" font-size="18" font-weight="700">1 · Export AI Brief</text>
+    <text x="84" y="286" fill="#8D8D9B" font-size="13">Fleet table · ASCII tree maps · clusters · protected assets · strict prompt</text>
+    <rect x="84" y="316" width="160" height="38" fill="#FFE200"/>
+    <text x="102" y="341" fill="#0A0A0C" font-size="14" font-weight="700">Export Brief</text>
+    <rect x="258" y="316" width="150" height="38" fill="none" stroke="#2B2B35"/>
+    <text x="274" y="341" fill="#F4F4F5" font-size="14">Copy Brief</text>
+    <rect x="84" y="384" width="472" height="170" fill="#0D0D10" stroke="#2B2B35"/>
+    <text x="98" y="410" fill="#00E5C0" font-family="Consolas, monospace" font-size="12">DRIVERADAR AI BRIEF | schema_version: 1.0</text>
+    <text x="98" y="434" fill="#F4F4F5" font-family="Consolas, monospace" font-size="12">## 1. FLEET CAPACITY TABLE</text>
+    <text x="98" y="458" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">## 2. ASCII TREE MAPS ...</text>
+    <text x="98" y="482" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">├── [1403/01/01] (1.20 GB) Rush</text>
+    <text x="98" y="506" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">└── [1403/01/02] (860 MB) Collect</text>
+    <text x="98" y="530" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">## 7. STRICT SYSTEM PROMPT ...</text>
+
+    <rect x="620" y="216" width="520" height="370" fill="#16161C" stroke="#2B2B35"/>
+    <text x="644" y="254" fill="#F4F4F5" font-size="18" font-weight="700">2 · Import AI Plan JSON</text>
+    <text x="644" y="286" fill="#8D8D9B" font-size="13">Paste response or upload file → Validate Plan → rejected unsafe commands listed</text>
+    <rect x="644" y="310" width="472" height="132" fill="#0D0D10" stroke="#2B2B35"/>
+    <text x="658" y="336" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">{</text>
+    <text x="658" y="358" fill="#00E5C0" font-family="Consolas, monospace" font-size="12">  "schema_version": "1.0",</text>
+    <text x="658" y="380" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">  "actions": [ ... ]</text>
+    <text x="658" y="402" fill="#8D8D9B" font-family="Consolas, monospace" font-size="12">}</text>
+    <rect x="644" y="458" width="472" height="36" fill="none" stroke="#00E5C0"/>
+    <text x="660" y="482" fill="#00E5C0" font-size="13" font-weight="700">SAFE: 4 actions</text>
+    <rect x="644" y="504" width="472" height="60" fill="rgba(255,77,90,0.06)" stroke="#FF4D5A"/>
+    <text x="660" y="528" fill="#FF4D5A" font-size="13" font-weight="700">REJECTED: DELETE_FILES — rule no_hard_delete</text>
+    <text x="660" y="548" fill="#8D8D9B" font-size="12">Guardrail: hard deletes are impossible in DriveRadar.</text>
+  </g>
+  <text x="60" y="626" fill="#63636F" font-family="Segoe UI, Arial, sans-serif" font-size="13">Placeholder — replace docs/screenshots/ai-bridge.svg with a real capture.</text>
+</svg>
