@@ -1,0 +1,1378 @@
+/* DriveRadar v3.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+
+const I18N = {
+  en: {
+    menu: "Menu", refresh: "Refresh", cancel: "Cancel", language: "Language", calendar: "Calendar",
+    calendarShamsi: "Shamsi", calendarGregorian: "Gregorian", settings: "Settings",
+    undoHistory: "Undo History", csvExport: "CSV Export", ffprobeTool: "FFprobe Durations",
+    scanFolder: "Scan Folder…", registerDrive: "Register Drive Name", about: "About DriveRadar",
+    close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo",
+    fleetTitle: "Drive Fleet",
+    fleetSubtitle: "Hardware volume-serial identity, live USB status and single-pass drive maps.",
+    analyzeFleet: "Analyze Fleet", fleetProgressLoading: "Reading drive fleet…",
+    mappedDrives: "{mapped}/{total} drives mapped",
+    mappedPill: "{mapped}/{total} mapped",
+    connectedCount: "{n} connected",
+    fleetGuide: "Plug in next drive → Scan → Done! Safely eject and plug in the next drive.",
+    fleetPendingNames: "Registered, waiting for drive: {names}",
+    fleetOfflineNames: "Mapped but unplugged: {names}",
+    fleetNoRegistered: "No drives registered yet. Plug in a drive or register a drive name to start the fleet.",
+    fleetAllMapped: "All registered drives are mapped. Safely plug the next drive when ready.",
+    badgeOnline: "ONLINE", badgeOffline: "OFFLINE", badgePending: "WAITING",
+    badgeIndexed: "INDEXED", badgeScanning: "SCANNING", badgeUnindexed: "NOT SCANNED",
+    scanDrive: "Scan Drive", rescanDrive: "Rescan", scanning: "Scanning…",
+    viewMap: "View Tree Map", registerAndScan: "Register & Scan", bindDrive: "Bind Drive",
+    pendingBindHint: "Waiting for this drive to be plugged in. Open Bind to attach a connected drive.",
+    neverScanned: "Never", lastScan: "Last scan", files: "Files", indexed: "Indexed",
+    serial: "Serial", total: "Total", free: "Free", used: "Used",
+    quickHashes: "Quick hashes", fullHashes: "Full SHA-256",
+    plugInToScan: "Plug in to rescan", discoveredDrive: "Discovered",
+    findingsTitle: "Radar Findings",
+    findingsSubtitle: "Auto-Radar detects duplicates, protected Collect assets, trims and single-copy risks — no manual roles.",
+    refreshFindings: "Refresh Findings",
+    statClusters: "Duplicate clusters", statReclaimable: "Reclaimable", statUniqueCollect: "Protected Collect assets",
+    statCollisions: "Trims / collisions", statSingleCopy: "Single-copy risk folders", statUnverified: "Unverified candidates",
+    statFiles: "Indexed files", statIndexedSize: "Indexed size", statVerified: "{n} full SHA-256 verified",
+    statReadOnly: "read-only warnings", statZeroBackup: "zero backup elsewhere", statNeedOnline: "need full SHA-256",
+    tabClusters: "Duplicate Clusters", tabUnique: "Unique Collect (Protected)", tabCollisions: "Trims & Collisions (Read-only)",
+    tabSingleCopy: "Single-Copy Risk", tabUnverified: "Unverified",
+    emptyFindings: "No radar findings yet. Scan drives and press Analyze Fleet.",
+    emptyClusters: "No verified exact duplicate clusters found.",
+    emptyUnique: "No unique assets inside Collect/Cleanup folders.",
+    emptyCollisions: "No suspected trimmed clips or camera filename collisions.",
+    emptySingleCopy: "No single-copy high-risk folders above the configured threshold.",
+    emptyUnverified: "No unverified duplicate candidates. Every candidate has full SHA-256 verification.",
+    clusterLabel: "Cluster", master: "MASTER", duplicate: "DUPLICATE", shaVerified: "SHA-256 VERIFIED",
+    unverifiedBadge: "UNVERIFIED", protectedBadge: "PROTECTED", collectBadge: "COLLECT",
+    quarantinableBadge: "QUARANTINABLE", readOnlyBadge: "READ-ONLY", reclaimable: "{size} reclaimable",
+    openInExplorer: "Reveal", reason: "Reason",
+    uniqueNote: "Protected unique asset inside a Collect/Cleanup folder — NEVER quarantined; rescue/backup only.",
+    masterLarger: "MASTER · LARGER", smallerOther: "OTHER · SMALLER / READ-ONLY",
+    collisionNote: "Read-only warning: never overwrite the larger/longer master and never auto-quarantine either file.",
+    ratio: "ratio {pct}%", duration: "duration", largerDuration: "larger", otherDuration: "smaller",
+    singleCopyNote: "Large folder exists on ONLY one drive with zero backup on any other drive in the fleet.",
+    backupZero: "0% backup", folderFiles: "{n} files", highRisk: "HIGH RISK",
+    unverifiedNote: "Full SHA-256 verification is required before quarantine. Reconnect the drive or rescan, then run Analyze Fleet again.",
+    categoryCamera: "Camera filename collision", categoryTrim: "Premiere trim suspect",
+    categorySuspectedTrim: "Suspected trim", categorySameName: "Same name, different content",
+    aiTitle: "AI Brain Bridge",
+    aiSubtitle: "Two-way copy/paste or file-upload workflow with any online LLM. No API key. Hard safety guardrails always enforced.",
+    aiExportTitle: "Export AI Brief",
+    aiExportDesc: "Generates a compact DriveRadar_AI_Brief.txt with fleet capacity, ASCII tree maps, duplicate clusters, protected assets and a strict prompt.",
+    exportBrief: "Export Brief", copyBrief: "Copy Brief", saveBriefAs: "Save As…", briefPreview: "Brief preview",
+    aiImportTitle: "Import AI Plan JSON",
+    aiImportDesc: "Paste the LLM response containing a DriveRadar Plan JSON block (schema_version 1.0) or upload the file. Unsafe commands are rejected clearly.",
+    uploadPlanFile: "Upload Plan File", validatePlan: "Validate Plan",
+    planPlaceholder: 'Paste the online AI response here — it may contain prose plus a ```json DriveRadar Plan JSON``` block with "schema_version": "1.0".',
+    briefExported: "AI Brief exported to {path}",
+    briefCopied: "AI Brief copied to clipboard.",
+    briefCopyFailed: "Could not copy automatically. Brief preview opened for manual copy.",
+    planImported: "Plan parsed: {safe} safe action(s), {rejected} rejected.",
+    planResultTitle: "Validation result",
+    safeBadge: "SAFE", rejectedBadge: "REJECTED",
+    safeActions: "Safe actions ({n})", rejectedActions: "Rejected unsafe commands ({n})",
+    sendToQueue: "Send {n} Safe Action(s) to Execution Queue",
+    noSafeActions: "No safe actions to enqueue.",
+    ruleLabel: "Rule",
+    clusterFiles: "Cluster #{id} · {n} file(s)",
+    filesInAction: "Files",
+    queueTitle: "Execution Queue — Drive-Swap Wizard",
+    queueSubtitle: "Batch A runs single-drive operations first, then Batch B two-drive copies. Plug in the required drive(s) and Start lights up automatically.",
+    refreshQueue: "Refresh Queue", drivesConnected: "{n} connected",
+    queueSummaryTitle: "Minimized-Swap Wizard",
+    guide1: "1 · Plug in next drive → Scan → Done! Safely eject and plug in the next drive.",
+    guide2: "2 · Batch A: single-drive operations first (instant same-drive quarantine moves + undo manifest).",
+    guide3: "3 · Batch B: two-drive copy + streaming SHA-256 verify; MOVE_PROJECT quarantines source only after verification.",
+    queueEmpty: "No batches queued yet.",
+    queueEmptyDesc: "Import an AI plan above and send its safe actions to the queue. DriveRadar groups single-drive operations first, then two-drive operations.",
+    batchLabel: "Batch {phase} #{id}", singleDrive: "Single-drive", twoDrive: "Two-drive",
+    statusPending: "PENDING", statusReady: "READY", statusWaiting: "WAITING FOR DRIVE", statusInProgress: "IN PROGRESS",
+    statusPaused: "PAUSED — RESUMABLE", statusCompleted: "COMPLETED", statusFailed: "FAILED",
+    requiredDrives: "Required drives", onlineDrive: "ONLINE", offlineDrive: "OFFLINE",
+    startBatch: "Start This Batch", resumeBatch: "Resume This Batch", runningBatch: "Running…",
+    waitingForDrives: "Waiting for drive(s): {drives}",
+    batchCompleted: "Completed", manifestLabel: "Undo manifest", filesProgress: "{done}/{total} files",
+    opsLabel: "{done}/{total} operations", batchReadyHint: "Required drive(s) online — ready to start.",
+    batchWaitingHint: "Plug in the missing drive(s); the button lights up automatically.",
+    pausedHint: "Interrupted safely. Reconnect the required drive(s) and resume from the exact next file.",
+    failedHint: "Stopped on an error. Review details before retrying.",
+    opPending: "pending", opInProgress: "in progress", opDone: "done", opFailed: "failed", opCopied: "copied",
+    largeFolderThreshold: "Single-copy high-risk folder threshold (GB)",
+    settingsHint: "Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.",
+    saveSettingsDone: "Settings saved.",
+    driveDisplayName: "Drive display name", bindConnectedDrive: "Bind a connected drive now (optional)",
+    bindLater: "Bind later by volume label when plugged",
+    registerHint: "Letters can shift when swapping USB drives. DriveRadar identifies drives permanently by hardware Volume Serial Number. Leave unbound to bind automatically by label when plugged.",
+    registerDone: "Drive added to fleet.",
+    registerNameRequired: "Enter a drive display name.",
+    undoHint: "Every quarantine move writes a JSON manifest. One click restores the original files to their exact previous paths.",
+    noUndo: "No undo manifests yet.",
+    undoRun: "Undo", undoDone: "Quarantine restored from manifest.",
+    undoneBadge: "UNDONE", browseManifest: "Open Manifest File…",
+    cancelDone: "Cancel requested.",
+    aboutP1: "Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.",
+    aboutP2: "Hardware drive identity via Windows Volume Serial Number — never drive letters.",
+    aboutP3: "Zero hard deletes. Duplicates move to _DRIVERADAR_QUARANTINE_ with 1-click JSON Undo.",
+    aboutP4: "Mandatory full SHA-256 verification for duplicate quarantine and MOVE_PROJECT source quarantine.",
+    aboutP5: "Local HTTP server + native desktop window, zero pip dependencies, MIT License.",
+    footerTagline: "Local-first Windows archival radar · MIT License · zero pip dependencies",
+    toastScanStarted: "Scan started. One pass builds the tree map and indexes files.",
+    toastScanDone: "Scan complete: tree map, SQLite index and Auto-Radar findings updated.",
+    toastAnalyzeStarted: "Analyzing fleet…",
+    toastAnalyzeDone: "Fleet analysis complete. Radar findings refreshed.",
+    toastBatchStarted: "Batch started.",
+    toastCsvExported: "CSV exported to {path}",
+    toastFfprobeStarted: "Probing media durations with ffprobe…",
+    toastFfprobeDone: "Duration probing finished for {n} collision(s).",
+    toastQueueEnqueued: "{n} operation(s) queued in {b} batch(es).",
+    toastUndoStarted: "Restoring files from manifest…",
+    toastFolderScanCancelled: "Folder selection cancelled.",
+    toastRequestFailed: "Request failed: {msg}",
+    toastConnectedLost: "Cannot reach local DriveRadar server.",
+    mapTitle: "Tree Map — {name}", mapEmpty: "No tree map stored for this drive yet.",
+    mapLoading: "Loading tree map…",
+    actionQuarantine: "QUARANTINE_DUPLICATES", actionCopyBackup: "COPY_BACKUP",
+    actionMoveProject: "MOVE_PROJECT", actionRescueUnique: "RESCUE_UNIQUE",
+    ruleNoHardDelete: "no_hard_delete", guardRejected: "Rejected by hard safety guardrail.",
+    applyAutoRefresh: "Live — auto-refresh every 2s",
+  },
+  fa: {
+    menu: "منو", refresh: "بازخوانی", cancel: "لغو", language: "زبان", calendar: "تقویم",
+    calendarShamsi: "شمسی", calendarGregorian: "میلادی", settings: "تنظیمات",
+    undoHistory: "تاریخچه بازگردانی", csvExport: "خروجی CSV", ffprobeTool: "مدت‌زمان FFprobe",
+    scanFolder: "اسکن پوشه…", registerDrive: "ثبت نام درایو", about: "درباره DriveRadar",
+    close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی",
+    fleetTitle: "ناوگان درایوها",
+    fleetSubtitle: "شناسه سخت‌افزاری با شماره سریال والیوم، وضعیت زنده USB و نقشه درایو در یک گذر.",
+    analyzeFleet: "تحلیل ناوگان", fleetProgressLoading: "در حال خواندن ناوگان درایوها…",
+    mappedDrives: "{mapped}/{total} درایو نقشه‌برداری شد",
+    mappedPill: "{mapped}/{total} نقشه‌برداری‌شده",
+    connectedCount: "{n} متصل",
+    fleetGuide: "درایو بعدی را وصل کنید → اسکن → تمام! با خیال راحت Eject کنید و درایو بعدی را وصل کنید.",
+    fleetPendingNames: "ثبت‌شده و منتظر اتصال: {names}",
+    fleetOfflineNames: "نقشه‌برداری‌شده ولی جدا شده: {names}",
+    fleetNoRegistered: "هنوز درایوی ثبت نشده است. یک درایو وصل کنید یا نام درایو ثبت کنید.",
+    fleetAllMapped: "همه درایوهای ثبت‌شده نقشه‌برداری شدند. هر وقت آماده بودید درایو بعدی را وصل کنید.",
+    badgeOnline: "متصل", badgeOffline: "آفلاین", badgePending: "در انتظار",
+    badgeIndexed: "ایندکس‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
+    scanDrive: "اسکن درایو", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
+    viewMap: "نمایش نقشه درختی", registerAndScan: "ثبت و اسکن", bindDrive: "اتصال درایو",
+    pendingBindHint: "منتظر اتصال این درایو. برای اتصال به درایو متصل فعلی، دکمه اتصال را بزنید.",
+    neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "ایندکس‌شده",
+    serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
+    quickHashes: "هش‌های سریع", fullHashes: "SHA-256 کامل",
+    plugInToScan: "برای اسکن وصل کنید", discoveredDrive: "کشف‌شده",
+    findingsTitle: "یافته‌های رادار",
+    findingsSubtitle: "رادار خودکار تکراری‌ها، دارایی‌های Collect محافظت‌شده، تریم‌ها و پوشه‌های تک‌نسخه را بدون تقسیم دستی Master/Cleanup پیدا می‌کند.",
+    refreshFindings: "بازخوانی یافته‌ها",
+    statClusters: "خوشه‌های تکراری", statReclaimable: "فضای قابل آزادسازی", statUniqueCollect: "دارایی‌های محافظت‌شده Collect",
+    statCollisions: "تریم / برخورد نام", statSingleCopy: "پوشه‌های تک‌نسخه پرخطر", statUnverified: "کاندیدهای تاییدنشده",
+    statFiles: "فایل‌های ایندکس‌شده", statIndexedSize: "حجم ایندکس‌شده", statVerified: "{n} مورد تایید کامل SHA-256",
+    statReadOnly: "هشدار فقط‌خواندنی", statZeroBackup: "بدون پشتیبان جای دیگر", statNeedOnline: "نیازمند SHA-256 کامل",
+    tabClusters: "خوشه‌های تکراری", tabUnique: "دارایی‌های یکتای Collect (محافظت‌شده)", tabCollisions: "تریم‌ها و برخوردها (فقط‌خواندنی)",
+    tabSingleCopy: "ریسک تک‌نسخه", tabUnverified: "تاییدنشده",
+    emptyFindings: "هنوز یافته‌ای وجود ندارد. درایوها را اسکن کنید و «تحلیل ناوگان» را بزنید.",
+    emptyClusters: "هیچ خوشه تکراری دقیق تاییدشده‌ای پیدا نشد.",
+    emptyUnique: "هیچ دارایی یکتایی داخل پوشه‌های Collect/Cleanup پیدا نشد.",
+    emptyCollisions: "هیچ کلیپ تریم‌شده مشکوک یا برخورد نام دوربین پیدا نشد.",
+    emptySingleCopy: "هیچ پوشه تک‌نسخه پرخطری بالای آستانه تنظیم‌شده وجود ندارد.",
+    emptyUnverified: "هیچ کاندید تکراری تاییدنشده‌ای وجود ندارد. همه کاندیدها تایید کامل SHA-256 دارند.",
+    clusterLabel: "خوشه", master: "نسخه اصلی", duplicate: "تکراری", shaVerified: "تاییدشده با SHA-256",
+    unverifiedBadge: "تاییدنشده", protectedBadge: "محافظت‌شده", collectBadge: "Collect",
+    quarantinableBadge: "قابل قرنطینه", readOnlyBadge: "فقط‌خواندنی", reclaimable: "{size} قابل آزادسازی",
+    openInExplorer: "نمایش در پوشه", reason: "دلیل",
+    uniqueNote: "دارایی یکتای محافظت‌شده داخل پوشه Collect/Cleanup — هرگز قرنطینه نمی‌شود؛ فقط نجات/پشتیبان‌گیری.",
+    masterLarger: "نسخه اصلی · بزرگ‌تر", smallerOther: "مورد دیگر · کوچک‌تر / فقط‌خواندنی",
+    collisionNote: "هشدار فقط‌خواندنی: هرگز نسخه اصلی بزرگ‌تر/بلندتر را بازنویسی نکنید و هیچ‌کدام را خودکار قرنطینه نکنید.",
+    ratio: "نسبت {pct}%", duration: "مدت", largerDuration: "بزرگ‌تر", otherDuration: "کوچک‌تر",
+    singleCopyNote: "پوشه بزرگ فقط روی یک درایو وجود دارد و هیچ پشتیبانی روی درایوهای دیگر ناوگان ندارد.",
+    backupZero: "۰٪ پشتیبان", folderFiles: "{n} فایل", highRisk: "ریسک بالا",
+    unverifiedNote: "برای قرنطینه، تایید کامل SHA-256 الزامی است. درایو را وصل یا مجدد اسکن کنید و «تحلیل ناوگان» را بزنید.",
+    categoryCamera: "برخورد نام دوربین", categoryTrim: "احتمال تریم پریمیر",
+    categorySuspectedTrim: "تریم مشکوک", categorySameName: "نام یکسان، محتوای متفاوت",
+    aiTitle: "پل مغز هوش مصنوعی",
+    aiSubtitle: "گردش کار دوطرفه کپی/پیست یا بارگذاری فایل با هر LLM آنلاین. بدون کلید API. گاردریل‌های ایمنی سخت همیشه اعمال می‌شوند.",
+    aiExportTitle: "خروجی بریف AI",
+    aiExportDesc: "فایل فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت ناوگان، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و پرامپت سخت را می‌سازد.",
+    exportBrief: "خروجی بریف", copyBrief: "کپی بریف", saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش بریف",
+    aiImportTitle: "ورود پلن JSON هوش مصنوعی",
+    aiImportDesc: "پاسخ LLM شامل بلوک DriveRadar Plan JSON (schema_version 1.0) را پیست کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.",
+    uploadPlanFile: "بارگذاری فایل پلن", validatePlan: "اعتبارسنجی پلن",
+    planPlaceholder: 'پاسخ هوش مصنوعی آنلاین را اینجا پیست کنید — می‌تواند متن راهنما و یک بلوک ```json DriveRadar Plan JSON``` با "schema_version": "1.0" داشته باشد.',
+    briefExported: "بریف AI در {path} ذخیره شد",
+    briefCopied: "بریف AI در کلیپ‌بورد کپی شد.",
+    briefCopyFailed: "کپی خودکار ممکن نشد. پیش‌نمایش بریف برای کپی دستی باز شد.",
+    planImported: "پلن پردازش شد: {safe} اقدام امن، {rejected} ردشده.",
+    planResultTitle: "نتیجه اعتبارسنجی",
+    safeBadge: "امن", rejectedBadge: "ردشده",
+    safeActions: "اقدامات امن ({n})", rejectedActions: "دستورات ناامن ردشده ({n})",
+    sendToQueue: "ارسال {n} اقدام امن به صف اجرا",
+    noSafeActions: "هیچ اقدام امنی برای صف وجود ندارد.",
+    ruleLabel: "قانون",
+    clusterFiles: "خوشه #{id} · {n} فایل",
+    filesInAction: "فایل‌ها",
+    queueTitle: "صف اجرا — جادوگر تعویض درایو",
+    queueSubtitle: "بچ A عملیات تک‌درایو را اول اجرا می‌کند، سپس بچ B کپی‌های دو‌درایو. درایو(های) لازم را وصل کنید تا دکمه شروع خودکار روشن شود.",
+    refreshQueue: "بازخوانی صف", drivesConnected: "{n} متصل",
+    queueSummaryTitle: "جادوگر کمینه‌سازی تعویض درایو",
+    guide1: "۱ · درایو بعدی را وصل کنید → اسکن → تمام! با خیال راحت Eject کنید و درایو بعدی را وصل کنید.",
+    guide2: "۲ · بچ A: اول عملیات تک‌درایو (انتقال آنی به قرنطینه همان درایو + مانیفست Undo).",
+    guide3: "۳ · بچ B: کپی دو‌درایو + تایید SHA-256 جریانی؛ MOVE_PROJECT فقط بعد از تایید، مبدأ را قرنطینه می‌کند.",
+    queueEmpty: "هنوز بچی در صف نیست.",
+    queueEmptyDesc: "پلن AI را بالا وارد کنید و اقدامات امن آن را به صف بفرستید. DriveRadar عملیات تک‌درایو را اول و سپس دو‌درایو را گروه‌بندی می‌کند.",
+    batchLabel: "بچ {phase} #{id}", singleDrive: "تک‌درایو", twoDrive: "دو‌درایو",
+    statusPending: "در انتظار", statusReady: "آماده", statusWaiting: "منتظر درایو", statusInProgress: "در حال اجرا",
+    statusPaused: "متوقف — قابل ادامه", statusCompleted: "تکمیل‌شده", statusFailed: "ناموفق",
+    requiredDrives: "درایوهای لازم", onlineDrive: "متصل", offlineDrive: "آفلاین",
+    startBatch: "شروع این بچ", resumeBatch: "ادامه این بچ", runningBatch: "در حال اجرا…",
+    waitingForDrives: "منتظر درایو(ها): {drives}",
+    batchCompleted: "تکمیل‌شده", manifestLabel: "مانیفست Undo", filesProgress: "{done}/{total} فایل",
+    opsLabel: "{done}/{total} عملیات", batchReadyHint: "درایو(های) لازم متصل‌اند — آماده شروع.",
+    batchWaitingHint: "درایو(های) جامانده را وصل کنید؛ دکمه شروع خودکار روشن می‌شود.",
+    pausedHint: "ایمن متوقف شد. درایو(های) لازم را دوباره وصل کنید و از فایل بعدی دقیق ادامه دهید.",
+    failedHint: "به‌دلیل خطا متوقف شد. قبل از تلاش مجدد جزئیات را ببینید.",
+    opPending: "در انتظار", opInProgress: "در حال اجرا", opDone: "انجام‌شده", opFailed: "ناموفق", opCopied: "کپی‌شده",
+    largeFolderThreshold: "آستانه پوشه تک‌نسخه پرخطر (گیگابایت)",
+    settingsHint: "تغییرات روی اسکن‌های جدید، نقشه‌های درختی و بریف‌های AI اعمال می‌شود. پس از تغییر آستانه، «تحلیل ناوگان» را دوباره اجرا کنید.",
+    saveSettingsDone: "تنظیمات ذخیره شد.",
+    driveDisplayName: "نام نمایشی درایو", bindConnectedDrive: "اتصال به درایو متصل فعلی (اختیاری)",
+    bindLater: "اتصال بعدی بر اساس برچسب والیوم هنگام اتصال",
+    registerHint: "حروف درایو هنگام جابه‌جایی USB تغییر می‌کنند. DriveRadar درایوها را با شماره سریال سخت‌افزاری والیوم می‌شناسد. اگر خالی بگذارید، هنگام اتصال بر اساس برچسب متصل می‌شود.",
+    registerDone: "درایو به ناوگان اضافه شد.",
+    registerNameRequired: "نام نمایشی درایو را وارد کنید.",
+    undoHint: "هر انتقال به قرنطینه یک مانیفست JSON می‌سازد. با یک کلیک فایل‌ها دقیقاً به مسیر قبلی برمی‌گردند.",
+    noUndo: "هنوز مانیفست Undo وجود ندارد.",
+    undoRun: "بازگردانی", undoDone: "قرنطینه از مانیفست بازگردانی شد.",
+    undoneBadge: "بازگردانی‌شده", browseManifest: "انتخاب فایل مانیفست…",
+    cancelDone: "درخواست لغو ثبت شد.",
+    aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌درایوه برای آرشیو ویدیو/رسانه.",
+    aboutP2: "شناسه سخت‌افزاری درایو با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
+    aboutP3: "صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.",
+    aboutP4: "تایید کامل SHA-256 اجباری برای قرنطینه تکراری و قرنطینه مبدأ MOVE_PROJECT.",
+    aboutP5: "سرور محلی HTTP + پنجره بومی دسکتاپ، بدون وابستگی pip، مجوز MIT.",
+    footerTagline: "رادار آرشیو ویندوزی محلی · مجوز MIT · بدون وابستگی pip",
+    toastScanStarted: "اسکن شروع شد. یک گذر نقشه درختی و ایندکس فایل‌ها را می‌سازد.",
+    toastScanDone: "اسکن کامل شد: نقشه درختی، ایندکس SQLite و یافته‌های رادار خودکار به‌روز شد.",
+    toastAnalyzeStarted: "در حال تحلیل ناوگان…",
+    toastAnalyzeDone: "تحلیل ناوگان کامل شد. یافته‌های رادار به‌روز شد.",
+    toastBatchStarted: "بچ شروع شد.",
+    toastCsvExported: "CSV در {path} ذخیره شد",
+    toastFfprobeStarted: "در حال استخراج مدت‌زمان با ffprobe…",
+    toastFfprobeDone: "استخراج مدت‌زمان برای {n} برخورد تمام شد.",
+    toastQueueEnqueued: "{n} عملیات در {b} بچ صف‌بندی شد.",
+    toastUndoStarted: "در حال بازگردانی فایل‌ها از مانیفست…",
+    toastFolderScanCancelled: "انتخاب پوشه لغو شد.",
+    toastRequestFailed: "خطا: {msg}",
+    toastConnectedLost: "ارتباط با سرور محلی DriveRadar برقرار نشد.",
+    mapTitle: "نقشه درختی — {name}", mapEmpty: "هنوز نقشه درختی برای این درایو ذخیره نشده است.",
+    mapLoading: "در حال بارگذاری نقشه درختی…",
+    actionQuarantine: "QUARANTINE_DUPLICATES", actionCopyBackup: "COPY_BACKUP",
+    actionMoveProject: "MOVE_PROJECT", actionRescueUnique: "RESCUE_UNIQUE",
+    ruleNoHardDelete: "no_hard_delete", guardRejected: "توسط گاردریل ایمنی سخت رد شد.",
+    applyAutoRefresh: "زنده — بازخوانی خودکار هر ۲ ثانیه",
+  }
+};
+
+const state = {
+  lang: "fa",
+  calendar: "shamsi",
+  settings: null,
+  drivesData: null,
+  queueData: null,
+  status: { busy: false, stage: "", percent: 0, last_error: "", last_action: "", last_result: null },
+  findings: null,
+  validation: null,
+  activeTab: "clusters",
+  briefMeta: null,
+  briefText: "",
+  wasBusy: false,
+  pollTimer: null,
+  connectedLost: false,
+  initialized: false,
+};
+
+function t(key, params = {}) {
+  const dict = I18N[state.lang] || I18N.en;
+  let s = dict[key] ?? I18N.en[key] ?? key;
+  for (const [k, v] of Object.entries(params)) {
+    s = s.replace(new RegExp("\\{" + k + "\\}", "g"), String(v ?? ""));
+  }
+  return s;
+}
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function safeNum(n) { return Number.isFinite(Number(n)) ? Number(n) : 0; }
+
+function fmtBytes(n) {
+  n = safeNum(n);
+  if (n < 1024) return `${Math.round(n)} B`;
+  const units = ["KB", "MB", "GB", "TB", "PB"];
+  let v = n;
+  for (const u of units) {
+    v /= 1024;
+    if (v < 1024) return `${v.toFixed(u === "KB" || u === "MB" ? 1 : 2)} ${u}`;
+  }
+  return `${v.toFixed(2)} EB`;
+}
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).replace("T", " ").slice(0, 19);
+  try {
+    const useShamsi = state.calendar === "shamsi";
+    const loc = state.lang === "fa" ? "fa-IR" : "en-US";
+    const opts = useShamsi
+      ? { calendar: "persian", year: "numeric", month: "2-digit", day: "2-digit" }
+      : { calendar: "gregory", year: "numeric", month: "2-digit", day: "2-digit" };
+    return new Intl.DateTimeFormat(loc + "-u-ca-" + (useShamsi ? "persian" : "gregory"), opts).format(d);
+  } catch (e) {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+async function api(path, opts = {}) {
+  const init = { method: opts.method || "GET", headers: {} };
+  if (opts.body !== undefined) {
+    init.method = opts.method || "POST";
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(opts.body);
+  }
+  const res = await fetch(path, init);
+  let data = {};
+  try { data = await res.json(); } catch (e) { data = {}; }
+  if (!res.ok || data.error) {
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+function toast(msg, type = "info", ttl = 4800) {
+  const stack = document.getElementById("toastStack");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => { el.remove(); }, ttl);
+}
+
+function createModalEl(tag, cls, html) {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.innerHTML = html;
+  return el;
+}
+
+/* ---------------------------------------------------------------- i18n */
+function applyStaticI18n() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === "fa" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.getAttribute("data-i18n");
+    el.textContent = t(key);
+  });
+  const ta = document.getElementById("planText");
+  if (ta) ta.placeholder = t("planPlaceholder");
+  const nameInput = document.getElementById("registerNameInput");
+  if (nameInput) nameInput.placeholder = state.lang === "fa" ? "آرشیو ۰۱" : "Archive 01";
+  document.querySelectorAll("#langSeg button, #settingsLangSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.lang === state.lang);
+  });
+  document.querySelectorAll("#calSeg button, #settingsCalSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.cal === state.calendar);
+  });
+}
+
+function renderActiveSegs() {
+  document.querySelectorAll("#langSeg button, #settingsLangSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.lang === state.lang);
+  });
+  document.querySelectorAll("#calSeg button, #settingsCalSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.cal === state.calendar);
+  });
+}
+
+async function setLanguage(lang) {
+  if (state.lang === lang) return;
+  state.lang = lang;
+  applyStaticI18n();
+  try {
+    state.settings = await api("/api/settings", { method: "POST", body: { language: lang } });
+  } catch (e) { /* keep UI responsive */ }
+  renderAll();
+}
+
+async function setCalendar(cal) {
+  if (state.calendar === cal) return;
+  state.calendar = cal;
+  try {
+    state.settings = await api("/api/settings", { method: "POST", body: { calendar: cal } });
+  } catch (e) { }
+  applyStaticI18n();
+  renderAll();
+}
+
+/* ---------------------------------------------------------------- busy */
+function applyBusy(status) {
+  const busy = !!status.busy;
+  const chip = document.getElementById("busyChip");
+  const gp = document.getElementById("globalProgress");
+  chip.hidden = !busy;
+  gp.hidden = !busy;
+  if (busy) {
+    document.getElementById("busyStage").textContent = status.stage || "…";
+    document.getElementById("busyPct").textContent = `${Math.round(status.percent || 0)}%`;
+    document.getElementById("globalProgressFill").style.width = `${Math.max(0, Math.min(100, status.percent || 0))}%`;
+  }
+  if (state.wasBusy && !busy) {
+    if (status.last_error) {
+      toast(status.last_error, "error", 6500);
+    } else {
+      const action = status.last_action || "";
+      if (action.startsWith("scan:")) {
+        toast(t("toastScanDone"), "info");
+      } else if (action === "analyze") {
+        toast(t("toastAnalyzeDone"), "info");
+      } else if (action.startsWith("batch:")) {
+        const res = status.last_result || {};
+        if (res.status === "completed") toast(t("batchCompleted"), "info");
+        else if (res.status === "paused") toast(t("pausedHint"), "warn", 6500);
+        else if (res.status === "failed") toast(res.error || t("statusFailed"), "error", 6500);
+      } else if (action === "undo") {
+        toast(t("undoDone"), "info");
+      } else if (action === "ffprobe" && status.last_result) {
+        toast(t("toastFfprobeDone", { n: status.last_result.probed ?? 0 }), "info");
+      }
+    }
+    refreshAfterJob(status);
+  }
+  state.wasBusy = busy;
+  state.status = status;
+}
+
+async function refreshAfterJob(status) {
+  await loadFindings();
+  await poll();
+  if (!document.getElementById("undoModal").hidden) loadUndoList();
+}
+
+/* ---------------------------------------------------------------- fleet */
+function renderFleet() {
+  const data = state.drivesData;
+  if (!data) return;
+  const fp = data.fleet_progress || { total: 0, mapped: 0, scanned: 0, mapped_label: "0/0", mapped_pct: 0 };
+  const pill = document.getElementById("fleetProgressPill");
+  pill.textContent = t("mappedPill", { mapped: fp.mapped, total: fp.total });
+  const text = document.getElementById("fleetProgressText");
+  if (!fp.total) {
+    text.textContent = t("fleetNoRegistered");
+  } else {
+    text.textContent = t("mappedDrives", { mapped: fp.mapped, total: fp.total });
+  }
+  document.getElementById("connectedCount").textContent = t("connectedCount", { n: (data.connected_serials || []).length });
+  document.getElementById("fleetProgressBar").style.width = `${Math.max(0, Math.min(100, fp.mapped_pct || 0))}%`;
+  const pendingNames = fp.pending_names || [];
+  const offlineNames = fp.offline_mapped_names || [];
+  const hints = [];
+  if (pendingNames.length) hints.push(t("fleetPendingNames", { names: pendingNames.join("، ") }));
+  if (offlineNames.length) hints.push(t("fleetOfflineNames", { names: offlineNames.join("، ") }));
+  if (!hints.length && fp.total) hints.push(t("fleetAllMapped"));
+  if (fp.total) hints.push(t("fleetGuide"));
+  document.getElementById("fleetPendingNames").textContent = hints.join("  ·  ");
+
+  const cards = data.drives || [];
+  const container = document.getElementById("driveCards");
+  if (!cards.length) {
+    container.innerHTML = `<div class="empty-state">${esc(t("fleetNoRegistered"))}</div>`;
+    return;
+  }
+  container.innerHTML = cards.map(c => {
+    const isPending = !!c.pending_registration;
+    const classes = ["drive-card"];
+    classes.push(isPending ? "pending" : (c.online ? "online" : "offline"));
+    if (c.scanning) classes.push("scanning");
+    const name = esc(c.display_name || c.label || c.volume_serial || "Drive");
+    const serialShort = c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
+    const badges = [];
+    if (isPending) badges.push(`<span class="badge pending">${esc(t("badgePending"))}</span>`);
+    else if (c.online) badges.push(`<span class="badge online">● ${esc(t("badgeOnline"))}</span>`);
+    else badges.push(`<span class="badge offline">○ ${esc(t("badgeOffline"))}</span>`);
+    if (c.scanning) badges.push(`<span class="badge warn">${esc(t("badgeScanning"))}</span>`);
+    else if (c.indexed) badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
+
+    let body = "";
+    if (isPending) {
+      body = `<div class="drive-meta-grid">
+          <span>${esc(t("lastScan"))}: <strong>—</strong></span>
+          <span>${esc(t("serial"))}: <strong>—</strong></span>
+        </div>
+        <div class="finding-note">${esc(t("pendingBindHint"))}</div>`;
+    } else {
+      const pct = Math.max(0, Math.min(100, safeNum(c.used_pct)));
+      body = `
+        <div>
+          <div class="cap-row"><span>${esc(t("used"))} ${esc(c.used_fmt || fmtBytes(c.used_bytes))}</span><span>${esc(t("free"))} ${esc(c.free_fmt || fmtBytes(c.free_bytes))}</span></div>
+          <div class="bar"><div class="bar-fill ${pct > 90 ? "danger" : "teal"}" style="width:${pct}%"></div></div>
+          <div class="cap-row" style="margin-top:4px"><span>${esc(t("total"))} ${esc(c.total_fmt || fmtBytes(c.total_bytes))}</span><span>${pct.toFixed(1)}%</span></div>
+        </div>
+        <div class="drive-meta-grid">
+          <span>${esc(t("lastScan"))}: <strong>${esc(c.last_scan_at ? formatDate(c.last_scan_at) : t("neverScanned"))}</strong></span>
+          <span>${esc(t("files"))}: <strong>${Number(c.file_count || 0).toLocaleString()}</strong></span>
+          <span>${esc(t("indexed"))}: <strong>${esc(c.total_indexed_fmt || fmtBytes(c.total_indexed_bytes))}</strong></span>
+          <span>${esc(t("quickHashes"))}: <strong>${Number(c.quick_hashed_count || 0).toLocaleString()}</strong></span>
+          <span>${esc(t("fullHashes"))}: <strong>${Number(c.full_sha_count || 0).toLocaleString()}</strong></span>
+          <span>${esc(t("serial"))}: <strong class="mono">${esc(serialShort)}</strong></span>
+        </div>`;
+    }
+
+    const actions = [];
+    if (isPending) {
+      actions.push(`<button class="btn accent small" data-action="bind-pending" data-name="${esc(c.display_name)}">${esc(t("bindDrive"))}</button>`);
+    } else {
+      if (c.online) {
+        actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
+        if (!c.in_fleet) {
+          actions.push(`<button class="btn ghost small" data-action="register-discovered" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.label || c.display_name || "")}">＋ ${esc(t("registerAndScan"))}</button>`);
+        }
+      } else if (c.indexed) {
+        actions.push(`<button class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
+      }
+      if (c.has_tree_map) {
+        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.display_name || c.label || c.volume_serial)}">▤ ${esc(t("viewMap"))}</button>`);
+      }
+    }
+    return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
+      <div class="drive-card-head">
+        <div>
+          <div class="drive-title">${name}</div>
+          <div class="drive-serial">${isPending ? esc(t("badgePending")) : "SN " + esc(serialShort)} ${c.letter ? "· " + esc(c.letter) : ""} ${c.mount_point ? "· " + esc(c.mount_point) : ""}</div>
+        </div>
+        <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div>
+      </div>
+      ${body}
+      <div class="drive-actions">${actions.join("")}</div>
+    </div>`;
+  }).join("");
+}
+
+async function handleDriveAction(action, el) {
+  const serial = el.dataset.serial || "";
+  if (action === "scan") {
+    try {
+      await api("/api/scan/start", { body: { volume_serial: serial } });
+      toast(t("toastScanStarted"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } else if (action === "map") {
+    await openMapModal(serial, el.dataset.name || serial);
+  } else if (action === "register-discovered") {
+    openRegisterModal(el.dataset.name || "", serial);
+  } else if (action === "bind-pending") {
+    openRegisterModal(el.dataset.name || "", "");
+  }
+}
+
+/* ---------------------------------------------------------------- findings */
+async function loadFindings() {
+  try {
+    const data = await api("/api/findings");
+    state.findings = data;
+    if (data.ai_validation) state.validation = data.ai_validation;
+    renderFindings();
+    renderPlanResult();
+  } catch (e) { }
+}
+
+function statCard(label, value, cls = "", sub = "") {
+  return `<div class="stat-card">
+    <div class="stat-label">${esc(label)}</div>
+    <div class="stat-value ${cls}">${esc(value)}</div>
+    ${sub ? `<div class="stat-sub">${esc(sub)}</div>` : ""}
+  </div>`;
+}
+
+function categoryLabel(cat) {
+  const map = {
+    camera_collision: "categoryCamera",
+    premiere_trim_suspect: "categoryTrim",
+    suspected_trim: "categorySuspectedTrim",
+    same_name_diff_content: "categorySameName",
+  };
+  return t(map[cat] || requestKeyFallback(cat));
+}
+function requestKeyFallback(cat) { return "categorySameName"; }
+
+function renderFindings() {
+  const f = state.findings;
+  if (!f) return;
+  const stats = f.stats || {};
+  const statGrid = document.getElementById("statGrid");
+  statGrid.innerHTML = [
+    statCard(t("statClusters"), stats.duplicate_clusters ?? 0, "yellow", t("statVerified", { n: stats.verified_duplicate_clusters ?? 0 })),
+    statCard(t("statReclaimable"), stats.reclaimable_fmt || "0 B", "teal", `${stats.reclaimable_bytes ?? 0} B`),
+    statCard(t("statUniqueCollect"), stats.unique_collect_assets ?? 0, "teal", t("uniqueNote").slice(0, 46) + "…"),
+    statCard(t("statCollisions"), stats.suspected_collisions ?? 0, "warn", t("statReadOnly")),
+    statCard(t("statSingleCopy"), stats.single_copy_folders ?? 0, "danger", t("statZeroBackup")),
+    statCard(t("statUnverified"), stats.unverified_clusters ?? 0, (stats.unverified_clusters ?? 0) > 0 ? "danger" : "", t("statNeedOnline")),
+    statCard(t("statFiles"), Number(stats.file_count ?? 0).toLocaleString(), "", `${stats.drive_count ?? 0} drives · ${stats.total_indexed_fmt || "0 B"}`),
+  ].join("");
+
+  const tabs = [
+    ["clusters", "tabClusters", (f.clusters || []).length],
+    ["unique", "tabUnique", (f.unique_collect_assets || []).length],
+    ["collisions", "tabCollisions", (f.suspected_collisions || []).length],
+    ["single", "tabSingleCopy", (f.single_copy_folders || []).length],
+    ["unverified", "tabUnverified", (f.unverified_clusters || []).length],
+  ];
+  document.getElementById("findingsTabs").innerHTML = tabs.map(([id, key, count]) =>
+    `<button class="tab-btn ${state.activeTab === id ? "active" : ""}" data-tab="${id}">${esc(t(key))} <span class="tab-count">${count}</span></button>`
+  ).join("");
+
+  const panel = document.getElementById("findingsPanel");
+  const empty = !f.generated_at && !(stats.file_count > 0);
+  let html = "";
+  if (state.activeTab === "clusters") {
+    const clusters = f.clusters || [];
+    if (!clusters.length) {
+      html = `<div class="empty-state">${esc(empty ? t("emptyFindings") : t("emptyClusters"))}</div>`;
+    } else {
+      html = clusters.map(c => {
+        const master = c.master || {};
+        const dups = c.duplicates || [];
+        return `<div class="finding-card">
+          <div class="finding-head">
+            <div class="finding-title">
+              <span>${esc(t("clusterLabel"))} #${c.cluster_id}</span>
+              <span class="pill">${esc(c.size_fmt)}</span>
+              <span class="pill yellow">${esc(t("reclaimable", { size: c.reclaimable_fmt }))}</span>
+              <span class="badge ${c.verified ? "ok" : "danger"}">${esc(c.verified ? t("shaVerified") : t("unverifiedBadge"))}</span>
+            </div>
+            <span class="mono muted">sha256: ${esc((c.sha256 || "").slice(0, 16))}…</span>
+          </div>
+          <div class="path-row master">
+            <div class="path-badges"><span class="badge ok">${esc(t("master"))}</span><span class="badge dim">${esc(master.drive_label || master.volume_serial || "")}</span></div>
+            <span class="path-text">${esc(master.full_path || "")}</span>
+            <button class="btn small ghost" data-action="reveal" data-path="${esc(master.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          </div>
+          ${dups.map(d => {
+            const file = d.file || {};
+            const badges = [`<span class="badge warn">${esc(t("duplicate"))}</span>`];
+            if (d.is_collect) badges.push(`<span class="badge collect">${esc(t("collectBadge"))}</span>`);
+            if (d.is_protected || !d.can_quarantine) badges.push(`<span class="badge danger">${esc(t("protectedBadge"))}</span>`);
+            else badges.push(`<span class="badge warn">${esc(t("quarantinableBadge"))}</span>`);
+            badges.push(`<span class="badge dim">${esc(file.drive_label || file.volume_serial || "")}</span>`);
+            return `<div class="path-row other">
+              <div class="path-badges">${badges.join("")}</div>
+              <span class="path-text">${esc(file.full_path || "")}</span>
+              <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
+            </div>
+            <div class="finding-note">${esc(t("reason"))}: ${esc(d.reason || c.reason || "")}</div>`;
+          }).join("")}
+        </div>`;
+      }).join("");
+    }
+  } else if (state.activeTab === "unique") {
+    const assets = f.unique_collect_assets || [];
+    if (!assets.length) html = `<div class="empty-state">${esc(t("emptyUnique"))}</div>`;
+    else html = assets.map(a => {
+      const file = a.file || {};
+      return `<div class="finding-card">
+        <div class="finding-head">
+          <div class="finding-title">
+            <span class="badge ok">${esc(t("protectedBadge"))}</span>
+            <span>${esc(file.name || "")}</span>
+            <span class="pill">${esc(file.size_fmt)}</span>
+            <span class="badge dim">${esc(file.drive_label || file.volume_serial || "")}</span>
+          </div>
+          <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
+        </div>
+        <div class="path-row other"><span class="path-text">${esc(file.full_path || "")}</span></div>
+        <div class="finding-note">${esc(t("uniqueNote"))}</div>
+      </div>`;
+    }).join("");
+  } else if (state.activeTab === "collisions") {
+    const collisions = f.suspected_collisions || [];
+    if (!collisions.length) html = `<div class="empty-state">${esc(t("emptyCollisions"))}</div>`;
+    else html = collisions.map(c => {
+      const master = c.master_file || {};
+      const other = c.other_file || {};
+      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${esc(c.master_duration_fmt)}` : "";
+      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${esc(c.other_duration_fmt)}` : "";
+      return `<div class="finding-card">
+        <div class="finding-head">
+          <div class="finding-title">
+            <span class="badge warn">${esc(t("readOnlyBadge"))}</span>
+            <span class="mono">${esc(c.filename || "")}</span>
+            <span class="badge danger">${esc(categoryLabel(c.category))}</span>
+            <span class="pill warn">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
+          </div>
+        </div>
+        <div class="path-row master">
+          <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${esc(master.drive_label || master.volume_serial || "")}</span></div>
+          <span class="path-text">${esc(c.larger_path || master.full_path || "")}${durMaster}</span>
+          <button class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
+        </div>
+        <div class="path-row other">
+          <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${esc(other.drive_label || other.volume_serial || "")}</span></div>
+          <span class="path-text">${esc(c.smaller_path || other.full_path || "")}${durOther}</span>
+          <button class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
+        </div>
+        <div class="finding-note">${esc(t("collisionNote"))}</div>
+      </div>`;
+    }).join("");
+  } else if (state.activeTab === "single") {
+    const folders = f.single_copy_folders || [];
+    if (!folders.length) html = `<div class="empty-state">${esc(t("emptySingleCopy"))}</div>`;
+    else html = folders.map(fo => `<div class="finding-card risk-card">
+      <div class="finding-head">
+        <div class="finding-title">
+          <span class="badge danger">${esc(t("highRisk"))}</span>
+          <span>${esc(fo.name || fo.rel_path || "")}</span>
+          <span class="pill">${esc(fo.size_fmt)}</span>
+          <span class="pill danger">${esc(t("backupZero"))}</span>
+          <span class="badge dim">${esc(fo.drive_label || fo.volume_serial || "")}</span>
+        </div>
+      </div>
+      <div class="path-row other"><span class="path-text">${esc(fo.rel_path || "")} · ${esc(t("folderFiles", { n: fo.file_count ?? 0 }))}</span></div>
+      <div class="finding-note">${esc(t("singleCopyNote"))}</div>
+    </div>`).join("");
+  } else if (state.activeTab === "unverified") {
+    const items = f.unverified_clusters || [];
+    if (!items.length) html = `<div class="empty-state">${esc(t("emptyUnverified"))}</div>`;
+    else html = items.map(u => `<div class="finding-card">
+      <div class="finding-head">
+        <div class="finding-title">
+          <span class="badge danger">${esc(t("unverifiedBadge"))}</span>
+          <span class="pill">${esc(u.size_fmt)}</span>
+          <span class="mono muted">quick: ${esc((u.quick_hash || "").slice(0, 12))}…</span>
+          <span class="badge dim">${esc(t("folderFiles", { n: (u.files || []).length }))}</span>
+        </div>
+      </div>
+      ${(u.files || []).map(file => `<div class="path-row other"><span class="path-text">${esc(file.full_path || "")}</span></div>`).join("")}
+      <div class="finding-note">${esc(t("unverifiedNote"))}</div>
+    </div>`).join("");
+  }
+  panel.innerHTML = html;
+}
+
+/* ---------------------------------------------------------------- AI bridge */
+function renderBriefMeta() {
+  const el = document.getElementById("briefMeta");
+  if (state.briefMeta) {
+    el.textContent = `${state.briefMeta.path || ""} · ${state.briefMeta.bytes ?? 0} bytes`;
+  } else {
+    el.textContent = "";
+  }
+}
+
+async function exportBrief(useDialog = false) {
+  try {
+    const res = await api("/api/ai/export-brief", { body: useDialog ? { use_dialog: true } : {} });
+    if (res.cancelled) return;
+    state.briefMeta = { path: res.path, bytes: res.bytes };
+    renderBriefMeta();
+    toast(t("briefExported", { path: res.path }), "info", 6000);
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+async function loadBriefText(showPreview = false) {
+  try {
+    const res = await api("/api/ai/brief-text");
+    state.briefText = res.text || "";
+    if (showPreview && state.briefText) {
+      const wrap = document.getElementById("briefPreviewWrap");
+      wrap.hidden = false;
+      wrap.open = true;
+      document.getElementById("briefPreview").textContent = state.briefText;
+    }
+    return state.briefText;
+  } catch (e) { throw e; }
+}
+
+async function copyBrief() {
+  try {
+    const text = await loadBriefText(true);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { copied = document.execCommand("copy"); } catch (err) { copied = false; }
+      ta.remove();
+    }
+    if (copied) toast(t("briefCopied"), "info");
+    else toast(t("briefCopyFailed"), "warn");
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+function actionTypeLabel(type) {
+  const map = {
+    QUARANTINE_DUPLICATES: "actionQuarantine",
+    COPY_BACKUP: "actionCopyBackup",
+    MOVE_PROJECT: "actionMoveProject",
+    RESCUE_UNIQUE: "actionRescueUnique",
+  };
+  return t(map[type] || "actionQuarantine");
+}
+
+function renderSafeAction(a) {
+  const type = a.action || "";
+  let detail = "";
+  if (type === "QUARANTINE_DUPLICATES") {
+    const files = a.files || [];
+    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · sha ${esc((a.sha256 || "").slice(0, 12))}…</div>` +
+      files.map(f => `<div class="path-row other"><span class="path-text">${esc(f.volume_serial || "")} :: ${esc(f.rel_path || f.full_path || "")}</span></div>`).join("");
+  } else {
+    detail = `<div class="action-detail ltr mono">${esc(a.source_drive || "")} :: ${esc(a.source_path || "")} → ${esc(a.dest_drive || "")} :: ${esc(a.dest_path || "")}</div>`;
+  }
+  const reason = a.reason ? `<div class="action-detail">${esc(t("reason"))}: ${esc(a.reason)}</div>` : "";
+  return `<div class="action-item safe">
+    <div class="action-head"><span class="badge ok">${esc(t("safeBadge"))}</span><span class="mono">${esc(actionTypeLabel(type))}</span></div>
+    ${detail}${reason}
+  </div>`;
+}
+
+function renderRejected(r) {
+  return `<div class="action-item rejected">
+    <div class="action-head"><span class="badge danger">${esc(t("rejectedBadge"))}</span><span class="mono">${esc(r.action_type || "(missing)")}</span></div>
+    <div class="action-detail">${esc(r.reason || t("guardRejected"))}</div>
+    <div class="action-rule">${esc(t("ruleLabel"))}: ${esc(r.rule || "")}</div>
+  </div>`;
+}
+
+function renderPlanResult() {
+  const box = document.getElementById("planResult");
+  const v = state.validation;
+  if (!v) { box.innerHTML = ""; return; }
+  const safe = v.safe_actions || [];
+  const rejected = v.rejected || [];
+  const plan = v.plan || {};
+  const bannerClass = rejected.length ? "flagged" : "safe";
+  const banner = `<div class="validation-banner ${bannerClass}">
+    <div>
+      <strong>${esc(t("planResultTitle"))}</strong><br>
+      <span class="muted">${esc(t("safeActions", { n: safe.length }))} · <span style="color:${rejected.length ? "var(--danger)" : "var(--muted)"}">${esc(t("rejectedActions", { n: rejected.length }))}</span></span>
+    </div>
+    ${safe.length ? `<button class="btn accent" data-action="send-queue">→ ${esc(t("sendToQueue", { n: safe.length }))}</button>` : `<span class="muted">${esc(t("noSafeActions"))}</span>`}
+  </div>`;
+  const summary = plan.summary ? `<div class="finding-note"><strong>${esc(plan.summary)}</strong></div>` : "";
+  const advice = (plan.advice || []).length
+    ? `<ul class="advice-list">${plan.advice.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const safeHtml = safe.length ? `<div class="action-list">${safe.map(renderSafeAction).join("")}</div>` : "";
+  const rejectedHtml = rejected.length
+    ? `<h3 style="margin:14px 0 8px;font-size:13px;color:var(--danger)">${esc(t("rejectedActions", { n: rejected.length }))}</h3>
+       <div class="action-list">${rejected.map(renderRejected).join("")}</div>` : "";
+  box.innerHTML = `<div class="plan-result">${banner}${summary}${advice}${safeHtml}${rejectedHtml}</div>`;
+}
+
+async function importPlan() {
+  const text = document.getElementById("planText").value;
+  try {
+    const res = await api("/api/ai/import-plan", { body: { text } });
+    state.validation = res;
+    renderPlanResult();
+    toast(t("planImported", { safe: res.safe_count ?? 0, rejected: res.rejected_count ?? 0 }), res.rejected_count ? "warn" : "info");
+  } catch (e) {
+    toast(t("toastRequestFailed", { msg: e.message }), "error", 6500);
+  }
+}
+
+async function sendToQueue() {
+  try {
+    const res = await api("/api/queue/enqueue", { body: {} });
+    toast(t("toastQueueEnqueued", { n: res.operations_queued ?? 0, b: (res.batch_ids || []).length }), "info");
+    await poll();
+    document.getElementById("queueSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+/* ---------------------------------------------------------------- queue */
+function serialDisplayName(serial) {
+  const drives = (state.drivesData && state.drivesData.drives) || [];
+  const found = drives.find(d => (d.volume_serial || "").toUpperCase() === String(serial || "").toUpperCase());
+  if (found) return found.display_name || found.label || serial;
+  const fleet = (state.drivesData && state.drivesData.fleet) || [];
+  const f = fleet.find(r => (r.volume_serial || "").toUpperCase() === String(serial || "").toUpperCase());
+  return f ? f.display_name : serial;
+}
+
+function opStatusBadge(status) {
+  const map = {
+    pending: ["muted-pill", "opPending"],
+    in_progress: ["warn", "opInProgress"],
+    done: ["ok", "opDone"],
+    failed: ["danger", "opFailed"],
+    copied: ["warn", "opCopied"],
+    skipped: ["ok", "opDone"],
+    undone: ["warn", "opPending"],
+  };
+  const [cls, key] = map[status] || ["muted-pill", "opPending"];
+  return `<span class="badge ${cls}">${esc(t(key))}</span>`;
+}
+
+function renderQueue() {
+  const data = state.queueData;
+  if (!data) return;
+  const connected = (data.connected_serials || []).map(s => String(s).toUpperCase());
+  document.getElementById("queueConnectedPill").textContent = t("drivesConnected", { n: connected.length });
+
+  const summary = document.getElementById("queueSummary");
+  const fp = data.fleet_progress || { mapped: 0, total: 0, mapped_pct: 0 };
+  summary.innerHTML = `
+    <div class="finding-head" style="margin-bottom:8px">
+      <div class="finding-title">${esc(t("queueSummaryTitle"))}</div>
+      <span class="pill yellow">${esc(t("mappedDrives", { mapped: fp.mapped, total: fp.total }))}</span>
+    </div>
+    <div class="queue-guide">
+      <span class="guide-step">${esc(t("guide1"))}</span>
+      <span class="guide-step">${esc(t("guide2"))}</span>
+      <span class="guide-step">${esc(t("guide3"))}</span>
+    </div>`;
+
+  const list = document.getElementById("batchList");
+  const batches = data.batches || [];
+  if (!batches.length) {
+    list.innerHTML = `<div class="empty-state"><strong>${esc(t("queueEmpty"))}</strong><br>${esc(t("queueEmptyDesc"))}</div>`;
+    return;
+  }
+
+  list.innerHTML = batches.map(b => {
+    const phase = b.phase || "A";
+    const isReady = !!b.ready;
+    const canStart = !!b.can_start;
+    const status = b.status || "pending";
+    let statusBadge = "";
+    if (status === "completed") statusBadge = `<span class="badge ok">${esc(t("statusCompleted"))}</span>`;
+    else if (status === "failed") statusBadge = `<span class="badge danger">${esc(t("statusFailed"))}</span>`;
+    else if (status === "in_progress") statusBadge = `<span class="badge warn">${esc(t("statusInProgress"))}</span>`;
+    else if (status === "paused") statusBadge = `<span class="badge warn">${esc(t("statusPaused"))}</span>`;
+    else if (isReady) statusBadge = `<span class="badge ok">${esc(t("statusReady"))}</span>`;
+    else statusBadge = `<span class="badge dim">${esc(t("statusWaiting"))}</span>`;
+
+    const reqBadges = (b.required_serials || []).map(s => {
+      const online = connected.includes(String(s).toUpperCase());
+      return `<span class="badge ${online ? "online" : "danger"}">${online ? "● " : "○ "}${esc(serialDisplayName(s))} · <span class="mono">${esc(String(s).slice(0, 8))}</span> · ${esc(online ? t("onlineDrive") : t("offlineDrive"))}</span>`;
+    }).join("");
+
+    const totalFiles = b.files_total || 0;
+    const doneFiles = b.files_done || 0;
+    const filePct = totalFiles > 0 ? Math.round((doneFiles / totalFiles) * 100) : 0;
+    const progressHtml = totalFiles > 0
+      ? `<div class="batch-progress"><div class="bar"><div class="bar-fill ${status === "failed" ? "danger" : "teal"}" style="width:${filePct}%"></div></div>
+         <div class="finding-note">${esc(t("filesProgress", { done: doneFiles, total: totalFiles }))} · ${esc(t("opsLabel", { done: b.operations_done ?? 0, total: b.operations_total ?? 0 }))}</div></div>`
+      : `<div class="batch-progress finding-note">${esc(t("opsLabel", { done: b.operations_done ?? 0, total: b.operations_total ?? 0 }))}</div>`;
+
+    const opsHtml = (b.operations || []).map(op => {
+      const type = op.action_type || "";
+      let pathText = "";
+      if (type === "QUARANTINE_DUPLICATES") {
+        const fs = op.files || [];
+        pathText = `${esc(t("clusterFiles", { id: op.cluster_id ?? "?", n: fs.length }))}: ${fs.slice(0, 3).map(f => esc(f.rel_path || "")).join(", ")}${fs.length > 3 ? " …" : ""}`;
+      } else {
+        pathText = `${esc(op.source_drive || "")} :: ${esc(op.source_path || "")} → ${esc(op.dest_drive || "")} :: ${esc(op.dest_path || "")}`;
+      }
+      const fc = op.file_counts || {};
+      const fileInfo = fc.total ? ` · ${esc(t("filesProgress", { done: fc.done || 0, total: fc.total }))}` : "";
+      return `<div class="op-row">
+        <div class="op-main"><span class="mono">${esc(actionTypeLabel(type))}</span>${opStatusBadge(op.status)}<span class="op-path">${pathText}${fileInfo}</span></div>
+        ${op.error ? `<span class="batch-error">${esc(op.error)}</span>` : ""}
+      </div>`;
+    }).join("");
+
+    let btnLabel = t("startBatch");
+    let btnClass = "btn accent";
+    let disabled = !canStart;
+    if (status === "in_progress") { btnLabel = t("runningBatch"); disabled = true; }
+    else if (status === "paused") { btnLabel = t("resumeBatch"); }
+    else if (status === "completed") { btnLabel = t("batchCompleted"); disabled = true; }
+    if (canStart && isReady) btnClass += " ready-lit";
+
+    let hint = "";
+    if (status === "paused") hint = t("pausedHint");
+    else if (status === "failed") hint = t("failedHint");
+    else if (status === "completed") hint = t("batchCompleted");
+    else if (isReady) hint = t("batchReadyHint");
+    else hint = t("batchWaitingHint");
+
+    const missingText = (b.missing_serials || []).map(s => `${serialDisplayName(s)} (${s})`).join("، ");
+    if (!isReady && status !== "completed" && status !== "in_progress") {
+      btnLabel = t("waitingForDrives", { drives: missingText || "—" });
+      disabled = true;
+      btnClass = "btn ghost";
+    }
+
+    const manifestHtml = b.manifest_path
+      ? `<div class="finding-note mono">${esc(t("manifestLabel"))}: ${esc(b.manifest_path)}</div>` : "";
+
+    const classes = ["batch-card", status];
+    if (isReady && canStart) classes.push("ready");
+    return `<div class="${classes.join(" ")}" data-batch-card="${b.id}">
+      <div class="batch-head">
+        <div class="batch-title">
+          <span>${esc(t("batchLabel", { phase, id: b.id }))}</span>
+          <span class="pill ${phase === "A" ? "yellow" : "teal"}">${esc(phase === "A" ? t("singleDrive") : t("twoDrive"))}</span>
+          ${statusBadge}
+        </div>
+        <div class="batch-meta"><span class="muted">${esc(t("requiredDrives"))}:</span>${reqBadges}</div>
+      </div>
+      <div class="batch-ops">${opsHtml}</div>
+      <div class="batch-foot">
+        ${progressHtml}
+        <button class="${btnClass}" data-action="start-batch" data-batch="${b.id}" ${disabled ? "disabled" : ""}>▶ ${esc(btnLabel)}</button>
+      </div>
+      <div class="finding-note">${esc(hint)}</div>
+      ${b.last_error ? `<div class="batch-error">${esc(b.last_error)}</div>` : ""}
+      ${manifestHtml}
+    </div>`;
+  }).join("");
+}
+
+async function startBatch(batchId) {
+  try {
+    await api("/api/queue/start", { body: { batch_id: Number(batchId) } });
+    toast(t("toastBatchStarted"), "info");
+    await poll();
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+/* ---------------------------------------------------------------- modals */
+function openModal(id) { document.getElementById(id).hidden = false; }
+function closeModal(id) { document.getElementById(id).hidden = true; }
+function closeAllModals() { document.querySelectorAll(".modal-backdrop").forEach(m => m.hidden = true); }
+
+async function openMapModal(serial, name) {
+  document.getElementById("mapModalTitle").textContent = t("mapTitle", { name: name || serial });
+  const body = document.getElementById("mapModalBody");
+  body.textContent = t("mapLoading");
+  openModal("mapModal");
+  try {
+    const res = await api(`/api/drive-map?serial=${encodeURIComponent(serial)}&calendar=${encodeURIComponent(state.calendar)}`);
+    body.textContent = res.tree_map || t("mapEmpty");
+  } catch (e) {
+    body.textContent = e.message;
+  }
+}
+
+function openRegisterModal(prefillName = "", prefillSerial = "") {
+  const nameInput = document.getElementById("registerNameInput");
+  nameInput.value = prefillName || "";
+  const select = document.getElementById("registerSerialSelect");
+  const connected = (state.drivesData && state.drivesData.drives) || [];
+  const options = [`<option value="">${esc(t("bindLater"))}</option>`];
+  connected.filter(d => d.volume_serial).forEach(d => {
+    const selected = prefillSerial && d.volume_serial.toUpperCase() === prefillSerial.toUpperCase() ? "selected" : "";
+    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(d.display_name || d.label || "")}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(d.display_name || d.label || "Drive")} · ${esc(d.serial_short || d.volume_serial)} · ${esc(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
+  });
+  select.innerHTML = options.join("");
+  openModal("registerModal");
+  setTimeout(() => nameInput.focus(), 30);
+}
+
+async function saveRegister() {
+  const name = document.getElementById("registerNameInput").value.trim();
+  if (!name) { toast(t("registerNameRequired"), "warn"); return; }
+  const select = document.getElementById("registerSerialSelect");
+  const serial = select.value || "";
+  const opt = select.options[select.selectedIndex];
+  const body = {
+    display_name: name,
+    volume_serial: serial || null,
+    label: opt ? (opt.dataset.name || "") : "",
+    total_bytes: opt ? Number(opt.dataset.total || 0) : 0,
+    free_bytes: opt ? Number(opt.dataset.free || 0) : 0,
+  };
+  try {
+    await api("/api/fleet/register", { body });
+    closeModal("registerModal");
+    toast(t("registerDone"), "info");
+    await poll();
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+function openSettingsModal() {
+  document.getElementById("settingLargeFolder").value = (state.settings && state.settings.large_folder_gb) || 50;
+  renderActiveSegs();
+  openModal("settingsModal");
+}
+
+async function saveSettings() {
+  const val = parseFloat(document.getElementById("settingLargeFolder").value);
+  if (!Number.isFinite(val) || val <= 0) {
+    toast(t("toastRequestFailed", { msg: "large_folder_gb > 0" }), "error");
+    return;
+  }
+  try {
+    state.settings = await api("/api/settings", { body: { large_folder_gb: val, language: state.lang, calendar: state.calendar } });
+    closeModal("settingsModal");
+    toast(t("saveSettingsDone"), "info");
+    await poll();
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+async function loadUndoList() {
+  const box = document.getElementById("undoList");
+  try {
+    const res = await api("/api/undo/list");
+    const items = res.manifests || [];
+    if (!items.length) {
+      box.innerHTML = `<div class="empty-state">${esc(t("noUndo"))}</div>`;
+      return;
+    }
+    box.innerHTML = items.map(m => `<div class="undo-item">
+      <div class="undo-info">
+        <div><strong>${esc(m.filename)}</strong> ${m.undone_at ? `<span class="badge warn">${esc(t("undoneBadge"))}</span>` : ""}</div>
+        <div class="mono">${esc(m.created_at || "")} · ${esc(t("folderFiles", { n: m.moved_count ?? 0 }))} · ${esc(m.total_size_fmt || "")}</div>
+      </div>
+      <button class="btn small accent" data-action="undo-manifest" data-path="${esc(m.path)}">↩ ${esc(t("undoRun"))}</button>
+    </div>`).join("");
+  } catch (e) {
+    box.innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
+  }
+}
+
+async function runUndo(manifestPath) {
+  if (!manifestPath) return;
+  try {
+    await api("/api/undo/run", { body: { path: manifestPath } });
+    toast(t("toastUndoStarted"), "info");
+    await poll();
+  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+}
+
+/* ---------------------------------------------------------------- polling */
+async function poll() {
+  try {
+    const data = await api("/api/poll");
+    if (state.connectedLost) {
+      state.connectedLost = false;
+      toast(state.lang === "fa" ? "ارتباط با سرور محلی برقرار شد." : "Local server connection restored.", "info");
+    }
+    state.drivesData = data.drives;
+    state.queueData = data.queue;
+    state.settings = data.settings;
+    if (!state.initialized) {
+      state.initialized = true;
+      state.lang = data.settings.language || state.lang;
+      state.calendar = data.settings.calendar || state.calendar;
+      applyStaticI18n();
+    }
+    applyBusy(data.status || {});
+    renderFleet();
+    renderQueue();
+    renderActiveSegs();
+  } catch (e) {
+    if (!state.connectedLost) {
+      state.connectedLost = true;
+      toast(t("toastConnectedLost"), "error", 4000);
+    }
+  }
+}
+
+function renderAll() {
+  renderFleet();
+  renderQueue();
+  renderFindings();
+  renderPlanResult();
+  renderBriefMeta();
+  applyStaticI18n();
+}
+
+/* ---------------------------------------------------------------- events */
+function wireEvents() {
+  document.getElementById("refreshBtn").addEventListener("click", async () => {
+    await poll();
+    await loadFindings();
+  });
+  document.getElementById("menuBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const panel = document.getElementById("menuPanel");
+    panel.hidden = !panel.hidden;
+  });
+  document.addEventListener("click", (e) => {
+    const panel = document.getElementById("menuPanel");
+    const wrap = e.target.closest(".menu-wrap");
+    if (!wrap && !panel.hidden) panel.hidden = true;
+  });
+  document.getElementById("menuPanel").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.lang) {
+      document.getElementById("menuPanel").hidden = true;
+      await setLanguage(b.dataset.lang);
+      return;
+    }
+    if (b.dataset.cal) {
+      document.getElementById("menuPanel").hidden = true;
+      await setCalendar(b.dataset.cal);
+      return;
+    }
+    document.getElementById("menuPanel").hidden = true;
+    const id = b.id;
+    if (id === "menuSettings") openSettingsModal();
+    else if (id === "menuUndo") { openModal("undoModal"); loadUndoList(); }
+    else if (id === "menuCsv") {
+      try {
+        const res = await api("/api/csv/export", { body: {} });
+        if (!res.cancelled) toast(t("toastCsvExported", { path: res.path }), "info", 6000);
+      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } else if (id === "menuFfprobe") {
+      try {
+        await api("/api/ffprobe/run", { body: {} });
+        toast(t("toastFfprobeStarted"), "info");
+        await poll();
+      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } else if (id === "menuFolder") {
+      try {
+        const res = await api("/api/browse-folder", { body: { title: t("scanFolder") } });
+        if (!res.path) { toast(t("toastFolderScanCancelled"), "info"); return; }
+        await api("/api/scan/start", { body: { path: res.path } });
+        toast(t("toastScanStarted"), "info");
+        await poll();
+      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } else if (id === "menuRegister") openRegisterModal("", "");
+    else if (id === "menuAbout") openModal("aboutModal");
+  });
+
+  document.getElementById("langSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-lang]");
+    if (b) await setLanguage(b.dataset.lang);
+  });
+  document.getElementById("calSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-cal]");
+    if (b) await setCalendar(b.dataset.cal);
+  });
+  document.getElementById("settingsLangSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-lang]");
+    if (b) { await setLanguage(b.dataset.lang); renderActiveSegs(); }
+  });
+  document.getElementById("settingsCalSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-cal]");
+    if (b) { await setCalendar(b.dataset.cal); renderActiveSegs(); }
+  });
+
+  document.getElementById("cancelBtn").addEventListener("click", async () => {
+    try { await api("/api/cancel", { body: {} }); toast(t("cancelDone"), "info"); } catch (e) { }
+  });
+  document.getElementById("analyzeBtn").addEventListener("click", async () => {
+    try { await api("/api/analyze/start", { body: {} }); toast(t("toastAnalyzeStarted"), "info"); await poll(); }
+    catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
+  document.getElementById("refreshFindingsBtn").addEventListener("click", loadFindings);
+  document.getElementById("registerBtn").addEventListener("click", () => openRegisterModal("", ""));
+  document.getElementById("refreshQueueBtn").addEventListener("click", poll);
+
+  document.getElementById("driveCards").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    await handleDriveAction(btn.dataset.action, btn);
+  });
+
+  document.getElementById("findingsTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    state.activeTab = b.dataset.tab;
+    renderFindings();
+  });
+  document.getElementById("findingsPanel").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-action='reveal']");
+    if (!b) return;
+    try { await api("/api/open-explorer", { body: { path: b.dataset.path } }); }
+    catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+  });
+
+  document.getElementById("exportBriefBtn").addEventListener("click", () => exportBrief(false));
+  document.getElementById("saveBriefBtn").addEventListener("click", () => exportBrief(true));
+  document.getElementById("copyBriefBtn").addEventListener("click", copyBrief);
+  document.getElementById("importPlanBtn").addEventListener("click", importPlan);
+  document.getElementById("clearPlanBtn").addEventListener("click", () => {
+    document.getElementById("planText").value = "";
+    state.validation = null;
+    renderPlanResult();
+  });
+  document.getElementById("planFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      document.getElementById("planText").value = text;
+      toast(file.name, "info", 2500);
+    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    e.target.value = "";
+  });
+  document.getElementById("planResult").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-action='send-queue']");
+    if (b) await sendToQueue();
+  });
+
+  document.getElementById("batchList").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-action='start-batch']");
+    if (!b || b.disabled) return;
+    await startBatch(b.dataset.batch);
+  });
+
+  document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
+  document.getElementById("saveRegisterBtn").addEventListener("click", saveRegister);
+  document.getElementById("browseManifestBtn").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/browse-manifest", { body: { title: t("undoHistory") } });
+      if (res.path) {
+        closeModal("undoModal");
+        await runUndo(res.path);
+      }
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
+  document.getElementById("undoList").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-action='undo-manifest']");
+    if (b) await runUndo(b.dataset.path);
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach(btn => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) backdrop.hidden = true;
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeAllModals();
+      document.getElementById("menuPanel").hidden = true;
+    }
+  });
+  document.getElementById("registerSerialSelect").addEventListener("change", (e) => {
+    const opt = e.target.options[e.target.selectedIndex];
+    const input = document.getElementById("registerNameInput");
+    if (input && !input.value.trim() && opt && opt.dataset.name) input.value = opt.dataset.name;
+  });
+}
+
+/* ---------------------------------------------------------------- init */
+async function init() {
+  wireEvents();
+  try {
+    const settings = await api("/api/settings");
+    state.settings = settings;
+    state.lang = settings.language || "fa";
+    state.calendar = settings.calendar || "shamsi";
+  } catch (e) { }
+  applyStaticI18n();
+  await poll();
+  await loadFindings();
+  if (state.findings && state.findings.ai_validation) {
+    state.validation = state.findings.ai_validation;
+    renderPlanResult();
+  }
+  state.pollTimer = setInterval(poll, 2000);
+}
+
+document.addEventListener("DOMContentLoaded", init);

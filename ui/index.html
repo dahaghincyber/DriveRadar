@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DriveRadar v3.0.0</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brandHome" title="DriveRadar">
+      <span class="brand-dot">◉</span>
+      <span class="brand-name">DRIVERADAR</span>
+      <span class="brand-ver">v3.0.0</span>
+    </div>
+    <div class="top-actions">
+      <div class="busy-chip" id="busyChip" hidden>
+        <span class="spinner"></span>
+        <span id="busyStage">—</span>
+        <span id="busyPct">0%</span>
+        <button class="mini-btn" id="cancelBtn" data-i18n="cancel">Cancel</button>
+      </div>
+      <button class="btn ghost" id="refreshBtn"><span class="ico">↻</span> <span data-i18n="refresh">Refresh</span></button>
+      <div class="menu-wrap">
+        <button class="btn menu-btn" id="menuBtn">☰ <span data-i18n="menu">Menu</span></button>
+        <div class="menu-panel" id="menuPanel" hidden>
+          <div class="menu-section">
+            <div class="menu-label" data-i18n="language">Language</div>
+            <div class="seg" id="langSeg">
+              <button type="button" data-lang="fa">فارسی</button>
+              <button type="button" data-lang="en">English</button>
+            </div>
+          </div>
+          <div class="menu-section">
+            <div class="menu-label" data-i18n="calendar">Calendar</div>
+            <div class="seg" id="calSeg">
+              <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">Shamsi</button>
+              <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">Gregorian</button>
+            </div>
+          </div>
+          <div class="menu-divider"></div>
+          <button class="menu-item" id="menuSettings">⚙ <span data-i18n="settings">Settings</span></button>
+          <button class="menu-item" id="menuUndo">↩ <span data-i18n="undoHistory">Undo History</span></button>
+          <button class="menu-item" id="menuCsv">⬇ <span data-i18n="csvExport">CSV Export</span></button>
+          <button class="menu-item" id="menuFfprobe">⏱ <span data-i18n="ffprobeTool">FFprobe Durations</span></button>
+          <button class="menu-item" id="menuFolder">📁 <span data-i18n="scanFolder">Scan Folder…</span></button>
+          <button class="menu-item" id="menuRegister">＋ <span data-i18n="registerDrive">Register Drive Name</span></button>
+          <div class="menu-divider"></div>
+          <button class="menu-item" id="menuAbout">ⓘ <span data-i18n="about">About DriveRadar</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="global-progress" id="globalProgress" hidden>
+    <div class="global-progress-fill" id="globalProgressFill"></div>
+  </div>
+
+  <main>
+    <section id="fleetSection" class="section">
+      <div class="section-head">
+        <div>
+          <h1 data-i18n="fleetTitle">Drive Fleet</h1>
+          <p class="sub" data-i18n="fleetSubtitle">Hardware volume-serial identity, live USB status and single-pass drive maps.</p>
+        </div>
+        <div class="head-actions">
+          <span class="pill yellow" id="fleetProgressPill">0/0</span>
+          <button class="btn ghost" id="registerBtn">＋ <span data-i18n="registerDrive">Register Drive Name</span></button>
+          <button class="btn accent" id="analyzeBtn">◎ <span data-i18n="analyzeFleet">Analyze Fleet</span></button>
+        </div>
+      </div>
+      <div class="fleet-progress-panel" id="fleetProgressPanel">
+        <div class="fleet-progress-top">
+          <span id="fleetProgressText" data-i18n="fleetProgressLoading">Reading drive fleet…</span>
+          <span class="mono muted" id="connectedCount">0</span>
+        </div>
+        <div class="bar"><div class="bar-fill teal" id="fleetProgressBar" style="width:0%"></div></div>
+        <div class="fleet-hint" id="fleetPendingNames"></div>
+      </div>
+      <div id="driveCards" class="cards"></div>
+    </section>
+
+    <section id="findingsSection" class="section">
+      <div class="section-head">
+        <div>
+          <h1 data-i18n="findingsTitle">Radar Findings</h1>
+          <p class="sub" data-i18n="findingsSubtitle">Auto-Radar detects duplicates, protected Collect assets, trims and single-copy risks — no manual roles.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost" id="refreshFindingsBtn">↻ <span data-i18n="refreshFindings">Refresh Findings</span></button>
+        </div>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="tabs" id="findingsTabs"></div>
+      <div class="panel findings-panel" id="findingsPanel"></div>
+    </section>
+
+    <section id="aiSection" class="section">
+      <div class="section-head">
+        <div>
+          <h1 data-i18n="aiTitle">AI Brain Bridge</h1>
+          <p class="sub" data-i18n="aiSubtitle">Two-way copy/paste or file-upload workflow with any online LLM. No API key. Hard safety guardrails always enforced.</p>
+        </div>
+      </div>
+      <div class="ai-grid">
+        <div class="panel">
+          <h2><span class="step-badge">1</span> <span data-i18n="aiExportTitle">Export AI Brief</span></h2>
+          <p class="panel-desc" data-i18n="aiExportDesc">Generates a compact DriveRadar_AI_Brief.txt with fleet capacity, ASCII tree maps, duplicate clusters, protected assets and a strict prompt.</p>
+          <div class="row wrap">
+            <button class="btn accent" id="exportBriefBtn">⬇ <span data-i18n="exportBrief">Export Brief</span></button>
+            <button class="btn ghost" id="copyBriefBtn">⧉ <span data-i18n="copyBrief">Copy Brief</span></button>
+            <button class="btn ghost" id="saveBriefBtn">💾 <span data-i18n="saveBriefAs">Save As…</span></button>
+          </div>
+          <div class="meta-line" id="briefMeta"></div>
+          <details class="brief-preview-wrap" id="briefPreviewWrap" hidden>
+            <summary data-i18n="briefPreview">Brief preview</summary>
+            <pre id="briefPreview" class="code-box"></pre>
+          </details>
+        </div>
+        <div class="panel">
+          <h2><span class="step-badge">2</span> <span data-i18n="aiImportTitle">Import AI Plan JSON</span></h2>
+          <p class="panel-desc" data-i18n="aiImportDesc">Paste the LLM response containing a DriveRadar Plan JSON block (schema_version 1.0) or upload the file. Unsafe commands are rejected clearly.</p>
+          <div class="row wrap">
+            <input type="file" id="planFileInput" accept=".json,.txt" hidden>
+            <label for="planFileInput" class="btn ghost" id="uploadPlanLabel">⇧ <span data-i18n="uploadPlanFile">Upload Plan File</span></label>
+            <button class="btn accent" id="importPlanBtn">✓ <span data-i18n="validatePlan">Validate Plan</span></button>
+            <button class="btn ghost" id="clearPlanBtn">✕ <span data-i18n="clear">Clear</span></button>
+          </div>
+          <textarea id="planText" class="plan-textarea" spellcheck="false" placeholder=""></textarea>
+          <div id="planResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="queueSection" class="section">
+      <div class="section-head">
+        <div>
+          <h1 data-i18n="queueTitle">Execution Queue — Drive-Swap Wizard</h1>
+          <p class="sub" data-i18n="queueSubtitle">Batch A runs single-drive operations first, then Batch B two-drive copies. Plug in the required drive(s) and Start lights up automatically.</p>
+        </div>
+        <div class="head-actions">
+          <span class="pill teal" id="queueConnectedPill">0</span>
+          <button class="btn ghost" id="refreshQueueBtn">↻ <span data-i18n="refreshQueue">Refresh Queue</span></button>
+        </div>
+      </div>
+      <div class="panel queue-summary" id="queueSummary"></div>
+      <div id="batchList" class="batch-list"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>DriveRadar v3.0.0</span>
+    <span>·</span>
+    <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
+  </footer>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal">
+      <div class="modal-head"><h2 data-i18n="settings">Settings</h2><button class="close-btn" data-close-modal="settingsModal">✕</button></div>
+      <div class="modal-body">
+        <label class="field">
+          <span data-i18n="largeFolderThreshold">Single-copy high-risk folder threshold (GB)</span>
+          <input type="number" id="settingLargeFolder" min="0.000001" step="1" value="50">
+        </label>
+        <div class="field">
+          <span data-i18n="language">Language</span>
+          <div class="seg" id="settingsLangSeg">
+            <button type="button" data-lang="fa">فارسی</button>
+            <button type="button" data-lang="en">English</button>
+          </div>
+        </div>
+        <div class="field">
+          <span data-i18n="calendar">Calendar</span>
+          <div class="seg" id="settingsCalSeg">
+            <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">Shamsi</button>
+            <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">Gregorian</button>
+          </div>
+        </div>
+        <p class="hint" data-i18n="settingsHint">Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="settingsModal" data-i18n="cancel">Cancel</button>
+        <button class="btn accent" id="saveSettingsBtn" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Drive Modal -->
+  <div class="modal-backdrop" id="registerModal" hidden>
+    <div class="modal">
+      <div class="modal-head"><h2 data-i18n="registerDrive">Register Drive Name</h2><button class="close-btn" data-close-modal="registerModal">✕</button></div>
+      <div class="modal-body">
+        <label class="field">
+          <span data-i18n="driveDisplayName">Drive display name</span>
+          <input type="text" id="registerNameInput" placeholder="Archive 01">
+        </label>
+        <label class="field">
+          <span data-i18n="bindConnectedDrive">Bind a connected drive now (optional)</span>
+          <select id="registerSerialSelect"></select>
+        </label>
+        <p class="hint" data-i18n="registerHint">Letters can shift when swapping USB drives. DriveRadar identifies drives permanently by hardware Volume Serial Number. Leave unbound to bind automatically by label when plugged.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="registerModal" data-i18n="cancel">Cancel</button>
+        <button class="btn accent" id="saveRegisterBtn" data-i18n="register">Register</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Undo History Modal -->
+  <div class="modal-backdrop" id="undoModal" hidden>
+    <div class="modal wide">
+      <div class="modal-head"><h2 data-i18n="undoHistory">Undo History</h2><button class="close-btn" data-close-modal="undoModal">✕</button></div>
+      <div class="modal-body">
+        <p class="hint" data-i18n="undoHint">Every quarantine move writes a JSON manifest. One click restores the original files to their exact previous paths.</p>
+        <div id="undoList" class="undo-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="browseManifestBtn" data-i18n="browseManifest">Open Manifest File…</button>
+        <button class="btn accent" data-close-modal="undoModal" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drive Map Modal -->
+  <div class="modal-backdrop" id="mapModal" hidden>
+    <div class="modal wide">
+      <div class="modal-head"><h2 id="mapModalTitle">Drive Map</h2><button class="close-btn" data-close-modal="mapModal">✕</button></div>
+      <div class="modal-body">
+        <pre id="mapModalBody" class="code-box tree-box"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div class="modal-backdrop" id="aboutModal" hidden>
+    <div class="modal">
+      <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
+      <div class="modal-body">
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.0.0</span></p>
+        <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
+        <ul class="about-list">
+          <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>
+          <li data-i18n="aboutP3">Zero hard deletes. Duplicates move to _DRIVERADAR_QUARANTINE_ with 1-click JSON Undo.</li>
+          <li data-i18n="aboutP4">Mandatory full SHA-256 verification for duplicate quarantine and MOVE_PROJECT source quarantine.</li>
+          <li data-i18n="aboutP5">Local HTTP server + native desktop window, zero pip dependencies, MIT License.</li>
+        </ul>
+      </div>
+      <div class="modal-foot">
+        <button class="btn accent" data-close-modal="aboutModal" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title DriveRadar v2.0
+title DriveRadar v3.0.0
 cd /d "%~dp0"
 
 where pythonw >nul 2>nul
@@ -16,8 +16,8 @@ if %errorlevel%==0 (
 )
 
 echo ===================================================================
-echo  Python 3 is not installed on this Windows PC.
-echo  Install Python 3.10+ from python.org (check "Add python.exe to PATH")
+echo  Python 3.10+ is required to run DriveRadar from source.
+echo  Install Python from python.org (check "Add python.exe to PATH")
 echo  then double-click Run_DriveRadar.bat again.
 echo ===================================================================
 pause
