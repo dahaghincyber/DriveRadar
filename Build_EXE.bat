@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Build DriveRadar.exe
+title Build DriveRadar v2.0 EXE
 cd /d "%~dp0"
 
 echo Installing/Updating PyInstaller...
@@ -11,11 +11,11 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-echo Building standalone Windows EXE...
-python -m PyInstaller --noconfirm --onefile --windowed --name "DriveRadar" "DriveRadar.py"
+echo Building standalone Windows EXE (v2.0)...
+python -m PyInstaller --noconfirm --onefile --windowed --name "DriveRadar_v2" "DriveRadar.py"
 
 echo.
 echo ===================================================================
-echo  Build complete! Standalone EXE: dist\DriveRadar.exe
+echo  Build complete! Standalone EXE: dist\DriveRadar_v2.exe
 echo ===================================================================
 pause
