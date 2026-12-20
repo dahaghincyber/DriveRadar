@@ -1,46 +1,54 @@
-# DriveRadar v3.0.0
+<div dir="rtl">
 
-**Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
+# DriveRadar v3.0.1
 
-[English](README.md) | [فارسی](README.fa.md)
+**رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیوهای ویدیو و رسانه.**
 
-MIT License · Windows 10/11 · Python 3.10+ · **zero external pip dependencies at runtime** (`pytest` and `pyinstaller` are dev/build-only).
+[فارسی](README.md) | [English](README.en.md)
 
-DriveRadar scans drives by hardware volume serial, builds compact ASCII tree maps, finds duplicates and archive risks automatically — **no manual Master/Cleanup split** — talks to any online LLM through a copy/paste or file-upload AI Brain Bridge with hard safety guardrails, and executes approved work through a resumable drive-swap queue that never hard-deletes anything.
+مجوز MIT · ویندوز ۱۰/۱۱ · Python 3.10+ · **بدون هیچ وابستگی pip در زمان اجرا** (`pytest` و `pyinstaller` فقط ابزار توسعه/ساخت هستند).
 
----
-
-## Screenshots (placeholders)
-
-> Replace these SVG placeholders in `docs/screenshots/` with real captures after your first review run.
-
-| Drive Fleet | Radar Findings |
-|---|---|
-| ![Drive Fleet placeholder](docs/screenshots/fleet.svg) | ![Radar Findings placeholder](docs/screenshots/findings.svg) |
-
-| AI Brain Bridge | Drive-Swap Execution Queue |
-|---|---|
-| ![AI Brain Bridge placeholder](docs/screenshots/ai-bridge.svg) | ![Execution Queue placeholder](docs/screenshots/queue.svg) |
+DriveRadar هاردها را با شماره سریال سخت‌افزاری والیوم می‌شناسد، نقشه‌های درختی ASCII فشرده می‌سازد، تکراری‌ها و ریسک‌های آرشیو را به‌صورت خودکار پیدا می‌کند — **بدون نیاز به تقسیم دستی Master/Cleanup** — رابط کاربری چهارتبی با پشتیبانی کامل از فونت وزیرمتن (Vazirmatn) دارد، با هر LLM آنلاین از طریق بخش **مشاوره با هوش مصنوعی** (کپی/جای‌گذاری یا بارگذاری فایل) و با **قوانین ایمنی سخت‌گیرانه** گفتگو می‌کند، و کارهای تاییدشده را از طریق **صف اجرا و راهنمای گام‌به‌گام تعویض هارد** به‌صورت قابل‌ادامه اجرا می‌کند که هرگز هیچ فایلی را حذف دائم نمی‌کند.
 
 ---
 
-## Architecture
+## دانلود مستقیم (ویندوز)
+
+[![دانلود DriveRadar.exe](https://img.shields.io/badge/Download-DriveRadar.exe-FFE200?style=for-the-badge&logo=windows&logoColor=black)](https://github.com/dahaghincyber/DriveRadar/releases/latest)
+
+فایل مستقل `DriveRadar.exe` را از [آخرین نسخه (Latest Release)](https://github.com/dahaghincyber/DriveRadar/releases/latest) دانلود کنید. برای کاربران نهایی نیازی به نصب Python یا هیچ وابستگی دیگری نیست؛ کافی است فایل EXE را اجرا کنید و برنامه در پنجره دسکتاپ باز می‌شود.
+
+---
+
+## پیش‌نمایش محیط برنامه
+
+| هاردها و درایوها | یافته‌های رادار |
+|---|---|
+| ![رابط هاردها و درایوها](docs/screenshots/fleet.svg) | ![رابط یافته‌های رادار](docs/screenshots/findings.svg) |
+
+| مشاوره با هوش مصنوعی | صف اجرا |
+|---|---|
+| ![رابط مشاوره با هوش مصنوعی](docs/screenshots/ai-bridge.svg) | ![رابط صف اجرا](docs/screenshots/queue.svg) |
+
+---
+
+## معماری
 
 ```mermaid
 flowchart TD
-    UI["ui/ — Desktop Web UI<br/>Persian RTL Vazirmatn · English LTR Inter<br/>Drive Fleet · Findings · AI Bridge · Queue"]
-    ENTRY["DriveRadar.py<br/>Local HTTP server · Edge/Chrome --app= · Tk dialogs"]
+    UI["ui/ — رابط کاربری دسکتاپ وب با ۴ تب<br/>فارسی راست‌به‌چپ وزیرمتن · English LTR Inter<br/>هاردها و درایوها · یافته‌های رادار · مشاوره با هوش مصنوعی · صف اجرا"]
+    ENTRY["DriveRadar.py<br/>سرور محلی HTTP · پنجره Edge/Chrome --app= · دیالوگ‌های Tk"]
 
-    ID["radar_core/drive_identity.py<br/>Volume Serial Number (GetVolumeInformationW)<br/>label · capacity · live USB plug/unplug"]
-    MAP["radar_core/mapper.py<br/>Loop-protected iterative traversal<br/>cache folding · dates · ASCII tree maps"]
-    ENG["radar_core/radar_engine.py<br/>Single-pass indexing + Auto-Radar"]
-    AI["radar_core/ai_bridge.py<br/>AI Brief export · Plan JSON import<br/>Hard safety guardrails"]
-    ORCH["radar_core/orchestrator.py<br/>Fleet discovery + Drive-Swap queue<br/>SQLite state machine · resumable"]
+    ID["radar_core/drive_identity.py<br/>شماره سریال والیوم (GetVolumeInformationW)<br/>برچسب · ظرفیت · تشخیص زنده اتصال USB"]
+    MAP["radar_core/mapper.py<br/>پیمایش تکراری با محافظت ضدحلقه<br/>تاشدن کش · تاریخ‌ها · نقشه درختی ASCII"]
+    ENG["radar_core/radar_engine.py<br/>ایندکس تک‌گذر + رادار خودکار"]
+    AI["radar_core/ai_bridge.py<br/>ساخت گزارش برای هوش مصنوعی · ورود نقشه اقدام (JSON)<br/>قوانین ایمنی سخت‌گیرانه"]
+    ORCH["radar_core/orchestrator.py<br/>کشف هاردها + صف اجرا و راهنمای تعویض هارد<br/>ماشین حالت SQLite · قابل ادامه"]
 
-    DB[("driveradar_catalog.db<br/>SQLite keyed by volume_serial")]
-    QUAR["_DRIVERADAR_QUARANTINE_&lt;ts&gt;<br/>same-drive atomic moves<br/>+ undo_manifest JSON"]
-    LLM["Any online LLM<br/>ChatGPT · Gemini · Claude · DeepSeek<br/>(no API key required)"]
-    COPY["Two-drive verified copies<br/>streaming SHA-256"]
+    DB[("driveradar_catalog.db<br/>SQLite با کلید volume_serial")]
+    QUAR["_DRIVERADAR_QUARANTINE_&lt;ts&gt;<br/>انتقال آنی در همان هارد<br/>+ مانیفست Undo JSON"]
+    LLM["هر LLM آنلاین<br/>ChatGPT · Gemini · Claude · DeepSeek<br/>(بدون کلید API)"]
+    COPY["کپی‌های تاییدشده بین دو هارد<br/>تایید دقیق SHA-256"]
 
     UI <-->|"HTTP 127.0.0.1"| ENTRY
     ENTRY --> ID
@@ -49,7 +57,7 @@ flowchart TD
     ENTRY --> AI
     ENTRY --> ORCH
 
-    MAP -->|"single pass: tree + file metadata"| ENG
+    MAP -->|"یک گذر: درخت + متادیتای فایل‌ها"| ENG
     ENG --> DB
     ID --> ORCH
     ORCH --> DB
@@ -58,149 +66,149 @@ flowchart TD
     ORCH --> COPY
 ```
 
-### Module layout
+### ساختار ماژول‌ها
 
-| Path | Responsibility |
+| مسیر | مسئولیت |
 |---|---|
-| `DriveRadar.py` | Entry point: local HTTP server, Edge/Chrome `--app=` desktop window, native Windows Tk dialogs. |
-| `radar_core/drive_identity.py` | Hardware drive identity via Windows `GetVolumeInformationW` Volume Serial Number + Volume Label + total/free capacity; live USB plug/unplug polling. Drive letters are never used as identity. |
-| `radar_core/mapper.py` | Pure-Python port of the smart mapper: loop-protected iterative traversal (skips reparse points/junctions + normalized visited set), ignored OS/junk folders, folded media cache children, Edit/Media/Name/Fallback date resolution, Gregorian + Shamsi formatting, compact ASCII trees (`├`, `└`, `│`). |
-| `radar_core/radar_engine.py` | Single-pass indexing (tree map + SQLite metadata with 3-point quick hash) and Auto-Radar: exact duplicate clusters, protected unique Collect assets, read-only trim/camera collision warnings, single-copy high-risk folders. |
-| `radar_core/ai_bridge.py` | Export `DriveRadar_AI_Brief.txt`; import `DriveRadar Plan JSON` (`schema_version: "1.0"`); validate every action against non-negotiable hard guardrails. |
-| `radar_core/orchestrator.py` | SQLite-persisted Drive-Swap Traffic Controller: Phase 1 fleet discovery progress, Phase 2 minimized-swap batches (Batch A single-drive first, then Batch B two-drive), per-file resumability, 1-click undo manifests. |
-| `ui/` | Vanilla HTML/CSS/JS desktop web UI (bilingual, no framework, no CDN). |
-| `tests/` | Comprehensive `pytest` suite. |
+| `DriveRadar.py` | نقطه ورود: سرور محلی HTTP، پنجره دسکتاپ Edge/Chrome با `--app=`، دیالوگ‌های بومی Windows Tk. |
+| `radar_core/drive_identity.py` | شناسه سخت‌افزاری هارد با `GetVolumeInformationW` (شماره سریال والیوم) + برچسب والیوم + ظرفیت کل/خالی؛ تشخیص زنده اتصال/قطع USB. حرف درایو هرگز مبنای شناسه نیست. |
+| `radar_core/mapper.py` | پورت خالص پایتونی منطق نقشه‌برداری: پیمایش تکرارشونده ضدحلقه (رد کردن ReparsePoint/جانکشن + مجموعه مسیرهای بازدیدشده نرمال‌شده)، نادیده گرفتن پوشه‌های سیستمی/زائد، تاشدن فرزندان کش رسانه، استخراج تاریخ Edit/Media/Name/Fallback، قالب میلادی و شمسی، نقشه درختی فشرده ASCII (`├`، `└`، `│`). |
+| `radar_core/radar_engine.py` | ایندکس تک‌گذر (نقشه درختی + متادیتای SQLite با هش سریع ۳-نقطه‌ای) و رادار خودکار: خوشه‌های تکراری دقیق، دارایی‌های یکتای محافظت‌شده Collect، هشدارهای فقط‌خواندنی تریم/برخورد نام دوربین، پوشه‌های تک‌نسخه پرخطر. |
+| `radar_core/ai_bridge.py` | ساخت `DriveRadar_AI_Brief.txt`؛ ورود `DriveRadar Plan JSON` (`schema_version: "1.0"`)؛ بررسی و تایید هر اقدام با قوانین ایمنی سخت‌گیرانه. |
+| `radar_core/orchestrator.py` | کنترل‌کننده ترافیک تعویض هارد با SQLite: فاز ۱ کشف هاردها، فاز ۲ مرحله‌های کمینه‌تعویض (ابتدا مرحله اول (تک‌هارد)، سپس مرحله دوم (انتقال بین دو هارد))، قابلیت ادامه در سطح فایل، مانیفست‌های Undo یک‌کلیکی. |
+| `ui/` | رابط کاربری دسکتاپ وب با ۴ تب و HTML/CSS/JS خالص (دوزبانه، بدون فریم‌ورک)؛ پشتیبانی از فونت وزیرمتن (Vazirmatn) با fallback آنلاین Google Fonts و فایل محلی برای استفاده آفلاین. |
+| `tests/` | مجموعه تست جامع `pytest`. |
 
 ---
 
-## What Auto-Radar finds
+## رادار خودکار چه چیزی پیدا می‌کند؟
 
-1. **Exact duplicate clusters** — verified strictly through `Size -> 3-point Quick Hash (head/mid/tail 64KB) -> Full SHA-256`. Works inside one drive and across the entire fleet. Master vs Cleanup copy is ranked automatically using archive heuristics (`Rush`/`Master`/`Final` vs `Copied_`/`Collect`/`Old`/`Backup`/`Temp`, path depth, mtime).
-2. **Unique assets inside Collect/Cleanup folders** — for example music or SFX that exists only inside a Premiere `Collect` folder. Explicitly surfaced and **protected from quarantine**.
-3. **Suspected trimmed clips & camera filename collisions** — same filename such as `C0001.MP4` or `ZOOM0001.WAV` with different size/hash. **Read-only warning list**, always highlighting the larger/longer file as Master; optional `ffprobe.exe` duration extraction.
-4. **Single-copy high-risk folders** — large folders (configurable threshold, default 50 GB) that exist on only one drive in the fleet with **zero backup** elsewhere.
+1. **خوشه‌های تکراری دقیق** — تایید سخت‌گیرانه از مسیر `حجم -> هش سریع ۳-نقطه‌ای (۶۴KB ابتدا/میانه/انتها) -> SHA-256 کامل`. هم درون یک هارد و هم بین کل هاردها. انتخاب Master در برابر Cleanup با هوش مصنوعی قاعده‌محور (`Rush`/`Master`/`Final` در برابر `Copied_`/`Collect`/`Old`/`Backup`/`Temp`، عمق مسیر، mtime) خودکار است.
+2. **دارایی‌های یکتا داخل پوشه‌های Collect/Cleanup** — مثلاً موسیقی یا افکتی که فقط داخل پوشه Collect پریمیر وجود دارد. صریحاً نمایش داده می‌شود و **از قرنطینه محافظت می‌شود**.
+3. **کلیپ‌های تریم‌شده مشکوک و برخورد نام دوربین** — نام یکسان مثل `C0001.MP4` یا `ZOOM0001.WAV` با حجم/هش متفاوت. **لیست هشدار فقط‌خواندنی** که همیشه فایل بزرگ‌تر/بلندتر را به‌عنوان Master برجسته می‌کند؛ استخراج اختیاری مدت‌زمان با `ffprobe.exe`.
+4. **پوشه‌های تک‌نسخه پرخطر** — پوشه‌های بزرگ (آستانه قابل تنظیم، پیش‌فرض ۵۰ گیگابایت) که فقط روی یک هارد وجود دارند و **هیچ پشتیبانی** جای دیگر ندارند.
 
-Indexing is **single-pass**: one traversal of a drive simultaneously produces its ASCII tree map and stores file metadata (size + 3-point quick hash) in `driveradar_catalog.db`, keyed by `volume_serial`.
-
----
-
-## AI Brain Bridge (no API key)
-
-1. **Export Brief** — writes a compact, token-efficient `DriveRadar_AI_Brief.txt` containing:
-   - fleet capacity table,
-   - ASCII tree maps of all scanned drives,
-   - detected duplicate clusters summary,
-   - protected unique Collect assets,
-   - suspected trim/collision warnings,
-   - single-copy risk folders,
-   - a strict system prompt asking any online LLM to return human advice **and** a structured `DriveRadar Plan JSON` block (`schema_version: "1.0"`).
-2. Paste the brief into ChatGPT / Gemini / Claude / DeepSeek and copy the response (or upload the response file) into **Import AI Plan JSON**.
-3. **Validate Plan** parses the plan and runs it through hard guardrails; unsafe instructions are visibly listed with the rejected rule and reason.
-
-### Non-negotiable guardrails
-
-- ❌ The AI **cannot** hard-delete files or source folders (`DELETE_FILES`, `HARD_DELETE`, `delete_source`, wipe/erase, etc. are rejected).
-- ❌ The AI **cannot** bypass full SHA-256 verification for duplicates or MOVE_PROJECT (`skip_verification`, `bypass_sha256`, unverified clusters are rejected).
-- ❌ The AI **cannot** quarantine a master copy or a unique file inside a Collect/Cleanup folder.
-- ❌ The AI **cannot** overwrite a larger/longer master or camera-collision media file with a smaller trimmed clip.
-- ❌ The AI **cannot** delete or quarantine a source folder before the destination copy passes full SHA-256 verification. `MOVE_PROJECT` copies first, verifies every file, and only then moves source files to `_DRIVERADAR_QUARANTINE_<timestamp>` — never deletes.
-
-Allowed actions: `QUARANTINE_DUPLICATES`, `COPY_BACKUP`, `MOVE_PROJECT`, `RESCUE_UNIQUE`.
+ایندکس‌سازی **تک‌گذر** است: یک پیمایش هارد هم‌زمان نقشه درختی ASCII و متادیتای فایل‌ها (حجم + هش سریع ۳-نقطه‌ای) را در `driveradar_catalog.db` با کلید `volume_serial` ذخیره می‌کند.
 
 ---
 
-## Execution Queue — Drive-Swap Wizard
+## مشاوره با هوش مصنوعی (بدون کلید API)
 
-- **Phase 1 (Fleet Discovery):** register drive names or plug drives in one by one. The UI shows fleet progress (for example `3/14 drives mapped`) and guides: *plug in next drive → scan → done! safely eject and plug in the next drive.*
-- **Phase 2 (Minimized-Swap Execution Queue):** approved safe actions are automatically batched to minimize plugging/unplugging power-brick HDDs:
-  - **Batch A — single-drive first:** atomic same-drive moves into `_DRIVERADAR_QUARANTINE_<timestamp>` with a JSON undo manifest.
-  - **Batch B — two-drive:** streaming copy + full SHA-256 verification. For `MOVE_PROJECT`, copy and SHA-256 verify first, then quarantine source files — never hard-delete.
-- **Full resumability:** every completed file unit is persisted in SQLite. If power drops or a USB drive disconnects mid-job, the batch pauses safely and resumes from the **exact next file** once the required `volume_serial` drive(s) are reconnected.
-- The UI polls connected drives every **2 seconds** and automatically lights up **Start This Batch** when all required volume serials are online.
-- **1-click Undo:** every quarantine move writes a JSON manifest; Undo History restores files to their exact original paths.
+1. **ساخت گزارش برای هوش مصنوعی** — فایل فشرده و کم‌توکن `DriveRadar_AI_Brief.txt` را می‌سازد شامل:
+   - جدول ظرفیت هاردها،
+   - نقشه‌های درختی ASCII همه هاردهای اسکن‌شده،
+   - خلاصه خوشه‌های تکراری شناسایی‌شده،
+   - دارایی‌های یکتای محافظت‌شده Collect،
+   - هشدارهای تریم/برخورد نام،
+   - پوشه‌های پرخطر تک‌نسخه،
+   - یک درخواست سخت‌گیرانه از هر LLM آنلاین که هم راهنمای انسانی و هم بلوک ساختاریافته `DriveRadar Plan JSON` (`schema_version: "1.0"`) برگرداند.
+2. گزارش را در ChatGPT / Gemini / Claude / DeepSeek جای‌گذاری کنید و پاسخ را (یا فایل پاسخ را) در **ورود نقشه اقدام (JSON)** وارد کنید.
+3. **بررسی و تایید نقشه** نقشه اقدام را پردازش کرده و از قوانین ایمنی سخت‌گیرانه عبور می‌دهد؛ دستورات ناامن با قانون و دلیل رد به‌وضوح نمایش داده می‌شوند.
+
+### قوانین ایمنی سخت‌گیرانه (غیرقابل‌مذاکره)
+
+- ❌ هوش مصنوعی **نمی‌تواند** فایل یا پوشه مبدأ را حذف دائم کند (`DELETE_FILES`، `HARD_DELETE`، `delete_source`، wipe/erase و مانند آن رد می‌شوند).
+- ❌ هوش مصنوعی **نمی‌تواند** تایید کامل SHA-256 را دور بزند (`skip_verification`، `bypass_sha256` و خوشه‌های تاییدنشده رد می‌شوند).
+- ❌ هوش مصنوعی **نمی‌تواند** نسخه اصلی یا فایل یکتای داخل پوشه Collect/Cleanup را قرنطینه کند.
+- ❌ هوش مصنوعی **نمی‌تواند** نسخه اصلی بزرگ‌تر/بلندتر یا فایل برخورد نام دوربین را با کلیپ تریم‌شده کوچک‌تر بازنویسی کند.
+- ❌ هوش مصنوعی **نمی‌تواند** پوشه مبدأ را قبل از تایید کامل SHA-256 کپی مقصد حذف یا قرنطینه کند. `MOVE_PROJECT` اول کپی می‌کند، هر فایل را تایید می‌کند و تنها بعد از آن فایل‌های مبدأ را به `_DRIVERADAR_QUARANTINE_<timestamp>` منتقل می‌کند — هرگز حذف نمی‌کند.
+
+اقدامات مجاز: `QUARANTINE_DUPLICATES`، `COPY_BACKUP`، `MOVE_PROJECT`، `RESCUE_UNIQUE`.
 
 ---
 
-## Quickstart (Windows)
+## صف اجرا و راهنمای گام‌به‌گام تعویض هارد
 
-### Requirements
+- **فاز ۱ (کشف هاردها):** نام هاردها را ثبت کنید یا هاردها را یکی‌یکی وصل کنید. رابط کاربری پیشرفت هاردها را نشان می‌دهد (مثلاً `۳/۱۴ هارد نقشه‌برداری شد`) و راهنمایی می‌کند: *هارد بعدی را وصل کنید → اسکن → تمام! سپس به‌صورت ایمن جدا کنید (Eject) و هارد بعدی را وصل کنید.*
+- **فاز ۲ (صف اجرای کمینه‌تعویض):** اقدامات امن تاییدشده خودکار طوری مرحله‌بندی می‌شوند که کمترین جابه‌جایی و برداشتن/وصل‌کردن هاردهای آداپتوری رخ دهد:
+  - **مرحله اول (تک‌هارد):** انتقال آنی در همان هارد به `_DRIVERADAR_QUARANTINE_<timestamp>` همراه با مانیفست Undo JSON.
+  - **مرحله دوم (انتقال بین دو هارد):** کپی جریانی + تایید دقیق SHA-256. در `MOVE_PROJECT` ابتدا کپی و تایید کامل SHA-256 انجام می‌شود و سپس فایل‌های مبدأ قرنطینه می‌شوند — هرگز حذف دائم.
+- **قابلیت ادامه کامل:** هر واحد فایل تکمیل‌شده در SQLite ثبت می‌شود. اگر برق قطع شود یا USB وسط کار جدا شود، مرحله ایمن متوقف می‌شود و بعد از اتصال مجدد هارد(های) لازم بر اساس `volume_serial`، از **دقیقاً فایل بعدی** ادامه می‌دهد.
+- رابط کاربری هر **۲ ثانیه** هاردهای متصل را بررسی می‌کند و وقتی همه سریال‌های والیوم لازم آنلاین باشند، دکمه **شروع این مرحله** را خودکار روشن می‌کند.
+- **Undo یک‌کلیکی:** هر انتقال به قرنطینه یک مانیفست JSON می‌نویسد؛ تاریخچه بازگردانی فایل‌ها را دقیقاً به مسیر اصلی برمی‌گرداند.
 
-- Windows 10/11
-- Python 3.10+ (for running from source; the built EXE is standalone)
-- Microsoft Edge or Google Chrome (for the `--app=` desktop window; falls back to the default browser)
+---
 
-No `pip install` is needed for the core runtime.
+## شروع سریع (ویندوز)
 
-### Run from source
+### پیش‌نیازها
+
+- ویندوز ۱۰/۱۱
+- Python 3.10+ فقط برای اجرا از کد منبع (کاربران نهایی می‌توانند از `DriveRadar.exe` مستقل استفاده کنند)
+- Microsoft Edge یا Google Chrome (برای پنجره دسکتاپ `--app=`؛ در غیر این صورت مرورگر پیش‌فرض)
+
+هیچ `pip install` برای هسته اجرا لازم نیست.
+
+### اجرا از کد منبع
 
 ```bat
 Run_DriveRadar.bat
 ```
 
-or:
+یا:
 
 ```bat
 python DriveRadar.py
 ```
 
-The app opens at a local `http://127.0.0.1:<port>` address in a clean desktop window. Data stays local in `driveradar_catalog.db` and `manifests/` beside the app.
+برنامه روی آدرس محلی `http://127.0.0.1:<port>` در یک پنجره تمیز دسکتاپ باز می‌شود. داده‌ها محلی و کنار برنامه در `driveradar_catalog.db` و `manifests/` می‌مانند.
 
-### Typical workflow
+### گردش کار معمول
 
-1. **Drive Fleet** → plug in a drive → **Scan Drive**. One pass builds the tree map, computes 3-point quick hashes, indexes files in SQLite, and auto-analyzes the fleet.
-2. Review **Radar Findings**: duplicate clusters, protected unique Collect assets, read-only trim/camera collisions, single-copy risk folders.
-3. **AI Brain Bridge** → **Export Brief** → paste into any online LLM → import the response → **Validate Plan**.
-4. Send safe actions to the **Execution Queue**, plug in the required drive(s), and press **Start This Batch** when it lights up.
-5. Secondary tools (Settings, Undo History, CSV Export, FFprobe durations, language/calendar switch) live in the top **☰ Menu**.
+1. **هاردها و درایوها** → هارد را وصل کنید → **اسکن هارد**. یک گذر نقشه درختی، هش‌های سریع ۳-نقطه‌ای و ایندکس SQLite را می‌سازد و کل هاردها را خودکار تحلیل می‌کند.
+2. **یافته‌های رادار** را مرور کنید: خوشه‌های تکراری، دارایی‌های یکتای محافظت‌شده Collect، برخوردهای فقط‌خواندنی تریم/نام، و پوشه‌های پرخطر تک‌نسخه.
+3. **مشاوره با هوش مصنوعی** → **ساخت گزارش برای هوش مصنوعی** → جای‌گذاری در هر LLM آنلاین → ورود پاسخ → **بررسی و تایید نقشه**.
+4. اقدامات امن را به **صف اجرا** بفرستید، هارد(های) لازم را وصل کنید و وقتی دکمه روشن شد **شروع این مرحله** را بزنید.
+5. ابزارهای فرعی (تنظیمات، تاریخچه بازگردانی، خروجی CSV، مدت‌زمان FFprobe، تغییر زبان/تقویم) در منوی بالای **☰ منو** هستند.
 
-### Build standalone EXE
+### ساخت EXE مستقل
 
 ```bat
 Build_EXE.bat
 ```
 
-Equivalent manual command:
+معادل دستی:
 
 ```powershell
 python -m pip install pyinstaller
 python -m PyInstaller --noconfirm --onefile --windowed --name "DriveRadar" --add-data "ui;ui" DriveRadar.py
 ```
 
-Output: `dist\DriveRadar.exe`.
+خروجی: `dist\DriveRadar.exe`.
 
-### Run tests
+### اجرای تست‌ها
 
 ```powershell
 python -m pip install pytest
 pytest -v
 ```
 
-`pytest.ini` sets a workspace-local base temp directory (`.pytest_cache/pytest-tmp`) so tests run reliably even when the system temp profile is restricted.
+فایل `pytest.ini` فقط مسیر `tests` را تعیین می‌کند و تست‌ها از پوشه موقت استاندارد pytest استفاده می‌کنند؛ بنابراین روی کلون تازه هم بدون تنظیم اضافه اجرا می‌شوند.
 
 ---
 
-## Settings
+## تنظیمات
 
-Available from **☰ Menu → Settings**:
+از مسیر **☰ منو → تنظیمات**:
 
-- **Language:** فارسی (RTL, Vazirmatn) / English (LTR, Inter/Segoe UI)
-- **Calendar:** Shamsi (Persian) / Gregorian for tree maps and AI briefs
-- **Single-copy high-risk folder threshold (GB):** default 50 GB
+- **زبان:** فارسی (راست‌به‌چپ، وزیرمتن) / English (چپ‌به‌راست، Inter/Segoe UI)
+- **تقویم:** شمسی / میلادی برای نقشه‌های درختی و گزارش‌های هوش مصنوعی
+- **آستانه پوشه تک‌نسخه پرخطر (گیگابایت):** پیش‌فرض ۵۰ گیگابایت
 
-Settings are persisted in SQLite. After changing the threshold, press **Analyze Fleet** again.
-
----
-
-## Safety model summary
-
-- **Zero hard deletes** — duplicates move to `_DRIVERADAR_QUARANTINE_<timestamp>` on the same drive (instant NTFS rename, no physical copy) with a JSON undo manifest.
-- **3-stage verification** — exact size → 3-point quick hash (head/mid/tail 64 KB) → full SHA-256.
-- **Fail closed** — changed hashes, missing drives, unverified offline candidates, unsafe overwrite attempts or verification errors stop the file/operation safely.
-- **Drive-letter independence** — identity is the hardware Volume Serial Number, so swapping USB drives or shifting letters never confuses the catalog or resume logic.
+تنظیمات در SQLite ذخیره می‌شوند. پس از تغییر آستانه، دوباره **تحلیل کل هاردها** را بزنید.
 
 ---
 
-## Repository layout
+## خلاصه مدل ایمنی
+
+- **صفر حذف دائم** — تکراری‌ها به `_DRIVERADAR_QUARANTINE_<timestamp>` در همان هارد منتقل می‌شوند (تغییر نام آنی NTFS بدون کپی فیزیکی) همراه با مانیفست Undo JSON.
+- **تایید ۳-مرحله‌ای** — حجم دقیق → هش سریع ۳-نقطه‌ای (۶۴KB ابتدا/میانه/انتها) → SHA-256 کامل.
+- **Fail Closed** — تغییر هش، نبود هارد، موارد آفلاین در انتظار تایید، تلاش بازنویسی ناامن یا خطای تایید، فایل/عملیات را ایمن متوقف می‌کنند.
+- **استقلال از حرف درایو** — شناسه، شماره سریال سخت‌افزاری والیوم است؛ بنابراین جابه‌جایی USB یا تغییر حروف هرگز کاتالوگ یا منطق ادامه را اشتباه نمی‌کند.
+
+---
+
+## ساختار مخزن
 
 ```text
 DriveRadar/
@@ -226,35 +234,37 @@ DriveRadar/
 ├── .github/workflows/release.yml
 ├── LICENSE
 ├── README.md
-├── README.fa.md
+├── README.en.md
 ├── CHANGELOG.md
 ├── pytest.ini
 ├── Run_DriveRadar.bat
 └── Build_EXE.bat
 ```
 
-Runtime files created beside the app / executable: `driveradar_catalog.db`, `manifests/`, `DriveRadar_AI_Brief.txt` (ignored by git).
+فایل‌های اجرایی ساخته‌شده کنار برنامه/EXE: `driveradar_catalog.db`، `manifests/`، `DriveRadar_AI_Brief.txt` (در git نادیده گرفته می‌شوند).
 
 ---
 
-## GitHub Release automation
+## خودکارسازی انتشار GitHub
 
-`.github/workflows/release.yml` triggers on tag pushes (`v*`):
+فایل `.github/workflows/release.yml` روی پوش تگ‌ها (`v*`) اجرا می‌شود:
 
 1. `pytest -v`
-2. Build `DriveRadar.exe` with PyInstaller (including the `ui/` folder)
-3. Upload the EXE artifact
-4. Publish a GitHub Release with auto-generated notes and `DriveRadar.exe` attached
+2. ساخت `DriveRadar.exe` با PyInstaller (شامل پوشه `ui/`)
+3. آپلود آرتیفکت EXE
+4. انتشار GitHub Release با متن کامل تاریخچه تغییرات (`CHANGELOG.md`) و پیوست `DriveRadar.exe`
 
-To release:
+برای انتشار:
 
 ```powershell
-git tag -a v3.0.0 -m "DriveRadar v3.0.0 - Public Archival Radar, AI Bridge & Drive-Swap Orchestrator"
+git tag -a v3.0.1 -m "DriveRadar v3.0.1 - UX, Persian localization, Vazirmatn fallback and 4-tab layout"
 git push origin main --tags
 ```
 
 ---
 
-## License
+## مجوز
 
-[MIT](LICENSE) © 2026 DriveRadar Contributors
+[MIT](LICENSE) © ۲۰۲۶ DriveRadar Contributors
+
+</div>
