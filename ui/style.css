@@ -1,4 +1,4 @@
-/* DriveRadar v3.0 - brutalist dark studio UI */
+/* DriveRadar v3.0.1 - brutalist dark studio UI */
 
 @font-face {
   font-family: "Vazirmatn";
@@ -39,7 +39,11 @@ html, body {
   font-size: 14px;
   line-height: 1.5;
 }
-html[lang="fa"] body {
+html[lang="fa"],
+html[lang="fa"] body,
+html[lang="fa"] button,
+html[lang="fa"] input,
+html[lang="fa"] textarea {
   font-family: "Vazirmatn", "Tahoma", "Segoe UI", sans-serif;
 }
 html[lang="fa"] .mono, html[lang="fa"] .code-box { font-family: var(--mono); }
@@ -49,8 +53,8 @@ html[lang="fa"] .mono, html[lang="fa"] .code-box { font-family: var(--mono); }
 .mono { font-family: var(--mono); font-size: 12px; }
 .muted { color: var(--muted); }
 .dim { color: var(--dim); }
-.ltr { direction: ltr; unicode-bidi: embed; }
-.rtl { direction: rtl; unicode-bidi: embed; }
+.ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.rtl { direction: rtl; unicode-bidi: isolate; display: inline-block; }
 
 /* Top bar */
 .topbar {
@@ -111,10 +115,59 @@ html[lang="fa"] .brand-name { letter-spacing: 0.04em; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.global-progress {
+/* Main navigation tabs */
+.main-tabs {
   position: sticky;
   top: 57px;
-  z-index: 39;
+  z-index: 38;
+  display: flex;
+  gap: 2px;
+  padding: 0 24px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.main-tabs::-webkit-scrollbar { display: none; }
+.main-tab {
+  appearance: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.main-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.025); }
+.main-tab.active { color: var(--yellow); border-bottom-color: var(--yellow); }
+.nav-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 5px;
+  min-width: 18px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--muted);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.main-tab.active .nav-badge { border-color: rgba(255, 226, 0, 0.45); color: var(--yellow); }
+
+.global-progress {
+  position: sticky;
+  top: 101px;
+  z-index: 37;
   height: 3px;
   background: var(--line-soft);
 }
@@ -366,7 +419,7 @@ html[lang="fa"] .section-head h1 { letter-spacing: 0; }
 .drive-card.pending { border-style: dashed; border-top: 2px dashed var(--yellow); }
 .drive-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .drive-title { font-weight: 800; font-size: 15px; line-height: 1.25; word-break: break-word; }
-.drive-serial { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-top: 2px; }
+.drive-serial { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-top: 2px; line-height: 1.6; }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -421,7 +474,7 @@ html[lang="fa"] .stat-value { font-family: "Vazirmatn", Tahoma, sans-serif; }
 .stat-value.teal { color: var(--teal); }
 .stat-value.danger { color: var(--danger); }
 .stat-value.warn { color: var(--warn); }
-.stat-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.stat-sub { font-size: 11px; color: var(--dim); margin-top: 2px; line-height: 1.65; overflow-wrap: anywhere; }
 
 /* Tabs */
 .tabs {
@@ -738,6 +791,8 @@ html[dir="rtl"] .risk-card { border-left: 1px solid var(--line-soft); border-rig
 
 @media (max-width: 720px) {
   .topbar { padding: 10px 14px; }
+  .main-tabs { padding: 0 10px; }
+  .main-tab { padding: 10px 10px; font-size: 12.5px; }
   main { padding: 18px 14px 44px; }
   .cards { grid-template-columns: 1fr; }
   .section-head { align-items: flex-start; }

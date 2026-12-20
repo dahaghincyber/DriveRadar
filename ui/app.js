@@ -1,4 +1,4 @@
-/* DriveRadar v3.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.0.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const I18N = {
   en: {
@@ -7,6 +7,10 @@ const I18N = {
     undoHistory: "Undo History", csvExport: "CSV Export", ffprobeTool: "FFprobe Durations",
     scanFolder: "Scan Folder…", registerDrive: "Register Drive Name", about: "About DriveRadar",
     close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo",
+    navDrives: "Drives", navFindings: "Radar Findings", navAi: "AI Assistant", navQueue: "Execution Queue",
+    driveCount: "{n} drives", filesWord: "files", opsWord: "operations", bytesWord: "bytes",
+    reclaimableLabel: "reclaimable",
+    batchPhaseA: "Batch A", batchPhaseB: "Batch B",
     fleetTitle: "Drive Fleet",
     fleetSubtitle: "Hardware volume-serial identity, live USB status and single-pass drive maps.",
     analyzeFleet: "Analyze Fleet", fleetProgressLoading: "Reading drive fleet…",
@@ -85,7 +89,7 @@ const I18N = {
     guide3: "3 · Batch B: two-drive copy + streaming SHA-256 verify; MOVE_PROJECT quarantines source only after verification.",
     queueEmpty: "No batches queued yet.",
     queueEmptyDesc: "Import an AI plan above and send its safe actions to the queue. DriveRadar groups single-drive operations first, then two-drive operations.",
-    batchLabel: "Batch {phase} #{id}", singleDrive: "Single-drive", twoDrive: "Two-drive",
+    batchLabel: "{phase} #{id}", singleDrive: "Single-drive", twoDrive: "Two-drive",
     statusPending: "PENDING", statusReady: "READY", statusWaiting: "WAITING FOR DRIVE", statusInProgress: "IN PROGRESS",
     statusPaused: "PAUSED — RESUMABLE", statusCompleted: "COMPLETED", statusFailed: "FAILED",
     requiredDrives: "Required drives", onlineDrive: "ONLINE", offlineDrive: "OFFLINE",
@@ -142,68 +146,73 @@ const I18N = {
     undoHistory: "تاریخچه بازگردانی", csvExport: "خروجی CSV", ffprobeTool: "مدت‌زمان FFprobe",
     scanFolder: "اسکن پوشه…", registerDrive: "ثبت نام درایو", about: "درباره DriveRadar",
     close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی",
-    fleetTitle: "ناوگان درایوها",
-    fleetSubtitle: "شناسه سخت‌افزاری با شماره سریال والیوم، وضعیت زنده USB و نقشه درایو در یک گذر.",
-    analyzeFleet: "تحلیل ناوگان", fleetProgressLoading: "در حال خواندن ناوگان درایوها…",
+    navDrives: "هاردها و درایوها", navFindings: "یافته‌های رادار",
+    navAi: "مشاوره با هوش مصنوعی", navQueue: "صف اجرا",
+    driveCount: "{n} درایو", filesWord: "فایل", opsWord: "عملیات", bytesWord: "بایت",
+    reclaimableLabel: "قابل آزادسازی",
+    batchPhaseA: "مرحله اول (تک‌هارد)", batchPhaseB: "مرحله دوم (انتقال بین دو هارد)",
+    fleetTitle: "هاردها و درایوها",
+    fleetSubtitle: "شناسه سخت‌افزاری با شماره سریال والیوم، وضعیت زنده USB و نقشه هارد در یک گذر.",
+    analyzeFleet: "تحلیل کل هاردها", fleetProgressLoading: "در حال خواندن هاردها و درایوها…",
     mappedDrives: "{mapped}/{total} درایو نقشه‌برداری شد",
     mappedPill: "{mapped}/{total} نقشه‌برداری‌شده",
     connectedCount: "{n} متصل",
-    fleetGuide: "درایو بعدی را وصل کنید → اسکن → تمام! با خیال راحت Eject کنید و درایو بعدی را وصل کنید.",
+    fleetGuide: "هارد بعدی را وصل کنید → اسکن → تمام! سپس به‌صورت ایمن جدا کنید (Eject) و هارد بعدی را وصل کنید.",
     fleetPendingNames: "ثبت‌شده و منتظر اتصال: {names}",
     fleetOfflineNames: "نقشه‌برداری‌شده ولی جدا شده: {names}",
-    fleetNoRegistered: "هنوز درایوی ثبت نشده است. یک درایو وصل کنید یا نام درایو ثبت کنید.",
-    fleetAllMapped: "همه درایوهای ثبت‌شده نقشه‌برداری شدند. هر وقت آماده بودید درایو بعدی را وصل کنید.",
+    fleetNoRegistered: "هنوز هاردی ثبت نشده است. یک هارد وصل کنید یا نام هارد را ثبت کنید.",
+    fleetAllMapped: "همه هاردهای ثبت‌شده نقشه‌برداری شدند. هر وقت آماده بودید هارد بعدی را وصل کنید.",
     badgeOnline: "متصل", badgeOffline: "آفلاین", badgePending: "در انتظار",
     badgeIndexed: "ایندکس‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
-    scanDrive: "اسکن درایو", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
-    viewMap: "نمایش نقشه درختی", registerAndScan: "ثبت و اسکن", bindDrive: "اتصال درایو",
-    pendingBindHint: "منتظر اتصال این درایو. برای اتصال به درایو متصل فعلی، دکمه اتصال را بزنید.",
+    scanDrive: "اسکن هارد", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
+    viewMap: "نمایش نقشه درختی", registerAndScan: "ثبت و اسکن", bindDrive: "اتصال هارد",
+    pendingBindHint: "منتظر اتصال این هارد. برای اتصال به هارد متصل فعلی، دکمه اتصال را بزنید.",
     neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "ایندکس‌شده",
     serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
     quickHashes: "هش‌های سریع", fullHashes: "SHA-256 کامل",
     plugInToScan: "برای اسکن وصل کنید", discoveredDrive: "کشف‌شده",
     findingsTitle: "یافته‌های رادار",
-    findingsSubtitle: "رادار خودکار تکراری‌ها، دارایی‌های Collect محافظت‌شده، تریم‌ها و پوشه‌های تک‌نسخه را بدون تقسیم دستی Master/Cleanup پیدا می‌کند.",
+    findingsSubtitle: "رادار خودکار تکراری‌ها، دارایی‌های محافظت‌شده Collect، تریم‌ها و پوشه‌های تک‌نسخه را بدون تقسیم دستی Master/Cleanup پیدا می‌کند.",
     refreshFindings: "بازخوانی یافته‌ها",
     statClusters: "خوشه‌های تکراری", statReclaimable: "فضای قابل آزادسازی", statUniqueCollect: "دارایی‌های محافظت‌شده Collect",
-    statCollisions: "تریم / برخورد نام", statSingleCopy: "پوشه‌های تک‌نسخه پرخطر", statUnverified: "کاندیدهای تاییدنشده",
+    statCollisions: "تریم / برخورد نام", statSingleCopy: "پوشه‌های تک‌نسخه پرخطر", statUnverified: "موارد در انتظار تایید",
     statFiles: "فایل‌های ایندکس‌شده", statIndexedSize: "حجم ایندکس‌شده", statVerified: "{n} مورد تایید کامل SHA-256",
     statReadOnly: "هشدار فقط‌خواندنی", statZeroBackup: "بدون پشتیبان جای دیگر", statNeedOnline: "نیازمند SHA-256 کامل",
     tabClusters: "خوشه‌های تکراری", tabUnique: "دارایی‌های یکتای Collect (محافظت‌شده)", tabCollisions: "تریم‌ها و برخوردها (فقط‌خواندنی)",
-    tabSingleCopy: "ریسک تک‌نسخه", tabUnverified: "تاییدنشده",
-    emptyFindings: "هنوز یافته‌ای وجود ندارد. درایوها را اسکن کنید و «تحلیل ناوگان» را بزنید.",
+    tabSingleCopy: "ریسک تک‌نسخه", tabUnverified: "در انتظار تایید",
+    emptyFindings: "هنوز یافته‌ای وجود ندارد. هاردها را اسکن کنید و «تحلیل کل هاردها» را بزنید.",
     emptyClusters: "هیچ خوشه تکراری دقیق تاییدشده‌ای پیدا نشد.",
     emptyUnique: "هیچ دارایی یکتایی داخل پوشه‌های Collect/Cleanup پیدا نشد.",
     emptyCollisions: "هیچ کلیپ تریم‌شده مشکوک یا برخورد نام دوربین پیدا نشد.",
     emptySingleCopy: "هیچ پوشه تک‌نسخه پرخطری بالای آستانه تنظیم‌شده وجود ندارد.",
-    emptyUnverified: "هیچ کاندید تکراری تاییدنشده‌ای وجود ندارد. همه کاندیدها تایید کامل SHA-256 دارند.",
+    emptyUnverified: "هیچ موردی در انتظار تایید وجود ندارد. همه موارد تایید کامل SHA-256 دارند.",
     clusterLabel: "خوشه", master: "نسخه اصلی", duplicate: "تکراری", shaVerified: "تاییدشده با SHA-256",
-    unverifiedBadge: "تاییدنشده", protectedBadge: "محافظت‌شده", collectBadge: "Collect",
-    quarantinableBadge: "قابل قرنطینه", readOnlyBadge: "فقط‌خواندنی", reclaimable: "{size} قابل آزادسازی",
+    unverifiedBadge: "در انتظار تایید", protectedBadge: "محافظت‌شده", collectBadge: "Collect",
+    quarantinableBadge: "قابل قرنطینه", readOnlyBadge: "فقط‌خواندنی", reclaimable: "{size} قابل آزادسازی", reclaimableLabel: "قابل آزادسازی",
     openInExplorer: "نمایش در پوشه", reason: "دلیل",
     uniqueNote: "دارایی یکتای محافظت‌شده داخل پوشه Collect/Cleanup — هرگز قرنطینه نمی‌شود؛ فقط نجات/پشتیبان‌گیری.",
     masterLarger: "نسخه اصلی · بزرگ‌تر", smallerOther: "مورد دیگر · کوچک‌تر / فقط‌خواندنی",
     collisionNote: "هشدار فقط‌خواندنی: هرگز نسخه اصلی بزرگ‌تر/بلندتر را بازنویسی نکنید و هیچ‌کدام را خودکار قرنطینه نکنید.",
     ratio: "نسبت {pct}%", duration: "مدت", largerDuration: "بزرگ‌تر", otherDuration: "کوچک‌تر",
-    singleCopyNote: "پوشه بزرگ فقط روی یک درایو وجود دارد و هیچ پشتیبانی روی درایوهای دیگر ناوگان ندارد.",
+    singleCopyNote: "پوشه بزرگ فقط روی یک هارد وجود دارد و هیچ پشتیبانی روی هاردهای دیگر ندارد.",
     backupZero: "۰٪ پشتیبان", folderFiles: "{n} فایل", highRisk: "ریسک بالا",
-    unverifiedNote: "برای قرنطینه، تایید کامل SHA-256 الزامی است. درایو را وصل یا مجدد اسکن کنید و «تحلیل ناوگان» را بزنید.",
+    unverifiedNote: "برای قرنطینه، تایید کامل SHA-256 الزامی است. هارد را وصل یا مجدد اسکن کنید و «تحلیل کل هاردها» را بزنید.",
     categoryCamera: "برخورد نام دوربین", categoryTrim: "احتمال تریم پریمیر",
     categorySuspectedTrim: "تریم مشکوک", categorySameName: "نام یکسان، محتوای متفاوت",
-    aiTitle: "پل مغز هوش مصنوعی",
-    aiSubtitle: "گردش کار دوطرفه کپی/پیست یا بارگذاری فایل با هر LLM آنلاین. بدون کلید API. گاردریل‌های ایمنی سخت همیشه اعمال می‌شوند.",
-    aiExportTitle: "خروجی بریف AI",
-    aiExportDesc: "فایل فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت ناوگان، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و پرامپت سخت را می‌سازد.",
-    exportBrief: "خروجی بریف", copyBrief: "کپی بریف", saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش بریف",
-    aiImportTitle: "ورود پلن JSON هوش مصنوعی",
-    aiImportDesc: "پاسخ LLM شامل بلوک DriveRadar Plan JSON (schema_version 1.0) را پیست کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.",
-    uploadPlanFile: "بارگذاری فایل پلن", validatePlan: "اعتبارسنجی پلن",
-    planPlaceholder: 'پاسخ هوش مصنوعی آنلاین را اینجا پیست کنید — می‌تواند متن راهنما و یک بلوک ```json DriveRadar Plan JSON``` با "schema_version": "1.0" داشته باشد.',
-    briefExported: "بریف AI در {path} ذخیره شد",
-    briefCopied: "بریف AI در کلیپ‌بورد کپی شد.",
-    briefCopyFailed: "کپی خودکار ممکن نشد. پیش‌نمایش بریف برای کپی دستی باز شد.",
-    planImported: "پلن پردازش شد: {safe} اقدام امن، {rejected} ردشده.",
-    planResultTitle: "نتیجه اعتبارسنجی",
+    aiTitle: "مشاوره با هوش مصنوعی",
+    aiSubtitle: "گردش کار دوطرفه کپی/جای‌گذاری یا بارگذاری فایل با هر LLM آنلاین. بدون کلید API. قوانین ایمنی سخت‌گیرانه همیشه اعمال می‌شوند.",
+    aiExportTitle: "ساخت گزارش برای هوش مصنوعی",
+    aiExportDesc: "گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.",
+    exportBrief: "ساخت گزارش", copyBrief: "کپی گزارش", saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش گزارش",
+    aiImportTitle: "ورود نقشه اقدام (JSON)",
+    aiImportDesc: "پاسخ LLM شامل بلوک JSON نقشه اقدام DriveRadar را جای‌گذاری کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.",
+    uploadPlanFile: "بارگذاری فایل نقشه", validatePlan: "بررسی و تایید نقشه",
+    planPlaceholder: "پاسخ هوش مصنوعی آنلاین را اینجا جای‌گذاری کنید — می‌تواند متن راهنما به‌همراه یک بلوک JSON برای نقشه اقدام DriveRadar باشد.",
+    briefExported: "گزارش برای هوش مصنوعی در {path} ذخیره شد",
+    briefCopied: "گزارش در کلیپ‌بورد کپی شد.",
+    briefCopyFailed: "کپی خودکار ممکن نشد. پیش‌نمایش گزارش برای کپی دستی باز شد.",
+    planImported: "نقشه پردازش شد: {safe} اقدام امن، {rejected} ردشده.",
+    planResultTitle: "نتیجه بررسی نقشه",
     safeBadge: "امن", rejectedBadge: "ردشده",
     safeActions: "اقدامات امن ({n})", rejectedActions: "دستورات ناامن ردشده ({n})",
     sendToQueue: "ارسال {n} اقدام امن به صف اجرا",
@@ -211,55 +220,55 @@ const I18N = {
     ruleLabel: "قانون",
     clusterFiles: "خوشه #{id} · {n} فایل",
     filesInAction: "فایل‌ها",
-    queueTitle: "صف اجرا — جادوگر تعویض درایو",
-    queueSubtitle: "بچ A عملیات تک‌درایو را اول اجرا می‌کند، سپس بچ B کپی‌های دو‌درایو. درایو(های) لازم را وصل کنید تا دکمه شروع خودکار روشن شود.",
+    queueTitle: "صف اجرا — راهنمای گام‌به‌گام تعویض هارد",
+    queueSubtitle: "مرحله اول عملیات تک‌هارد را اجرا می‌کند، سپس مرحله دوم کپی‌های بین دو هارد. هارد(های) لازم را وصل کنید تا دکمه شروع خودکار روشن شود.",
     refreshQueue: "بازخوانی صف", drivesConnected: "{n} متصل",
-    queueSummaryTitle: "جادوگر کمینه‌سازی تعویض درایو",
-    guide1: "۱ · درایو بعدی را وصل کنید → اسکن → تمام! با خیال راحت Eject کنید و درایو بعدی را وصل کنید.",
-    guide2: "۲ · بچ A: اول عملیات تک‌درایو (انتقال آنی به قرنطینه همان درایو + مانیفست Undo).",
-    guide3: "۳ · بچ B: کپی دو‌درایو + تایید SHA-256 جریانی؛ MOVE_PROJECT فقط بعد از تایید، مبدأ را قرنطینه می‌کند.",
-    queueEmpty: "هنوز بچی در صف نیست.",
-    queueEmptyDesc: "پلن AI را بالا وارد کنید و اقدامات امن آن را به صف بفرستید. DriveRadar عملیات تک‌درایو را اول و سپس دو‌درایو را گروه‌بندی می‌کند.",
-    batchLabel: "بچ {phase} #{id}", singleDrive: "تک‌درایو", twoDrive: "دو‌درایو",
-    statusPending: "در انتظار", statusReady: "آماده", statusWaiting: "منتظر درایو", statusInProgress: "در حال اجرا",
+    queueSummaryTitle: "راهنمای هوشمند کمترین تعویض هارد",
+    guide1: "۱ · هارد بعدی را وصل کنید → اسکن → تمام! سپس به‌صورت ایمن جدا کنید (Eject) و هارد بعدی را وصل کنید.",
+    guide2: "۲ · مرحله اول (تک‌هارد): ابتدا عملیات تک‌هارد (انتقال آنی به قرنطینه همان هارد + مانیفست Undo).",
+    guide3: "۳ · مرحله دوم (انتقال بین دو هارد): کپی بین دو هارد + تایید دقیق SHA-256؛ MOVE_PROJECT فقط بعد از تایید، مبدأ را قرنطینه می‌کند.",
+    queueEmpty: "هنوز مرحله‌ای در صف نیست.",
+    queueEmptyDesc: "نقشه هوش مصنوعی را بالا وارد کنید و اقدامات امن آن را به صف بفرستید. DriveRadar عملیات تک‌هارد را اول و سپس عملیات بین دو هارد را گروه‌بندی می‌کند.",
+    batchLabel: "{phase} #{id}", singleDrive: "تک‌هارد", twoDrive: "انتقال بین دو هارد",
+    statusPending: "در انتظار", statusReady: "آماده", statusWaiting: "منتظر هارد", statusInProgress: "در حال اجرا",
     statusPaused: "متوقف — قابل ادامه", statusCompleted: "تکمیل‌شده", statusFailed: "ناموفق",
-    requiredDrives: "درایوهای لازم", onlineDrive: "متصل", offlineDrive: "آفلاین",
-    startBatch: "شروع این بچ", resumeBatch: "ادامه این بچ", runningBatch: "در حال اجرا…",
-    waitingForDrives: "منتظر درایو(ها): {drives}",
+    requiredDrives: "هاردهای لازم", onlineDrive: "متصل", offlineDrive: "آفلاین",
+    startBatch: "شروع این مرحله", resumeBatch: "ادامه این مرحله", runningBatch: "در حال اجرا…",
+    waitingForDrives: "منتظر هارد(ها): {drives}",
     batchCompleted: "تکمیل‌شده", manifestLabel: "مانیفست Undo", filesProgress: "{done}/{total} فایل",
-    opsLabel: "{done}/{total} عملیات", batchReadyHint: "درایو(های) لازم متصل‌اند — آماده شروع.",
-    batchWaitingHint: "درایو(های) جامانده را وصل کنید؛ دکمه شروع خودکار روشن می‌شود.",
-    pausedHint: "ایمن متوقف شد. درایو(های) لازم را دوباره وصل کنید و از فایل بعدی دقیق ادامه دهید.",
+    opsLabel: "{done}/{total} عملیات", batchReadyHint: "هارد(های) لازم متصل‌اند — آماده شروع.",
+    batchWaitingHint: "هارد(های) جامانده را وصل کنید؛ دکمه شروع خودکار روشن می‌شود.",
+    pausedHint: "ایمن متوقف شد. هارد(های) لازم را دوباره وصل کنید و از فایل بعدی دقیق ادامه دهید.",
     failedHint: "به‌دلیل خطا متوقف شد. قبل از تلاش مجدد جزئیات را ببینید.",
     opPending: "در انتظار", opInProgress: "در حال اجرا", opDone: "انجام‌شده", opFailed: "ناموفق", opCopied: "کپی‌شده",
     largeFolderThreshold: "آستانه پوشه تک‌نسخه پرخطر (گیگابایت)",
-    settingsHint: "تغییرات روی اسکن‌های جدید، نقشه‌های درختی و بریف‌های AI اعمال می‌شود. پس از تغییر آستانه، «تحلیل ناوگان» را دوباره اجرا کنید.",
+    settingsHint: "تغییرات روی اسکن‌های جدید، نقشه‌های درختی و گزارش‌های هوش مصنوعی اعمال می‌شود. پس از تغییر آستانه، «تحلیل کل هاردها» را دوباره اجرا کنید.",
     saveSettingsDone: "تنظیمات ذخیره شد.",
-    driveDisplayName: "نام نمایشی درایو", bindConnectedDrive: "اتصال به درایو متصل فعلی (اختیاری)",
+    driveDisplayName: "نام نمایشی هارد", bindConnectedDrive: "اتصال به هارد متصل فعلی (اختیاری)",
     bindLater: "اتصال بعدی بر اساس برچسب والیوم هنگام اتصال",
-    registerHint: "حروف درایو هنگام جابه‌جایی USB تغییر می‌کنند. DriveRadar درایوها را با شماره سریال سخت‌افزاری والیوم می‌شناسد. اگر خالی بگذارید، هنگام اتصال بر اساس برچسب متصل می‌شود.",
-    registerDone: "درایو به ناوگان اضافه شد.",
-    registerNameRequired: "نام نمایشی درایو را وارد کنید.",
+    registerHint: "حروف درایو هنگام جابه‌جایی USB تغییر می‌کنند. DriveRadar هاردها را با شماره سریال سخت‌افزاری والیوم می‌شناسد. اگر خالی بگذارید، هنگام اتصال بر اساس برچسب متصل می‌شود.",
+    registerDone: "هارد به فهرست اضافه شد.",
+    registerNameRequired: "نام نمایشی هارد را وارد کنید.",
     undoHint: "هر انتقال به قرنطینه یک مانیفست JSON می‌سازد. با یک کلیک فایل‌ها دقیقاً به مسیر قبلی برمی‌گردند.",
     noUndo: "هنوز مانیفست Undo وجود ندارد.",
     undoRun: "بازگردانی", undoDone: "قرنطینه از مانیفست بازگردانی شد.",
     undoneBadge: "بازگردانی‌شده", browseManifest: "انتخاب فایل مانیفست…",
     cancelDone: "درخواست لغو ثبت شد.",
-    aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌درایوه برای آرشیو ویدیو/رسانه.",
-    aboutP2: "شناسه سخت‌افزاری درایو با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
+    aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.",
+    aboutP2: "شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
     aboutP3: "صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.",
     aboutP4: "تایید کامل SHA-256 اجباری برای قرنطینه تکراری و قرنطینه مبدأ MOVE_PROJECT.",
     aboutP5: "سرور محلی HTTP + پنجره بومی دسکتاپ، بدون وابستگی pip، مجوز MIT.",
     footerTagline: "رادار آرشیو ویندوزی محلی · مجوز MIT · بدون وابستگی pip",
     toastScanStarted: "اسکن شروع شد. یک گذر نقشه درختی و ایندکس فایل‌ها را می‌سازد.",
     toastScanDone: "اسکن کامل شد: نقشه درختی، ایندکس SQLite و یافته‌های رادار خودکار به‌روز شد.",
-    toastAnalyzeStarted: "در حال تحلیل ناوگان…",
-    toastAnalyzeDone: "تحلیل ناوگان کامل شد. یافته‌های رادار به‌روز شد.",
-    toastBatchStarted: "بچ شروع شد.",
+    toastAnalyzeStarted: "در حال تحلیل کل هاردها…",
+    toastAnalyzeDone: "تحلیل کل هاردها کامل شد. یافته‌های رادار به‌روز شد.",
+    toastBatchStarted: "مرحله شروع شد.",
     toastCsvExported: "CSV در {path} ذخیره شد",
     toastFfprobeStarted: "در حال استخراج مدت‌زمان با ffprobe…",
     toastFfprobeDone: "استخراج مدت‌زمان برای {n} برخورد تمام شد.",
-    toastQueueEnqueued: "{n} عملیات در {b} بچ صف‌بندی شد.",
+    toastQueueEnqueued: "{n} عملیات در {b} مرحله صف‌بندی شد.",
     toastUndoStarted: "در حال بازگردانی فایل‌ها از مانیفست…",
     toastFolderScanCancelled: "انتخاب پوشه لغو شد.",
     toastRequestFailed: "خطا: {msg}",
@@ -268,7 +277,7 @@ const I18N = {
     mapLoading: "در حال بارگذاری نقشه درختی…",
     actionQuarantine: "QUARANTINE_DUPLICATES", actionCopyBackup: "COPY_BACKUP",
     actionMoveProject: "MOVE_PROJECT", actionRescueUnique: "RESCUE_UNIQUE",
-    ruleNoHardDelete: "no_hard_delete", guardRejected: "توسط گاردریل ایمنی سخت رد شد.",
+    ruleNoHardDelete: "no_hard_delete", guardRejected: "توسط قوانین ایمنی سخت‌گیرانه رد شد.",
     applyAutoRefresh: "زنده — بازخوانی خودکار هر ۲ ثانیه",
   }
 };
@@ -282,6 +291,7 @@ const state = {
   status: { busy: false, stage: "", percent: 0, last_error: "", last_action: "", last_result: null },
   findings: null,
   validation: null,
+  activeSection: "fleet",
   activeTab: "clusters",
   briefMeta: null,
   briefText: "",
@@ -304,6 +314,26 @@ function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function ltr(value) {
+  return `<span class="ltr">${esc(value)}</span>`;
+}
+
+function lri(value) {
+  return `\u2066${String(value ?? "")}\u2069`;
+}
+
+function fileCountHtml(n) {
+  return `${ltr(n)} ${esc(t("filesWord"))}`;
+}
+
+function filesProgressHtml(done, total) {
+  return `${ltr(`${done}/${total}`)} ${esc(t("filesWord"))}`;
+}
+
+function opsProgressHtml(done, total) {
+  return `${ltr(`${done}/${total}`)} ${esc(t("opsWord"))}`;
 }
 
 function safeNum(n) { return Number.isFinite(Number(n)) ? Number(n) : 0; }
@@ -366,6 +396,26 @@ function createModalEl(tag, cls, html) {
   el.className = cls;
   el.innerHTML = html;
   return el;
+}
+
+/* ---------------------------------------------------------------- main tabs */
+const SECTION_BY_TAB = {
+  fleet: "fleetSection",
+  findings: "findingsSection",
+  ai: "aiSection",
+  queue: "queueSection",
+};
+
+function applyMainTab() {
+  Object.entries(SECTION_BY_TAB).forEach(([tab, sectionId]) => {
+    const el = document.getElementById(sectionId);
+    if (el) el.hidden = tab !== state.activeSection;
+  });
+  document.querySelectorAll("#mainTabs button[data-main-tab]").forEach(btn => {
+    const active = btn.dataset.mainTab === state.activeSection;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
 }
 
 /* ---------------------------------------------------------------- i18n */
@@ -487,6 +537,8 @@ function renderFleet() {
 
   const cards = data.drives || [];
   const container = document.getElementById("driveCards");
+  const navBadge = document.getElementById("navFleetBadge");
+  if (navBadge) navBadge.textContent = String(cards.filter(c => c.online && !c.pending_registration).length);
   if (!cards.length) {
     container.innerHTML = `<div class="empty-state">${esc(t("fleetNoRegistered"))}</div>`;
     return;
@@ -514,19 +566,24 @@ function renderFleet() {
         <div class="finding-note">${esc(t("pendingBindHint"))}</div>`;
     } else {
       const pct = Math.max(0, Math.min(100, safeNum(c.used_pct)));
+      const usedFmt = c.used_fmt || fmtBytes(c.used_bytes);
+      const freeFmt = c.free_fmt || fmtBytes(c.free_bytes);
+      const totalFmt = c.total_fmt || fmtBytes(c.total_bytes);
+      const indexedFmt = c.total_indexed_fmt || fmtBytes(c.total_indexed_bytes);
+      const scanText = c.last_scan_at ? ltr(formatDate(c.last_scan_at)) : esc(t("neverScanned"));
       body = `
         <div>
-          <div class="cap-row"><span>${esc(t("used"))} ${esc(c.used_fmt || fmtBytes(c.used_bytes))}</span><span>${esc(t("free"))} ${esc(c.free_fmt || fmtBytes(c.free_bytes))}</span></div>
+          <div class="cap-row"><span>${esc(t("used"))} ${ltr(usedFmt)}</span><span>${esc(t("free"))} ${ltr(freeFmt)}</span></div>
           <div class="bar"><div class="bar-fill ${pct > 90 ? "danger" : "teal"}" style="width:${pct}%"></div></div>
-          <div class="cap-row" style="margin-top:4px"><span>${esc(t("total"))} ${esc(c.total_fmt || fmtBytes(c.total_bytes))}</span><span>${pct.toFixed(1)}%</span></div>
+          <div class="cap-row" style="margin-top:4px"><span>${esc(t("total"))} ${ltr(totalFmt)}</span>${ltr(`${pct.toFixed(1)}%`)}</div>
         </div>
         <div class="drive-meta-grid">
-          <span>${esc(t("lastScan"))}: <strong>${esc(c.last_scan_at ? formatDate(c.last_scan_at) : t("neverScanned"))}</strong></span>
-          <span>${esc(t("files"))}: <strong>${Number(c.file_count || 0).toLocaleString()}</strong></span>
-          <span>${esc(t("indexed"))}: <strong>${esc(c.total_indexed_fmt || fmtBytes(c.total_indexed_bytes))}</strong></span>
-          <span>${esc(t("quickHashes"))}: <strong>${Number(c.quick_hashed_count || 0).toLocaleString()}</strong></span>
-          <span>${esc(t("fullHashes"))}: <strong>${Number(c.full_sha_count || 0).toLocaleString()}</strong></span>
-          <span>${esc(t("serial"))}: <strong class="mono">${esc(serialShort)}</strong></span>
+          <span>${esc(t("lastScan"))}: <strong>${scanText}</strong></span>
+          <span>${esc(t("files"))}: <strong>${ltr(Number(c.file_count || 0).toLocaleString())}</strong></span>
+          <span>${esc(t("indexed"))}: <strong>${ltr(indexedFmt)}</strong></span>
+          <span>${esc(t("quickHashes"))}: <strong>${ltr(Number(c.quick_hashed_count || 0).toLocaleString())}</strong></span>
+          <span>${esc(t("fullHashes"))}: <strong>${ltr(Number(c.full_sha_count || 0).toLocaleString())}</strong></span>
+          <span>${esc(t("serial"))}: <strong class="mono">${ltr(serialShort)}</strong></span>
         </div>`;
     }
 
@@ -546,11 +603,18 @@ function renderFleet() {
         actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.display_name || c.label || c.volume_serial)}">▤ ${esc(t("viewMap"))}</button>`);
       }
     }
+    const drivePath = c.mount_point || (c.letter ? `${c.letter}\\` : "");
+    const serialMeta = isPending
+      ? esc(t("badgePending"))
+      : [
+          drivePath ? ltr(drivePath) : "",
+          ltr(`SN: ${serialShort}`),
+        ].filter(Boolean).join(" · ");
     return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
       <div class="drive-card-head">
         <div>
           <div class="drive-title">${name}</div>
-          <div class="drive-serial">${isPending ? esc(t("badgePending")) : "SN " + esc(serialShort)} ${c.letter ? "· " + esc(c.letter) : ""} ${c.mount_point ? "· " + esc(c.mount_point) : ""}</div>
+          <div class="drive-serial">${serialMeta}</div>
         </div>
         <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div>
       </div>
@@ -588,11 +652,11 @@ async function loadFindings() {
   } catch (e) { }
 }
 
-function statCard(label, value, cls = "", sub = "") {
+function statCard(label, valueHtml, cls = "", subHtml = "") {
   return `<div class="stat-card">
     <div class="stat-label">${esc(label)}</div>
-    <div class="stat-value ${cls}">${esc(value)}</div>
-    ${sub ? `<div class="stat-sub">${esc(sub)}</div>` : ""}
+    <div class="stat-value ${cls}">${valueHtml}</div>
+    ${subHtml ? `<div class="stat-sub">${subHtml}</div>` : ""}
   </div>`;
 }
 
@@ -611,15 +675,20 @@ function renderFindings() {
   const f = state.findings;
   if (!f) return;
   const stats = f.stats || {};
+  const navBadge = document.getElementById("navFindingsBadge");
+  if (navBadge) navBadge.textContent = String(stats.duplicate_clusters ?? (f.clusters || []).length ?? 0);
   const statGrid = document.getElementById("statGrid");
+  const filesSub = state.lang === "fa"
+    ? `${ltr(stats.total_indexed_fmt || "0 B")} · ${esc(t("driveCount", { n: stats.drive_count ?? 0 }))}`
+    : `${esc(t("driveCount", { n: stats.drive_count ?? 0 }))} · ${ltr(stats.total_indexed_fmt || "0 B")}`;
   statGrid.innerHTML = [
-    statCard(t("statClusters"), stats.duplicate_clusters ?? 0, "yellow", t("statVerified", { n: stats.verified_duplicate_clusters ?? 0 })),
-    statCard(t("statReclaimable"), stats.reclaimable_fmt || "0 B", "teal", `${stats.reclaimable_bytes ?? 0} B`),
-    statCard(t("statUniqueCollect"), stats.unique_collect_assets ?? 0, "teal", t("uniqueNote").slice(0, 46) + "…"),
-    statCard(t("statCollisions"), stats.suspected_collisions ?? 0, "warn", t("statReadOnly")),
-    statCard(t("statSingleCopy"), stats.single_copy_folders ?? 0, "danger", t("statZeroBackup")),
-    statCard(t("statUnverified"), stats.unverified_clusters ?? 0, (stats.unverified_clusters ?? 0) > 0 ? "danger" : "", t("statNeedOnline")),
-    statCard(t("statFiles"), Number(stats.file_count ?? 0).toLocaleString(), "", `${stats.drive_count ?? 0} drives · ${stats.total_indexed_fmt || "0 B"}`),
+    statCard(t("statClusters"), esc(stats.duplicate_clusters ?? 0), "yellow", esc(t("statVerified", { n: stats.verified_duplicate_clusters ?? 0 }))),
+    statCard(t("statReclaimable"), ltr(stats.reclaimable_fmt || "0 B"), "teal", ltr(`${stats.reclaimable_bytes ?? 0} B`)),
+    statCard(t("statUniqueCollect"), esc(stats.unique_collect_assets ?? 0), "teal", esc(t("uniqueNote"))),
+    statCard(t("statCollisions"), esc(stats.suspected_collisions ?? 0), "warn", esc(t("statReadOnly"))),
+    statCard(t("statSingleCopy"), esc(stats.single_copy_folders ?? 0), "danger", esc(t("statZeroBackup"))),
+    statCard(t("statUnverified"), esc(stats.unverified_clusters ?? 0), (stats.unverified_clusters ?? 0) > 0 ? "danger" : "", esc(t("statNeedOnline"))),
+    statCard(t("statFiles"), esc(Number(stats.file_count ?? 0).toLocaleString()), "", filesSub),
   ].join("");
 
   const tabs = [
@@ -647,16 +716,16 @@ function renderFindings() {
         return `<div class="finding-card">
           <div class="finding-head">
             <div class="finding-title">
-              <span>${esc(t("clusterLabel"))} #${c.cluster_id}</span>
-              <span class="pill">${esc(c.size_fmt)}</span>
-              <span class="pill yellow">${esc(t("reclaimable", { size: c.reclaimable_fmt }))}</span>
+              <span>${esc(t("clusterLabel"))} ${ltr(`#${c.cluster_id}`)}</span>
+              <span class="pill">${ltr(c.size_fmt || "")}</span>
+              <span class="pill yellow">${ltr(c.reclaimable_fmt || "")} ${esc(t("reclaimableLabel"))}</span>
               <span class="badge ${c.verified ? "ok" : "danger"}">${esc(c.verified ? t("shaVerified") : t("unverifiedBadge"))}</span>
             </div>
-            <span class="mono muted">sha256: ${esc((c.sha256 || "").slice(0, 16))}…</span>
+            <span class="mono muted">${ltr(`sha256: ${(c.sha256 || "").slice(0, 16)}…`)}</span>
           </div>
           <div class="path-row master">
-            <div class="path-badges"><span class="badge ok">${esc(t("master"))}</span><span class="badge dim">${esc(master.drive_label || master.volume_serial || "")}</span></div>
-            <span class="path-text">${esc(master.full_path || "")}</span>
+            <div class="path-badges"><span class="badge ok">${esc(t("master"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
+            <span class="path-text">${ltr(master.full_path || "")}</span>
             <button class="btn small ghost" data-action="reveal" data-path="${esc(master.full_path || "")}">${esc(t("openInExplorer"))}</button>
           </div>
           ${dups.map(d => {
@@ -665,10 +734,10 @@ function renderFindings() {
             if (d.is_collect) badges.push(`<span class="badge collect">${esc(t("collectBadge"))}</span>`);
             if (d.is_protected || !d.can_quarantine) badges.push(`<span class="badge danger">${esc(t("protectedBadge"))}</span>`);
             else badges.push(`<span class="badge warn">${esc(t("quarantinableBadge"))}</span>`);
-            badges.push(`<span class="badge dim">${esc(file.drive_label || file.volume_serial || "")}</span>`);
+            badges.push(`<span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>`);
             return `<div class="path-row other">
               <div class="path-badges">${badges.join("")}</div>
-              <span class="path-text">${esc(file.full_path || "")}</span>
+              <span class="path-text">${ltr(file.full_path || "")}</span>
               <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
             </div>
             <div class="finding-note">${esc(t("reason"))}: ${esc(d.reason || c.reason || "")}</div>`;
@@ -686,12 +755,12 @@ function renderFindings() {
           <div class="finding-title">
             <span class="badge ok">${esc(t("protectedBadge"))}</span>
             <span>${esc(file.name || "")}</span>
-            <span class="pill">${esc(file.size_fmt)}</span>
-            <span class="badge dim">${esc(file.drive_label || file.volume_serial || "")}</span>
+            <span class="pill">${ltr(file.size_fmt || "")}</span>
+            <span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>
           </div>
           <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
-        <div class="path-row other"><span class="path-text">${esc(file.full_path || "")}</span></div>
+        <div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>
         <div class="finding-note">${esc(t("uniqueNote"))}</div>
       </div>`;
     }).join("");
@@ -701,25 +770,25 @@ function renderFindings() {
     else html = collisions.map(c => {
       const master = c.master_file || {};
       const other = c.other_file || {};
-      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${esc(c.master_duration_fmt)}` : "";
-      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${esc(c.other_duration_fmt)}` : "";
+      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${ltr(c.master_duration_fmt)}` : "";
+      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${ltr(c.other_duration_fmt)}` : "";
       return `<div class="finding-card">
         <div class="finding-head">
           <div class="finding-title">
             <span class="badge warn">${esc(t("readOnlyBadge"))}</span>
-            <span class="mono">${esc(c.filename || "")}</span>
+            <span class="mono">${ltr(c.filename || "")}</span>
             <span class="badge danger">${esc(categoryLabel(c.category))}</span>
             <span class="pill warn">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
           </div>
         </div>
         <div class="path-row master">
-          <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${esc(master.drive_label || master.volume_serial || "")}</span></div>
-          <span class="path-text">${esc(c.larger_path || master.full_path || "")}${durMaster}</span>
+          <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
+          <span class="path-text">${ltr(c.larger_path || master.full_path || "")}${durMaster}</span>
           <button class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
         <div class="path-row other">
-          <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${esc(other.drive_label || other.volume_serial || "")}</span></div>
-          <span class="path-text">${esc(c.smaller_path || other.full_path || "")}${durOther}</span>
+          <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${ltr(other.drive_label || other.volume_serial || "")}</span></div>
+          <span class="path-text">${ltr(c.smaller_path || other.full_path || "")}${durOther}</span>
           <button class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
         <div class="finding-note">${esc(t("collisionNote"))}</div>
@@ -733,12 +802,12 @@ function renderFindings() {
         <div class="finding-title">
           <span class="badge danger">${esc(t("highRisk"))}</span>
           <span>${esc(fo.name || fo.rel_path || "")}</span>
-          <span class="pill">${esc(fo.size_fmt)}</span>
+          <span class="pill">${ltr(fo.size_fmt || "")}</span>
           <span class="pill danger">${esc(t("backupZero"))}</span>
-          <span class="badge dim">${esc(fo.drive_label || fo.volume_serial || "")}</span>
+          <span class="badge dim">${ltr(fo.drive_label || fo.volume_serial || "")}</span>
         </div>
       </div>
-      <div class="path-row other"><span class="path-text">${esc(fo.rel_path || "")} · ${esc(t("folderFiles", { n: fo.file_count ?? 0 }))}</span></div>
+      <div class="path-row other"><span class="path-text">${ltr(fo.rel_path || "")} · ${esc(t("folderFiles", { n: fo.file_count ?? 0 }))}</span></div>
       <div class="finding-note">${esc(t("singleCopyNote"))}</div>
     </div>`).join("");
   } else if (state.activeTab === "unverified") {
@@ -748,12 +817,12 @@ function renderFindings() {
       <div class="finding-head">
         <div class="finding-title">
           <span class="badge danger">${esc(t("unverifiedBadge"))}</span>
-          <span class="pill">${esc(u.size_fmt)}</span>
-          <span class="mono muted">quick: ${esc((u.quick_hash || "").slice(0, 12))}…</span>
+          <span class="pill">${ltr(u.size_fmt || "")}</span>
+          <span class="mono muted">${ltr(`quick: ${(u.quick_hash || "").slice(0, 12)}…`)}</span>
           <span class="badge dim">${esc(t("folderFiles", { n: (u.files || []).length }))}</span>
         </div>
       </div>
-      ${(u.files || []).map(file => `<div class="path-row other"><span class="path-text">${esc(file.full_path || "")}</span></div>`).join("")}
+      ${(u.files || []).map(file => `<div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>`).join("")}
       <div class="finding-note">${esc(t("unverifiedNote"))}</div>
     </div>`).join("");
   }
@@ -764,9 +833,9 @@ function renderFindings() {
 function renderBriefMeta() {
   const el = document.getElementById("briefMeta");
   if (state.briefMeta) {
-    el.textContent = `${state.briefMeta.path || ""} · ${state.briefMeta.bytes ?? 0} bytes`;
+    el.innerHTML = `${ltr(state.briefMeta.path || "")} · ${ltr(state.briefMeta.bytes ?? 0)} ${esc(t("bytesWord"))}`;
   } else {
-    el.textContent = "";
+    el.innerHTML = "";
   }
 }
 
@@ -776,7 +845,7 @@ async function exportBrief(useDialog = false) {
     if (res.cancelled) return;
     state.briefMeta = { path: res.path, bytes: res.bytes };
     renderBriefMeta();
-    toast(t("briefExported", { path: res.path }), "info", 6000);
+    toast(t("briefExported", { path: lri(res.path) }), "info", 6000);
   } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
 }
 
@@ -829,10 +898,10 @@ function renderSafeAction(a) {
   let detail = "";
   if (type === "QUARANTINE_DUPLICATES") {
     const files = a.files || [];
-    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · sha ${esc((a.sha256 || "").slice(0, 12))}…</div>` +
-      files.map(f => `<div class="path-row other"><span class="path-text">${esc(f.volume_serial || "")} :: ${esc(f.rel_path || f.full_path || "")}</span></div>`).join("");
+    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · ${ltr(`sha ${(a.sha256 || "").slice(0, 12)}…`)}</div>` +
+      files.map(f => `<div class="path-row other"><span class="path-text">${ltr(`${f.volume_serial || ""} :: ${f.rel_path || f.full_path || ""}`)}</span></div>`).join("");
   } else {
-    detail = `<div class="action-detail ltr mono">${esc(a.source_drive || "")} :: ${esc(a.source_path || "")} → ${esc(a.dest_drive || "")} :: ${esc(a.dest_path || "")}</div>`;
+    detail = `<div class="action-detail"><span class="ltr mono">${esc(`${a.source_drive || ""} :: ${a.source_path || ""} → ${a.dest_drive || ""} :: ${a.dest_path || ""}`)}</span></div>`;
   }
   const reason = a.reason ? `<div class="action-detail">${esc(t("reason"))}: ${esc(a.reason)}</div>` : "";
   return `<div class="action-item safe">
@@ -843,9 +912,9 @@ function renderSafeAction(a) {
 
 function renderRejected(r) {
   return `<div class="action-item rejected">
-    <div class="action-head"><span class="badge danger">${esc(t("rejectedBadge"))}</span><span class="mono">${esc(r.action_type || "(missing)")}</span></div>
+    <div class="action-head"><span class="badge danger">${esc(t("rejectedBadge"))}</span><span class="mono">${ltr(r.action_type || "(missing)")}</span></div>
     <div class="action-detail">${esc(r.reason || t("guardRejected"))}</div>
-    <div class="action-rule">${esc(t("ruleLabel"))}: ${esc(r.rule || "")}</div>
+    <div class="action-rule">${esc(t("ruleLabel"))}: ${ltr(r.rule || "")}</div>
   </div>`;
 }
 
@@ -890,6 +959,8 @@ async function sendToQueue() {
   try {
     const res = await api("/api/queue/enqueue", { body: {} });
     toast(t("toastQueueEnqueued", { n: res.operations_queued ?? 0, b: (res.batch_ids || []).length }), "info");
+    state.activeSection = "queue";
+    applyMainTab();
     await poll();
     document.getElementById("queueSection").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
@@ -940,6 +1011,8 @@ function renderQueue() {
 
   const list = document.getElementById("batchList");
   const batches = data.batches || [];
+  const navBadge = document.getElementById("navQueueBadge");
+  if (navBadge) navBadge.textContent = String(batches.filter(b => (b.status || "pending") !== "completed").length);
   if (!batches.length) {
     list.innerHTML = `<div class="empty-state"><strong>${esc(t("queueEmpty"))}</strong><br>${esc(t("queueEmptyDesc"))}</div>`;
     return;
@@ -960,7 +1033,7 @@ function renderQueue() {
 
     const reqBadges = (b.required_serials || []).map(s => {
       const online = connected.includes(String(s).toUpperCase());
-      return `<span class="badge ${online ? "online" : "danger"}">${online ? "● " : "○ "}${esc(serialDisplayName(s))} · <span class="mono">${esc(String(s).slice(0, 8))}</span> · ${esc(online ? t("onlineDrive") : t("offlineDrive"))}</span>`;
+      return `<span class="badge ${online ? "online" : "danger"}">${online ? "● " : "○ "}${esc(serialDisplayName(s))} · <span class="mono">${ltr(String(s).slice(0, 8))}</span> · ${esc(online ? t("onlineDrive") : t("offlineDrive"))}</span>`;
     }).join("");
 
     const totalFiles = b.files_total || 0;
@@ -968,20 +1041,21 @@ function renderQueue() {
     const filePct = totalFiles > 0 ? Math.round((doneFiles / totalFiles) * 100) : 0;
     const progressHtml = totalFiles > 0
       ? `<div class="batch-progress"><div class="bar"><div class="bar-fill ${status === "failed" ? "danger" : "teal"}" style="width:${filePct}%"></div></div>
-         <div class="finding-note">${esc(t("filesProgress", { done: doneFiles, total: totalFiles }))} · ${esc(t("opsLabel", { done: b.operations_done ?? 0, total: b.operations_total ?? 0 }))}</div></div>`
-      : `<div class="batch-progress finding-note">${esc(t("opsLabel", { done: b.operations_done ?? 0, total: b.operations_total ?? 0 }))}</div>`;
+         <div class="finding-note">${filesProgressHtml(doneFiles, totalFiles)} · ${opsProgressHtml(b.operations_done ?? 0, b.operations_total ?? 0)}</div></div>`
+      : `<div class="batch-progress finding-note">${opsProgressHtml(b.operations_done ?? 0, b.operations_total ?? 0)}</div>`;
 
     const opsHtml = (b.operations || []).map(op => {
       const type = op.action_type || "";
       let pathText = "";
       if (type === "QUARANTINE_DUPLICATES") {
         const fs = op.files || [];
-        pathText = `${esc(t("clusterFiles", { id: op.cluster_id ?? "?", n: fs.length }))}: ${fs.slice(0, 3).map(f => esc(f.rel_path || "")).join(", ")}${fs.length > 3 ? " …" : ""}`;
+        const filesHtml = fs.slice(0, 3).map(f => ltr(f.rel_path || "")).join(", ");
+        pathText = `${esc(t("clusterFiles", { id: op.cluster_id ?? "?", n: fs.length }))}: ${filesHtml}${fs.length > 3 ? " …" : ""}`;
       } else {
-        pathText = `${esc(op.source_drive || "")} :: ${esc(op.source_path || "")} → ${esc(op.dest_drive || "")} :: ${esc(op.dest_path || "")}`;
+        pathText = `${ltr(op.source_drive || "")} :: ${ltr(op.source_path || "")} → ${ltr(op.dest_drive || "")} :: ${ltr(op.dest_path || "")}`;
       }
       const fc = op.file_counts || {};
-      const fileInfo = fc.total ? ` · ${esc(t("filesProgress", { done: fc.done || 0, total: fc.total }))}` : "";
+      const fileInfo = fc.total ? ` · ${filesProgressHtml(fc.done || 0, fc.total)}` : "";
       return `<div class="op-row">
         <div class="op-main"><span class="mono">${esc(actionTypeLabel(type))}</span>${opStatusBadge(op.status)}<span class="op-path">${pathText}${fileInfo}</span></div>
         ${op.error ? `<span class="batch-error">${esc(op.error)}</span>` : ""}
@@ -1003,7 +1077,7 @@ function renderQueue() {
     else if (isReady) hint = t("batchReadyHint");
     else hint = t("batchWaitingHint");
 
-    const missingText = (b.missing_serials || []).map(s => `${serialDisplayName(s)} (${s})`).join("، ");
+    const missingText = (b.missing_serials || []).map(s => `${serialDisplayName(s)} (${lri(s)})`).join("، ");
     if (!isReady && status !== "completed" && status !== "in_progress") {
       btnLabel = t("waitingForDrives", { drives: missingText || "—" });
       disabled = true;
@@ -1011,14 +1085,15 @@ function renderQueue() {
     }
 
     const manifestHtml = b.manifest_path
-      ? `<div class="finding-note mono">${esc(t("manifestLabel"))}: ${esc(b.manifest_path)}</div>` : "";
+      ? `<div class="finding-note mono">${esc(t("manifestLabel"))}: ${ltr(b.manifest_path)}</div>` : "";
 
+    const phaseLabel = phase === "A" ? t("batchPhaseA") : t("batchPhaseB");
     const classes = ["batch-card", status];
     if (isReady && canStart) classes.push("ready");
     return `<div class="${classes.join(" ")}" data-batch-card="${b.id}">
       <div class="batch-head">
         <div class="batch-title">
-          <span>${esc(t("batchLabel", { phase, id: b.id }))}</span>
+          <span>${esc(t("batchLabel", { phase: phaseLabel, id: lri(b.id) }))}</span>
           <span class="pill ${phase === "A" ? "yellow" : "teal"}">${esc(phase === "A" ? t("singleDrive") : t("twoDrive"))}</span>
           ${statusBadge}
         </div>
@@ -1070,7 +1145,7 @@ function openRegisterModal(prefillName = "", prefillSerial = "") {
   const options = [`<option value="">${esc(t("bindLater"))}</option>`];
   connected.filter(d => d.volume_serial).forEach(d => {
     const selected = prefillSerial && d.volume_serial.toUpperCase() === prefillSerial.toUpperCase() ? "selected" : "";
-    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(d.display_name || d.label || "")}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(d.display_name || d.label || "Drive")} · ${esc(d.serial_short || d.volume_serial)} · ${esc(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
+    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(d.display_name || d.label || "")}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(d.display_name || d.label || "Drive")} · ${lri(d.serial_short || d.volume_serial)} · ${lri(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
   });
   select.innerHTML = options.join("");
   openModal("registerModal");
@@ -1129,8 +1204,8 @@ async function loadUndoList() {
     }
     box.innerHTML = items.map(m => `<div class="undo-item">
       <div class="undo-info">
-        <div><strong>${esc(m.filename)}</strong> ${m.undone_at ? `<span class="badge warn">${esc(t("undoneBadge"))}</span>` : ""}</div>
-        <div class="mono">${esc(m.created_at || "")} · ${esc(t("folderFiles", { n: m.moved_count ?? 0 }))} · ${esc(m.total_size_fmt || "")}</div>
+        <div><strong>${ltr(m.filename)}</strong> ${m.undone_at ? `<span class="badge warn">${esc(t("undoneBadge"))}</span>` : ""}</div>
+        <div class="mono">${ltr(m.created_at || "")} · ${fileCountHtml(m.moved_count ?? 0)} · ${ltr(m.total_size_fmt || "")}</div>
       </div>
       <button class="btn small accent" data-action="undo-manifest" data-path="${esc(m.path)}">↩ ${esc(t("undoRun"))}</button>
     </div>`).join("");
@@ -1184,10 +1259,18 @@ function renderAll() {
   renderPlanResult();
   renderBriefMeta();
   applyStaticI18n();
+  applyMainTab();
 }
 
 /* ---------------------------------------------------------------- events */
 function wireEvents() {
+  document.getElementById("mainTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-main-tab]");
+    if (!b) return;
+    state.activeSection = b.dataset.mainTab;
+    applyMainTab();
+    if (state.activeSection === "findings") renderFindings();
+  });
   document.getElementById("refreshBtn").addEventListener("click", async () => {
     await poll();
     await loadFindings();
@@ -1222,7 +1305,7 @@ function wireEvents() {
     else if (id === "menuCsv") {
       try {
         const res = await api("/api/csv/export", { body: {} });
-        if (!res.cancelled) toast(t("toastCsvExported", { path: res.path }), "info", 6000);
+        if (!res.cancelled) toast(t("toastCsvExported", { path: lri(res.path) }), "info", 6000);
       } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
     } else if (id === "menuFfprobe") {
       try {
@@ -1366,6 +1449,7 @@ async function init() {
     state.calendar = settings.calendar || "shamsi";
   } catch (e) { }
   applyStaticI18n();
+  applyMainTab();
   await poll();
   await loadFindings();
   if (state.findings && state.findings.ai_validation) {

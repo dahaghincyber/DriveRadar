@@ -40,7 +40,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.0.1"
 
 
 def get_app_dir() -> str:

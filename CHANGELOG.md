@@ -3,6 +3,24 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] - 2026-12-20
+
+### Added
+- Google Fonts `Vazirmatn` (300–800) stylesheet fallback in `ui/index.html`, while keeping the local `@font-face` (`local("Vazirmatn")` + `/fonts/Vazirmatn.woff2`) for offline use.
+- Strict Vazirmatn inheritance for `html[lang="fa"]`, `body`, `button`, `input` and `textarea`.
+- `.ltr` bidi-isolation utility and `.ltr` wrappers around all technical/Latin values (file and capacity sizes, volume serial numbers, drive letters, file paths and SHA-256 hashes).
+- Four-tab top navigation (`Drives`, `Radar Findings`, `AI Assistant`, `Execution Queue`) with live online, duplicate and pending-batch count badges; only the active section is shown.
+
+### Changed
+- Natural Persian terminology across the `fa` dictionary (drive fleet, AI assistant, action plan, execution queue phases, safety guardrails) with zero machine-translated or Pinglish phrasing.
+- Cleaned up the Persian plan textarea placeholder so JSON examples no longer scramble RTL text.
+- Version bumped to `v3.0.1`.
+
+### Fixed
+- RTL/Bidi glitches for sizes (`0 B`, `188.53 GB`, `6.78 GB`), serials (`6812-E1F9`), drive headers (`C:\ · SN: 6812-E1F9`), paths and hashes.
+- Truncated `Collect/Clea…` stat subtitle now wraps cleanly instead of clipping.
+- Untranslated English `drives` in Persian mode (`0 B · 0 درایو`).
+
 ## [3.0.0] - 2026-12-20
 
 ### Added
