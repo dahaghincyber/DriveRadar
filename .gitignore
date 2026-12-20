@@ -1,0 +1,12 @@
+_seed/
+__pycache__/
+*.pyc
+dist/
+build/
+*.spec
+*.db
+manifests/
+.venv/
+.pytest_cache/
+*.log
+Map_*.txt
