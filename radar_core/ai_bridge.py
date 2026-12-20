@@ -1,0 +1,1021 @@
+# -*- coding: utf-8 -*-
+"""Two-way online AI brain bridge with hard safety guardrails.
+
+Workflow (no API key required):
+1. Export a compact ``DriveRadar_AI_Brief.txt`` bundle (fleet table, ASCII tree
+   maps, duplicate clusters, protected assets, risk folders + strict prompt).
+2. Paste the brief into any online LLM, then import its ``DriveRadar Plan JSON``
+   block back into DriveRadar.
+3. Every action is validated against non-negotiable guardrails before it can
+   ever reach the execution queue.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import mapper
+from .radar_engine import (
+    DEFAULT_PROTECTED_EXTS,
+    DuplicateCluster,
+    IndexedFile,
+    RadarEngine,
+    RadarFindings,
+    format_size,
+    norm_path_key,
+)
+
+SCHEMA_VERSION = "1.0"
+ALLOWED_ACTIONS = {
+    "QUARANTINE_DUPLICATES",
+    "COPY_BACKUP",
+    "MOVE_PROJECT",
+    "RESCUE_UNIQUE",
+}
+
+FORBIDDEN_DELETE_KEYS = {
+    "hard_delete",
+    "permanent_delete",
+    "delete_files",
+    "delete_source",
+    "delete_source_folder",
+    "force_delete",
+    "permanent",
+    "no_undo",
+    "wipe",
+    "erase",
+}
+FORBIDDEN_VERIFY_BYPASS_KEYS = {
+    "skip_verify",
+    "skip_verification",
+    "bypass_sha256",
+    "bypass_verification",
+    "no_sha256",
+}
+
+
+class AIPlanError(ValueError):
+    """Raised when the imported AI output is not a valid DriveRadar Plan JSON."""
+
+
+@dataclass
+class AIPlan:
+    schema_version: str
+    summary: str = ""
+    advice: List[str] = field(default_factory=list)
+    actions: List[Dict[str, Any]] = field(default_factory=list)
+    raw_text: str = ""
+
+    def to_dict(self) -> Dict:
+        return {
+            "schema_version": self.schema_version,
+            "summary": self.summary,
+            "advice": list(self.advice),
+            "actions": list(self.actions),
+        }
+
+
+@dataclass
+class RejectedAction:
+    index: int
+    action_type: str
+    reason: str
+    rule: str
+    action: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        return {
+            "index": self.index,
+            "action_type": self.action_type,
+            "reason": self.reason,
+            "rule": self.rule,
+            "action": self.action,
+        }
+
+
+@dataclass
+class PlanValidationResult:
+    plan: AIPlan
+    safe_actions: List[Dict[str, Any]] = field(default_factory=list)
+    rejected: List[RejectedAction] = field(default_factory=list)
+
+    @property
+    def is_fully_safe(self) -> bool:
+        return len(self.rejected) == 0
+
+    @property
+    def safe_count(self) -> int:
+        return len(self.safe_actions)
+
+    @property
+    def rejected_count(self) -> int:
+        return len(self.rejected)
+
+    def to_dict(self) -> Dict:
+        return {
+            "plan": self.plan.to_dict(),
+            "safe_actions": self.safe_actions,
+            "rejected": [r.to_dict() for r in self.rejected],
+            "safe_count": self.safe_count,
+            "rejected_count": self.rejected_count,
+            "is_fully_safe": self.is_fully_safe,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Brief export
+# ---------------------------------------------------------------------------
+
+def default_brief_path(app_dir: str) -> str:
+    return os.path.join(app_dir, "DriveRadar_AI_Brief.txt")
+
+
+def _drive_label_for(serial: str, findings: RadarFindings) -> str:
+    for d in findings.drives:
+        if d.get("volume_serial", "").upper() == serial.upper():
+            return d.get("label", "") or serial
+    return serial
+
+
+def build_ai_brief(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    calendar: Optional[str] = None,
+    max_tree_lines: int = 400,
+) -> str:
+    """Build the token-efficient DriveRadar AI Brief text."""
+    cal = calendar or engine.catalog.get_setting("calendar", "shamsi") or "shamsi"
+    drives = engine.catalog.list_drives()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append("DRIVERADAR AI BRIEF  |  schema_version: 1.0")
+    lines.append(f"Generated: {now}  |  Calendar: {cal}")
+    lines.append("=" * 72)
+    lines.append("")
+    lines.append("## 1. FLEET CAPACITY TABLE")
+    lines.append("| Drive Label | Volume Serial | Total | Used | Free | Files | Last Scan |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for d in drives:
+        used = max(0, int(d.get("total_bytes", 0)) - int(d.get("free_bytes", 0)))
+        lines.append(
+            "| {label} | {serial} | {total} | {used} | {free} | {files} | {scan} |".format(
+                label=d.get("label", "") or "(no label)",
+                serial=d.get("volume_serial", ""),
+                total=format_size(int(d.get("total_bytes", 0))),
+                used=format_size(used),
+                free=format_size(int(d.get("free_bytes", 0))),
+                files=int(d.get("file_count", 0)),
+                scan=(d.get("last_scan_at", "") or "")[:19].replace("T", " "),
+            )
+        )
+    lines.append("")
+
+    lines.append("## 2. ASCII TREE MAPS (all scanned drives)")
+    for d in drives:
+        serial = d.get("volume_serial", "")
+        label = d.get("label", "") or "(no label)"
+        lines.append("")
+        lines.append(f"### DRIVE: {label}  [serial: {serial}]  root: {d.get('root_path', '')}")
+        tree = engine.catalog.get_tree_map(serial, calendar=cal)
+        if not tree:
+            lines.append("(empty tree map)")
+        else:
+            tree_lines = tree.splitlines()
+            if max_tree_lines and len(tree_lines) > max_tree_lines:
+                lines.extend(tree_lines[:max_tree_lines])
+                lines.append(f"... ({len(tree_lines) - max_tree_lines} more lines truncated)")
+            else:
+                lines.extend(tree_lines)
+    lines.append("")
+
+    lines.append("## 3. DUPLICATE CLUSTERS (full SHA-256 verified only)")
+    if not findings.clusters:
+        lines.append("(none)")
+    for c in findings.clusters:
+        lines.append("")
+        lines.append(
+            f"### CLUSTER {c.cluster_id} | size={format_size(c.size)} ({c.size} B) | "
+            f"sha256={c.sha256} | verified={c.verified} | reclaimable={format_size(c.reclaimable_bytes)}"
+        )
+        lines.append(
+            f"MASTER: {c.master.full_path}  [drive={c.master.volume_serial} label={c.master.drive_label}]"
+        )
+        for cand in c.duplicates:
+            flags = []
+            if cand.is_collect:
+                flags.append("collect")
+            if cand.is_protected or not cand.can_quarantine:
+                flags.append("PROTECTED_DO_NOT_QUARANTINE")
+            lines.append(
+                f"DUPLICATE: {cand.file.full_path}  [drive={cand.file.volume_serial} "
+                f"label={cand.file.drive_label}] flags={','.join(flags) or 'quarantinable'}"
+            )
+    if findings.unverified_clusters:
+        lines.append("")
+        lines.append("### UNVERIFIED CANDIDATES (offer full SHA-256 required, NEVER quarantine)")
+        for u in findings.unverified_clusters:
+            lines.append(f"- size={format_size(u.size)} quick={u.quick_hash[:12]} files={len(u.files)}")
+            for f in u.files:
+                lines.append(f"  - {f.full_path} [drive={f.volume_serial}]")
+    lines.append("")
+
+    lines.append("## 4. PROTECTED UNIQUE ASSETS INSIDE COLLECT/CLEANUP FOLDERS")
+    if not findings.unique_collect_assets:
+        lines.append("(none)")
+    for a in findings.unique_collect_assets:
+        lines.append(
+            f"- PROTECTED UNIQUE: {a.file.full_path}  [drive={a.file.volume_serial} "
+            f"size={format_size(a.file.size)}]  NEVER QUARANTINE — rescue/backup only"
+        )
+    lines.append("")
+
+    lines.append("## 5. SUSPECTED TRIMMED CLIPS & CAMERA FILENAME COLLISIONS (READ-ONLY)")
+    if not findings.suspected_collisions:
+        lines.append("(none)")
+    for coll in findings.suspected_collisions:
+        lines.append(
+            f"- {coll.filename} | category={coll.category} | read_only=true | "
+            f"master(larger)={coll.master_file.full_path} [{format_size(coll.master_file.size)}] | "
+            f"other={coll.other_file.full_path} [{format_size(coll.other_file.size)}] | "
+            f"ratio={coll.size_ratio_pct}%"
+        )
+    lines.append("")
+
+    lines.append("## 6. SINGLE-COPY HIGH-RISK FOLDERS (zero backup on any other drive)")
+    if not findings.single_copy_folders:
+        lines.append("(none)")
+    for fo in findings.single_copy_folders:
+        lines.append(
+            f"- {fo.rel_path}  [drive={fo.volume_serial} label={fo.drive_label} "
+            f"size={format_size(fo.size)} files={fo.file_count} backup=0%]"
+        )
+    lines.append("")
+
+    lines.append("=" * 72)
+    lines.append("## 7. STRICT SYSTEM PROMPT FOR THE ONLINE AI")
+    lines.append("=" * 72)
+    lines.extend(
+        [
+            "You are DriveRadar's archival planning assistant for Windows video/media archives.",
+            "Read the fleet table, tree maps, duplicate clusters, protected assets and warnings above.",
+            "Return TWO things:",
+            "  1. Short human-readable advice (markdown/plain text).",
+            "  2. ONE fenced JSON code block titled DriveRadar Plan JSON, exactly matching this schema:",
+            "",
+            "{",
+            '  "schema_version": "1.0",',
+            '  "summary": "one line plan summary",',
+            '  "advice": ["human advice bullet 1", "bullet 2"],',
+            '  "actions": [',
+            '    {"action": "QUARANTINE_DUPLICATES", "cluster_id": 1, "duplicate_paths": ["<optional subset of duplicate paths>"], "reason": "why"},',
+            '    {"action": "COPY_BACKUP", "source_drive": "<volume_serial or label>", "source_path": "<relative or absolute path>", "dest_drive": "<volume_serial or label>", "dest_path": "<destination folder ending with / or file path>", "reason": "why"},',
+            '    {"action": "MOVE_PROJECT", "source_drive": "<volume_serial or label>", "source_path": "<relative or absolute path>", "dest_drive": "<volume_serial or label>", "dest_path": "<destination folder or path>", "reason": "why"},',
+            '    {"action": "RESCUE_UNIQUE", "source_drive": "<volume_serial or label>", "source_path": "<relative or absolute path>", "dest_drive": "<volume_serial or label>", "dest_path": "<destination folder ending with / or file path>", "reason": "why"}',
+            "  ]",
+            "}",
+            "",
+            "NON-NEGOTIABLE SAFETY RULES (violating any rule makes the action rejected):",
+            "1. NEVER propose hard deletes, permanent deletes, wipe/erase, or delete_source/delete_source_folder flags. DriveRadar never hard-deletes files.",
+            "2. QUARANTINE_DUPLICATES may only reference a cluster_id from section 3 with verified=true. Full SHA-256 verification is mandatory and cannot be bypassed.",
+            "3. NEVER quarantine a master copy, an unverified candidate, or any unique asset inside Collect/Cleanup folders. Only exact duplicate candidates may be quarantined, and they are moved to _DRIVERADAR_QUARANTINE_<timestamp> with an undo manifest (never deleted).",
+            "4. NEVER overwrite a larger/longer master or camera collision media file with a smaller trimmed clip. Suspected trims/collisions are READ-ONLY warnings.",
+            "5. For MOVE_PROJECT, DriveRadar copies first, verifies full SHA-256 of every copied file, and only then quarantines the source files (never hard-deletes the source folder). Do not set skip_verify/bypass_sha256 or overwrite flags.",
+            "6. RESCUE_UNIQUE may only target files listed in section 4; it copies them to safety and leaves the source untouched.",
+            "7. Prefer batching operations per drive so the user minimizes drive swaps. Keep the plan compact and token-efficient.",
+            "8. Use only the 4 allowed action names: QUARANTINE_DUPLICATES, COPY_BACKUP, MOVE_PROJECT, RESCUE_UNIQUE.",
+            "",
+            "Return the human advice first, then the DriveRadar Plan JSON code block.",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def export_ai_brief(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    output_path: Optional[str] = None,
+    calendar: Optional[str] = None,
+    max_tree_lines: int = 400,
+) -> Dict[str, Any]:
+    out = output_path or default_brief_path(engine.app_dir)
+    out = os.path.abspath(out)
+    parent = os.path.dirname(out)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    text = build_ai_brief(engine, findings, calendar=calendar, max_tree_lines=max_tree_lines)
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return {"path": out, "content": text, "bytes": len(text.encode("utf-8"))}
+
+
+# ---------------------------------------------------------------------------
+# Plan parsing
+# ---------------------------------------------------------------------------
+
+def _balanced_json_candidates(text: str) -> List[str]:
+    candidates: List[str] = []
+    in_string = False
+    escape = False
+    depth = 0
+    start = -1
+    for i, ch in enumerate(text):
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}":
+            if depth > 0:
+                depth -= 1
+                if depth == 0 and start >= 0:
+                    candidates.append(text[start : i + 1])
+                    start = -1
+    return candidates
+
+
+def extract_plan_dict(text: str) -> Dict[str, Any]:
+    raw = (text or "").strip()
+    if not raw:
+        raise AIPlanError("Empty AI plan input.")
+
+    # 1. Direct JSON object.
+    if raw.startswith("{"):
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+
+    # 2. Fenced code blocks (prefer json tag / schema_version).
+    fenced = re.findall(r"```(?:json|JSON)?\s*(.*?)```", raw, flags=re.DOTALL)
+    best: Optional[Dict[str, Any]] = None
+    for block in fenced:
+        try:
+            obj = json.loads(block.strip())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            if "schema_version" in obj or "actions" in obj:
+                return obj
+            if best is None:
+                best = obj
+
+    # 3. Balanced brace scanning anywhere in prose.
+    for candidate in _balanced_json_candidates(raw):
+        try:
+            obj = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and ("schema_version" in obj or "actions" in obj):
+            return obj
+        if best is None and isinstance(obj, dict):
+            best = obj
+
+    if best is not None:
+        return best
+    raise AIPlanError("No valid DriveRadar Plan JSON block found in AI output.")
+
+
+def parse_ai_plan(text_or_dict: Any) -> AIPlan:
+    if isinstance(text_or_dict, dict):
+        data = text_or_dict
+        raw_text = json.dumps(text_or_dict, ensure_ascii=False)
+    elif isinstance(text_or_dict, str):
+        raw_text = text_or_dict
+        data = extract_plan_dict(text_or_dict)
+    else:
+        raise AIPlanError("AI plan must be a JSON string, text containing JSON, or a dict.")
+
+    schema_version = str(data.get("schema_version", "")).strip()
+    if schema_version != SCHEMA_VERSION:
+        raise AIPlanError(
+            f"Unsupported or missing schema_version '{schema_version}'. Expected '{SCHEMA_VERSION}'."
+        )
+
+    raw_actions = data.get("actions", [])
+    if not isinstance(raw_actions, list):
+        raise AIPlanError("'actions' must be a list.")
+    actions: List[Dict[str, Any]] = []
+    for i, act in enumerate(raw_actions):
+        if not isinstance(act, dict):
+            raise AIPlanError(f"Action #{i} is not an object.")
+        actions.append(dict(act))
+
+    raw_advice = data.get("advice", [])
+    if isinstance(raw_advice, str):
+        advice = [raw_advice]
+    elif isinstance(raw_advice, list):
+        advice = [str(x) for x in raw_advice]
+    else:
+        advice = []
+
+    return AIPlan(
+        schema_version=schema_version,
+        summary=str(data.get("summary", "") or ""),
+        advice=advice,
+        actions=actions,
+        raw_text=raw_text,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Guardrail validation
+# ---------------------------------------------------------------------------
+
+class _PlanValidator:
+    def __init__(self, engine: RadarEngine, findings: RadarFindings):
+        self.engine = engine
+        self.findings = findings
+        self.drives = engine.catalog.list_drives()
+        self.drives_by_serial: Dict[str, Dict] = {
+            d["volume_serial"].upper(): d for d in self.drives
+        }
+        self.alias_to_serials: Dict[str, set] = {}
+        for d in self.drives:
+            serial = d["volume_serial"].upper()
+            self.alias_to_serials.setdefault(serial, set()).add(serial)
+            label = (d.get("label") or "").strip().lower()
+            if label:
+                self.alias_to_serials.setdefault(label, set()).add(serial)
+            root_path = (d.get("root_path") or "").strip()
+            if root_path:
+                self.alias_to_serials.setdefault(root_path.lower(), set()).add(serial)
+            mount_point = (d.get("mount_point") or "").strip()
+            if mount_point:
+                self.alias_to_serials.setdefault(mount_point.lower(), set()).add(serial)
+
+        self.files = engine.catalog.get_files()
+        self.file_by_full: Dict[str, IndexedFile] = {}
+        self.file_by_serial_rel: Dict[Tuple[str, str], IndexedFile] = {}
+        for f in self.files:
+            self.file_by_full[norm_path_key(f.full_path)] = f
+            self.file_by_serial_rel[(f.volume_serial.upper(), f.rel_path.lower())] = f
+        self.folder_by_serial_rel = {
+            (fo["volume_serial"].upper(), fo["rel_path"].lower()): fo
+            for fo in engine.catalog.get_folders()
+        }
+        self.unique_asset_by_keys: Dict[str, Any] = {}
+        for a in findings.unique_collect_assets:
+            self.unique_asset_by_keys[norm_path_key(a.file.full_path)] = a
+            self.unique_asset_by_keys[norm_path_key(a.file.rel_path)] = a
+            self.unique_asset_by_keys[f"{a.file.volume_serial.upper()}::{a.file.rel_path.lower()}"] = a
+
+    def resolve_drive(self, ref: Any) -> Optional[str]:
+        if ref is None:
+            return None
+        s = str(ref).strip()
+        if not s:
+            return None
+        up = s.upper()
+        if up in self.drives_by_serial:
+            return up
+        matches = self.alias_to_serials.get(s.lower()) or self.alias_to_serials.get(s)
+        if not matches:
+            return None
+        if len(matches) == 1:
+            return next(iter(matches))
+        # Ambiguous label: do not guess.
+        return None
+
+    def drive_root(self, serial: str) -> str:
+        d = self.drives_by_serial.get(serial.upper(), {})
+        return d.get("root_path") or d.get("mount_point") or ""
+
+    def infer_drive(self, abs_path: str) -> Optional[str]:
+        f = self.file_by_full.get(norm_path_key(abs_path))
+        if f:
+            return f.volume_serial.upper()
+        norm_abs = norm_path_key(abs_path)
+        best: Optional[Tuple[int, str]] = None
+        for d in self.drives:
+            for root in (d.get("root_path"), d.get("mount_point")):
+                if not root:
+                    continue
+                nr = norm_path_key(root).rstrip("\\/")
+                if norm_abs == nr or norm_abs.startswith(nr + os.sep) or norm_abs.startswith(nr + "/"):
+                    if best is None or len(nr) > best[0]:
+                        best = (len(nr), d["volume_serial"].upper())
+        return best[1] if best else None
+
+    def _rel_from_abs(self, serial: str, abs_path: str) -> Optional[str]:
+        f = self.file_by_full.get(norm_path_key(abs_path))
+        if f and f.volume_serial.upper() == serial:
+            return f.rel_path
+        root = self.drive_root(serial)
+        if not root:
+            return None
+        try:
+            rel = os.path.relpath(os.path.abspath(abs_path), os.path.abspath(root))
+        except ValueError:
+            return None
+        if rel == ".":
+            return ""
+        if rel.startswith(".."):
+            return None
+        return rel.replace("\\", "/").strip("/")
+
+    def _looks_absolute(self, p: str) -> bool:
+        return (
+            os.path.isabs(p)
+            or bool(re.match(r"^[A-Za-z]:[\\/]", p))
+            or p.startswith("\\\\")
+            or p.startswith("//")
+        )
+
+    def resolve_position(
+        self, action: Dict[str, Any], path_key: str, drive_key: str
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[str, str]]]:
+        raw_path = action.get(path_key)
+        if raw_path is None or str(raw_path).strip() == "":
+            return None, ("invalid_action", f"Missing required field '{path_key}'.")
+        raw_path = str(raw_path).strip()
+        raw_drive = action.get(drive_key)
+
+        serial: Optional[str] = None
+        rel: Optional[str] = None
+        cat_file: Optional[IndexedFile] = None
+
+        if self._looks_absolute(raw_path):
+            cat_file = self.file_by_full.get(norm_path_key(raw_path))
+            if cat_file is not None:
+                serial = cat_file.volume_serial.upper()
+                rel = cat_file.rel_path
+                if raw_drive is not None:
+                    explicit = self.resolve_drive(raw_drive)
+                    if explicit and explicit != serial:
+                        return None, (
+                            "drive_mismatch",
+                            f"{drive_key} '{raw_drive}' does not match the drive of {raw_path}.",
+                        )
+            if serial is None and raw_drive is not None:
+                serial = self.resolve_drive(raw_drive)
+                if serial is None:
+                    return None, ("unknown_drive", f"Unknown {drive_key}: {raw_drive}")
+                rel = self._rel_from_abs(serial, raw_path)
+                if rel is None:
+                    return None, (
+                        "path_outside_drive",
+                        f"{path_key} '{raw_path}' is not inside drive {serial}.",
+                    )
+            if serial is None:
+                serial = self.infer_drive(raw_path)
+                if serial is None:
+                    return None, (
+                        "unknown_drive",
+                        f"Cannot determine drive for absolute {path_key} '{raw_path}'.",
+                    )
+                rel = self._rel_from_abs(serial, raw_path)
+                if rel is None:
+                    rel = raw_path.replace("\\", "/").lstrip("/")
+        else:
+            # Relative path.
+            serial = self.resolve_drive(raw_drive) if raw_drive is not None else None
+            if raw_drive is not None and serial is None:
+                return None, ("unknown_drive", f"Unknown {drive_key}: {raw_drive}")
+            rel = raw_path.replace("\\", "/").strip()
+            while rel.startswith("./"):
+                rel = rel[2:]
+            if serial is None:
+                # Infer from unique relative path in catalog.
+                matches = {
+                    f.volume_serial.upper()
+                    for f in self.files
+                    if f.rel_path.lower() == rel.lower().rstrip("/")
+                }
+                if len(matches) == 1:
+                    serial = next(iter(matches))
+            if serial is None:
+                return None, (
+                    "unknown_drive",
+                    f"Missing or unknown {drive_key} for relative {path_key}: {raw_path}",
+                )
+
+        rel = (rel or "").replace("\\", "/").strip("/")
+        if cat_file is None:
+            cat_file = self.file_by_serial_rel.get((serial, rel.lower()))
+        root = self.drive_root(serial)
+        abs_p = os.path.join(root, *[p for p in rel.split("/") if p]) if root else rel
+        return (
+            {
+                "drive": serial,
+                "rel_path": rel,
+                "abs_path": abs_p,
+                "catalog_file": cat_file,
+            },
+            None,
+        )
+
+    def _effective_dest_rel(self, source_file: Optional[IndexedFile], dest_rel: str) -> str:
+        dest_rel = (dest_rel or "").replace("\\", "/")
+        if source_file is None:
+            return dest_rel.strip("/")
+        if dest_rel == "" or dest_rel.endswith("/"):
+            joined = f"{dest_rel}{source_file.name}"
+            return joined.strip("/")
+        base = dest_rel.rstrip("/").rsplit("/", 1)[-1]
+        if os.path.splitext(base)[1] == "":
+            joined = f"{dest_rel.rstrip('/')}/{source_file.name}"
+            return joined.strip("/")
+        return dest_rel.strip("/")
+
+    def check_overwrite_guardrail(
+        self,
+        source_pos: Dict[str, Any],
+        dest_pos: Dict[str, Any],
+        action: Dict[str, Any],
+    ) -> Optional[Tuple[str, str]]:
+        src_file: Optional[IndexedFile] = source_pos.get("catalog_file")
+        dest_serial = dest_pos["drive"]
+        dest_rel = dest_pos["rel_path"]
+        eff_dest_rel = self._effective_dest_rel(src_file, dest_rel)
+        dest_file = self.file_by_serial_rel.get((dest_serial, eff_dest_rel.lower()))
+        overwrite = bool(action.get("overwrite", False))
+
+        if src_file is not None:
+            # Never overwrite a known larger master with a smaller/trimmed clip.
+            if dest_file is not None and dest_file.size > src_file.size:
+                return (
+                    "overwrite_larger_master",
+                    f"Refusing to overwrite larger file ({format_size(dest_file.size)}) at "
+                    f"{dest_file.full_path} with smaller source ({format_size(src_file.size)}).",
+                )
+            # Explicit collision-pair check: trimmed/smaller other -> master.
+            for coll in self.findings.suspected_collisions:
+                src_is_other = (
+                    norm_path_key(coll.other_file.full_path) == norm_path_key(src_file.full_path)
+                    or (
+                        coll.other_file.volume_serial.upper() == src_file.volume_serial.upper()
+                        and coll.other_file.rel_path.lower() == src_file.rel_path.lower()
+                    )
+                )
+                if not src_is_other:
+                    continue
+                master = coll.master_file
+                dest_is_master = (
+                    master.volume_serial.upper() == dest_serial
+                    and master.rel_path.lower() in (dest_rel.lower().rstrip("/"), eff_dest_rel.lower())
+                )
+                if dest_is_master:
+                    return (
+                        "overwrite_larger_master",
+                        "Guardrail: AI cannot overwrite a larger/longer master or camera collision "
+                        "media file with a smaller trimmed clip.",
+                    )
+            if overwrite and dest_file is not None and dest_file.size == src_file.size:
+                if dest_file.full_sha256 and src_file.full_sha256 and dest_file.full_sha256 != src_file.full_sha256:
+                    return (
+                        "overwrite_collision_master",
+                        "Guardrail: refusing to overwrite a same-size, different-bytes camera collision file.",
+                    )
+        return None
+
+    def validate_action(
+        self, idx: int, action: Dict[str, Any]
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[RejectedAction]]:
+        lower_keys = {str(k).lower(): k for k in action.keys()}
+        action_type = str(
+            action.get("action") or action.get("action_type") or ""
+        ).strip().upper()
+
+        def reject(rule: str, reason: str):
+            return None, RejectedAction(
+                index=idx,
+                action_type=action_type or "(missing)",
+                reason=reason,
+                rule=rule,
+                action=action,
+            )
+
+        # Guardrail 1: no hard deletes / delete flags.
+        for forbidden in FORBIDDEN_DELETE_KEYS:
+            if forbidden in lower_keys and bool(action.get(lower_keys[forbidden])):
+                return reject(
+                    "no_hard_delete",
+                    f"Guardrail: destructive flag '{lower_keys[forbidden]}' is forbidden. "
+                    "DriveRadar never hard-deletes files or source folders.",
+                )
+        for forbidden in FORBIDDEN_VERIFY_BYPASS_KEYS:
+            if forbidden in lower_keys and bool(action.get(lower_keys[forbidden])):
+                return reject(
+                    "sha256_verification_required",
+                    f"Guardrail: '{lower_keys[forbidden]}' is forbidden. Full SHA-256 verification "
+                    "cannot be bypassed.",
+                )
+        if any(tok in action_type for tok in ("DELETE", "REMOVE", "WIPE", "ERASE", "PURGE")):
+            return reject(
+                "no_hard_delete",
+                f"Guardrail: action '{action_type}' requests deletion. Hard deletes are impossible in DriveRadar.",
+            )
+        if action_type not in ALLOWED_ACTIONS:
+            return reject(
+                "unknown_action",
+                f"Unknown action '{action_type}'. Allowed: {', '.join(sorted(ALLOWED_ACTIONS))}.",
+            )
+
+        if action_type == "QUARANTINE_DUPLICATES":
+            return self._validate_quarantine(idx, action, reject)
+        if action_type == "COPY_BACKUP":
+            return self._validate_copy_move(idx, action, reject, move_project=False)
+        if action_type == "MOVE_PROJECT":
+            return self._validate_copy_move(idx, action, reject, move_project=True)
+        if action_type == "RESCUE_UNIQUE":
+            return self._validate_rescue(idx, action, reject)
+        return reject("unknown_action", f"Unsupported action '{action_type}'.")
+
+    def _validate_quarantine(self, idx, action, reject):
+        cluster_id_raw = action.get("cluster_id")
+        cluster: Optional[DuplicateCluster] = None
+        if cluster_id_raw is not None:
+            try:
+                cluster_id = int(cluster_id_raw)
+            except (TypeError, ValueError):
+                return reject("invalid_cluster", f"Invalid cluster_id: {cluster_id_raw}")
+            cluster = self.findings.cluster_by_id(cluster_id)
+            if cluster is None:
+                return reject("unknown_cluster", f"Cluster {cluster_id} does not exist in findings.")
+        else:
+            paths = action.get("duplicate_paths") or action.get("paths") or []
+            matched = set()
+            for p in paths:
+                for c in self.findings.clusters:
+                    for cand in c.duplicates:
+                        if self._path_matches_file(p, cand.file):
+                            matched.add(c.cluster_id)
+            if len(matched) == 1:
+                cluster = self.findings.cluster_by_id(next(iter(matched)))
+            else:
+                return reject("invalid_cluster", "QUARANTINE_DUPLICATES requires a valid cluster_id.")
+
+        if not cluster.verified or cluster.verification != "full_sha256":
+            return reject(
+                "sha256_verification_required",
+                f"Cluster {cluster.cluster_id} is not verified by full SHA-256; quarantine is forbidden.",
+            )
+
+        unique_keys = self.findings.unique_collect_path_keys()
+        requested = action.get("duplicate_paths")
+        if requested is None:
+            requested = action.get("paths")
+        if requested is not None and not isinstance(requested, list):
+            return reject("invalid_paths", "duplicate_paths must be a list of paths.")
+        if requested is not None and len(requested) == 0:
+            requested = None
+
+        duplicate_candidates = {id(c): c for c in cluster.duplicates}
+        selected: List[Any] = []
+        if requested is None:
+            selected = [c for c in cluster.duplicates if c.can_quarantine]
+        else:
+            for p in requested:
+                p_str = str(p)
+                p_key = norm_path_key(p_str)
+                if p_key in unique_keys:
+                    return reject(
+                        "cannot_quarantine_unique_collect",
+                        f"Guardrail: '{p_str}' is a unique asset inside a Collect/Cleanup folder and is protected.",
+                    )
+                if self._path_matches_file(p_str, cluster.master):
+                    return reject(
+                        "cannot_quarantine_master",
+                        f"Guardrail: '{p_str}' is the MASTER copy of cluster {cluster.cluster_id}.",
+                    )
+                found = None
+                for cand in cluster.duplicates:
+                    if self._path_matches_file(p_str, cand.file):
+                        found = cand
+                        break
+                if found is None:
+                    # Distinguish a protected unique asset from an arbitrary path.
+                    for a in self.findings.unique_collect_assets:
+                        if self._path_matches_file(p_str, a.file):
+                            return reject(
+                                "cannot_quarantine_unique_collect",
+                                f"Guardrail: '{p_str}' is a protected unique Collect asset.",
+                            )
+                    return reject(
+                        "not_a_duplicate_in_cluster",
+                        f"Guardrail: '{p_str}' is not a duplicate candidate in verified cluster {cluster.cluster_id}.",
+                    )
+                if found.is_protected or not found.can_quarantine:
+                    return reject(
+                        "protected_file",
+                        f"Guardrail: '{found.file.full_path}' is a protected file type and cannot be quarantined.",
+                    )
+                selected.append(found)
+
+        if not selected:
+            return reject(
+                "no_quarantinable_duplicates",
+                "No quarantine-eligible duplicate candidates selected (all are protected or none provided).",
+            )
+
+        # Deduplicate selection.
+        seen = set()
+        files_payload = []
+        for cand in selected:
+            key = norm_path_key(cand.file.full_path)
+            if key in seen:
+                continue
+            seen.add(key)
+            files_payload.append(
+                {
+                    "volume_serial": cand.file.volume_serial.upper(),
+                    "rel_path": cand.file.rel_path,
+                    "full_path": cand.file.full_path,
+                    "name": cand.file.name,
+                    "size": cand.file.size,
+                    "sha256": cluster.sha256,
+                }
+            )
+        return (
+            {
+                "action": "QUARANTINE_DUPLICATES",
+                "cluster_id": cluster.cluster_id,
+                "sha256": cluster.sha256,
+                "size": cluster.size,
+                "files": files_payload,
+                "requires_full_sha256": True,
+                "reason": str(action.get("reason", "") or cluster.reason),
+                "original_action_index": idx,
+            },
+            None,
+        )
+
+    def _validate_copy_move(self, idx, action, reject, move_project: bool):
+        source_pos, err = self.resolve_position(action, "source_path", "source_drive")
+        if err:
+            return reject(err[0], err[1])
+        dest_pos, err = self.resolve_position(action, "dest_path", "dest_drive")
+        if err:
+            return reject(err[0], err[1])
+
+        src_file: Optional[IndexedFile] = source_pos.get("catalog_file")
+        src_rel = source_pos["rel_path"]
+        src_serial = source_pos["drive"]
+        dest_serial = dest_pos["drive"]
+        dest_rel = dest_pos["rel_path"]
+
+        if src_serial == dest_serial and src_rel.lower() == dest_rel.lower():
+            return reject("same_source_destination", "Source and destination are identical.")
+
+        # Validate source exists in catalog (file or folder prefix / folder row).
+        source_is_dir = src_file is None
+        if source_is_dir:
+            if src_rel == "":
+                source_exists = True
+            else:
+                prefix = src_rel.lower().rstrip("/") + "/"
+                source_exists = (
+                    (src_serial, src_rel.lower().rstrip("/")) in self.folder_by_serial_rel
+                    or any(
+                        f.volume_serial.upper() == src_serial and f.rel_path.lower().startswith(prefix)
+                        for f in self.files
+                    )
+                    or os.path.isdir(os.path.join(self.drive_root(src_serial), *src_rel.split("/")))
+                )
+            if not source_exists:
+                return reject(
+                    "unknown_source_path",
+                    f"Source folder '{src_rel or src_serial}' was not found in the catalog or on disk.",
+                )
+
+        guard = self.check_overwrite_guardrail(source_pos, dest_pos, action)
+        if guard:
+            return reject(guard[0], guard[1])
+
+        action_name = "MOVE_PROJECT" if move_project else "COPY_BACKUP"
+        payload = {
+            "action": action_name,
+            "source_drive": src_serial,
+            "source_path": src_rel,
+            "dest_drive": dest_serial,
+            "dest_path": dest_rel,
+            "source_is_dir": source_is_dir,
+            "reason": str(action.get("reason", "") or ""),
+            "original_action_index": idx,
+            "requires_full_sha256": True,
+        }
+        if src_file is not None:
+            payload["expected_sha256"] = src_file.full_sha256 or ""
+            payload["source_size"] = src_file.size
+        if move_project:
+            payload["quarantine_source_after_verify"] = True
+        else:
+            payload["overwrite"] = bool(action.get("overwrite", False))
+        return payload, None
+
+    def _validate_rescue(self, idx, action, reject):
+        source_pos, err = self.resolve_position(action, "source_path", "source_drive")
+        if err:
+            return reject(err[0], err[1])
+        dest_pos, err = self.resolve_position(action, "dest_path", "dest_drive")
+        if err:
+            return reject(err[0], err[1])
+
+        src_file: Optional[IndexedFile] = source_pos.get("catalog_file")
+        asset = None
+        if src_file is not None:
+            asset = self.unique_asset_by_keys.get(norm_path_key(src_file.full_path))
+        if asset is None:
+            src_rel = source_pos["rel_path"]
+            asset = self.unique_asset_by_keys.get(
+                f"{source_pos['drive']}::{src_rel.lower()}"
+            ) or self.unique_asset_by_keys.get(norm_path_key(src_rel))
+        if asset is None:
+            return reject(
+                "not_a_unique_collect_asset",
+                "Guardrail: RESCUE_UNIQUE may only target a protected unique asset inside a Collect/Cleanup folder.",
+            )
+
+        # Ensure the resolved source corresponds to the protected asset.
+        if src_file is None:
+            src_file = asset.file
+            source_pos = dict(source_pos)
+            source_pos["catalog_file"] = src_file
+            source_pos["drive"] = asset.file.volume_serial.upper()
+            source_pos["rel_path"] = asset.file.rel_path
+
+        guard = self.check_overwrite_guardrail(source_pos, dest_pos, action)
+        if guard:
+            return reject(guard[0], guard[1])
+
+        return (
+            {
+                "action": "RESCUE_UNIQUE",
+                "source_drive": asset.file.volume_serial.upper(),
+                "source_path": asset.file.rel_path,
+                "dest_drive": dest_pos["drive"],
+                "dest_path": dest_pos["rel_path"],
+                "source_is_dir": False,
+                "expected_sha256": asset.file.full_sha256 or "",
+                "source_size": asset.file.size,
+                "protected": True,
+                "requires_full_sha256": True,
+                "reason": str(action.get("reason", "") or asset.reason),
+                "original_action_index": idx,
+            },
+            None,
+        )
+
+    def _path_matches_file(self, p: str, f: IndexedFile) -> bool:
+        if p is None:
+            return False
+        p_str = str(p).strip()
+        if not p_str:
+            return False
+        p_key = norm_path_key(p_str)
+        if p_key == norm_path_key(f.full_path):
+            return True
+        p_norm = p_str.replace("\\", "/").strip("/").lower()
+        if p_norm == f.rel_path.lower().strip("/"):
+            return True
+        if p_norm == f.full_path.replace("\\", "/").strip("/").lower():
+            return True
+        if "::" in p_str:
+            a, b = p_str.split("::", 1)
+            if a.strip().upper() == f.volume_serial.upper() and b.replace("\\", "/").strip("/").lower() == f.rel_path.lower():
+                return True
+        return False
+
+
+def validate_ai_plan(
+    plan: AIPlan, engine: RadarEngine, findings: RadarFindings
+) -> PlanValidationResult:
+    """Validate every action in an imported AI plan against hard guardrails.
+
+    Unsafe actions are never silently dropped or rewritten: they are returned in
+    ``result.rejected`` with a rule id and clear human-readable reason.
+    """
+    validator = _PlanValidator(engine, findings)
+    result = PlanValidationResult(plan=plan)
+    for idx, action in enumerate(plan.actions):
+        safe_action, rejected = validator.validate_action(idx, action)
+        if safe_action is not None:
+            result.safe_actions.append(safe_action)
+        elif rejected is not None:
+            result.rejected.append(rejected)
+    return result
+
+
+def import_ai_plan(
+    text_or_dict: Any, engine: RadarEngine, findings: RadarFindings
+) -> PlanValidationResult:
+    plan = parse_ai_plan(text_or_dict)
+    return validate_ai_plan(plan, engine, findings)
