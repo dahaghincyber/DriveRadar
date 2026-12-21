@@ -1,52 +1,95 @@
-/* DriveRadar v3.3.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.4.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+
+const ICONS = {
+  radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,
+  drive: `<line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line>`,
+  play: `<polygon points="6 4 20 12 6 20 6 4"></polygon>`,
+  pause: `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`,
+  shield: `<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>`,
+  edit: `<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>`,
+  folder: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>`,
+  tree: `<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line>`,
+  moreV: `<circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle>`,
+  undo: `<path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>`,
+  sun: `<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>`,
+  moon: `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>`,
+  arrowRight: `<line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>`,
+  chevronUp: `<polyline points="18 15 12 9 6 15"></polyline>`,
+  chevronDown: `<polyline points="6 9 12 15 18 9"></polyline>`,
+  close: `<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>`,
+  check: `<polyline points="20 6 9 17 4 12"></polyline>`,
+  plus: `<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>`,
+  link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>`,
+  clock: `<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline>`,
+};
+
+function iconSvg(name, size = 16, cls = "") {
+  const body = ICONS[name] || "";
+  const cAttr = cls ? ` class="${cls}"` : "";
+  return `<svg${cAttr} viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
 
 const I18N = {
   en: {
-    menu: "Menu", refresh: "Refresh", cancel: "Cancel", btnPause: "Pause", btnResume: "Resume", btnDiscard: "Discard", language: "Language", calendar: "Calendar",
+    navGroupMain: "Main",
+    navGroupTools: "Tools",
+    quickTools: "Quick Tools",
+    menu: "Menu", refresh: "Refresh", cancel: "Cancel", btnPause: "Pause", btnResume: "Resume from here", btnDiscard: "Discard",
+    language: "Language", calendar: "Calendar",
     calendarShamsi: "Shamsi", calendarGregorian: "Gregorian", settings: "Settings",
-    undoHistory: "Undo History", csvExport: "Excel Output (CSV)", ffprobeTool: "Video Durations (FFprobe)",
+    fontSize: "Font Size", fontSmall: "Small", fontMedium: "Medium", fontLarge: "Large", fontXL: "XL",
+    theme: "Theme", themeDark: "Dark", themeLight: "Light",
+    undoHistory: "Undo History", undoHistoryShort: "Undo History",
+    csvExport: "Excel Output (CSV)", ffprobeTool: "Video Durations (FFprobe)",
     scanFolder: "Scan a Specific Folder…", registerDrive: "Register Offline Drive", about: "About DriveRadar",
-    close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo", theme: "Theme",
+    close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo",
     navDrives: "Drives", navFindings: "Radar Findings", navAi: "AI Assistant", navQueue: "Execution Queue",
     driveCount: "{n} drives", filesWord: "files", opsWord: "operations", bytesWord: "bytes",
     reclaimableLabel: "reclaimable",
     batchPhaseA: "Batch A", batchPhaseB: "Batch B",
     fleetTitle: "Drive Fleet",
     fleetSubtitle: "Hardware volume-serial identity, live USB status and single-pass drive maps.",
+    heroFleetOverview: "Fleet Overview",
+    summaryCardTitle: "Storage & Radar Summary",
+    summaryTotalCapacity: "Connected Capacity",
+    summaryIndexedFiles: "Scanned Files",
+    summaryReclaimable: "Reclaimable Space",
     analyzeFleet: "Analyze Fleet", fleetProgressLoading: "Reading drive fleet…",
     mappedDrives: "{mapped}/{total} drives mapped",
     mappedPill: "{mapped}/{total} mapped",
     connectedCount: "{n} connected",
-    fleetGuide: "Plug in next drive → Scan → Done! Safely eject and plug in the next drive.",
+    fleetGuide: "Plug in next drive → Scan → Done. Safely eject and plug in the next drive.",
     fleetPendingNames: "Registered, waiting for drive: {names}",
     fleetOfflineNames: "Mapped but unplugged: {names}",
     fleetNoRegistered: "No drives registered yet. Plug in a drive or register a drive name to start the fleet.",
-    fleetConnectedNotScanned: "{n} drive(s) connected — click «Scan Drive» to begin.",
+    fleetConnectedNotScanned: "{n} drive(s) connected — click Scan Drive to begin.",
     fleetAllMapped: "All registered drives are mapped. Safely plug the next drive when ready.",
     localDisk: "Local Disk",
     badgeOnline: "ONLINE", badgeOffline: "OFFLINE", badgePending: "WAITING",
     badgeIndexed: "INDEXED", badgeScanning: "SCANNING", badgeUnindexed: "NOT SCANNED",
     scanDrive: "Scan Drive", rescanDrive: "Rescan", scanning: "Scanning…",
     etaEstimate: "Estimated scan time: ~{eta}", prevScanDuration: "Previous scan: {d}",
-    scanningBtn: "◎ Scanning…",
-    queuedBtn: "⏳ In queue (#{n} · ~{eta})",
-    addToQueueBtn: "+ Add to scan queue (~{eta})",
+    scanningBtn: "Scanning…",
+    queuedBtn: "In queue (#{n} · ~{eta})",
+    addToQueueBtn: "Add to scan queue (~{eta})",
     verifySha: "Verify SHA-256 Only", verifyShaBusy: "Queued SHA-256 verification",
     toggleAutoShaOff: "Disable Auto SHA-256", toggleAutoShaOn: "Enable Auto SHA-256",
     shaAutoOff: "Auto SHA off",
     shadeActive: "Active Scan", shadeTitle: "Activity & Scan Queue", shadeEtaBadge: "Total ETA: ~{eta}",
-    shadeEmptyQueue: "Scan queue is empty.", shadePauseBtn: "⏸ Pause", shadeCancelBtn: "✕ Cancel",
-    shadeResumeBtn: "▶ Resume from here", pausedReadyStage: "Paused — ready to resume",
+    shadeEmptyQueue: "Scan queue is empty.", shadePauseBtn: "Pause", shadeCancelBtn: "Cancel",
+    shadeResumeBtn: "Resume from here", pausedReadyStage: "Paused — ready to resume",
     shadeDrive: "Drive:", shadeSerial: "Serial:", shadeStage: "Stage:",
     shadeCurrentFile: "Current file:", shadeProgress: "Progress:", shadeElapsed: "Elapsed",
     shadeRemaining: "Remaining ETA", shadeTimeout: "Safety scan ceiling:", shadeCancelScan: "Stop active scan",
     shadeQueueTotal: "Total estimated time until queue finishes:", shadeQueueTitle: "Queued Drives",
-    shadeQueueAll: "+ Queue All Drives", shadeClear: "Clear queue",
+    shadeQueueAll: "Queue All Drives", shadeClear: "Clear queue",
     queueAllQueued: "Added {n} drive(s) to the scan queue.", queueAllNone: "No online drives available to queue.",
     queueMoveUp: "Move up", queueMoveDown: "Move down", queueItemRemove: "Remove from queue",
     scanHistoryHint: "Scan history: durations, file counts, speeds (MB/s) and timeout flags. Used for smart ETA estimation.",
+    scanHistoryEmpty: "No scan history recorded yet.",
     shHistoryDrive: "Drive", shHistorySerial: "Serial", shHistoryDuration: "Duration", shHistoryFiles: "Files",
     shHistorySpeed: "MB/s", shHistoryTimedOut: "Timed out", shHistoryAt: "Scanned at",
+    yesWord: "Yes", noWord: "No",
     menuScanHistory: "Scan History & Timings",
     viewMap: "View Tree Map", bindDrive: "Bind Drive",
     cardMenu: "More actions", menuVerifySha: "Verify SHA-256 Only",
@@ -57,7 +100,7 @@ const I18N = {
     quickHashes: "Quick hashes", fullHashes: "Full SHA-256",
     plugInToScan: "Plug in to rescan", discoveredDrive: "Discovered",
     findingsTitle: "Radar Findings",
-    findingsSubtitle: "Auto-Radar detects duplicates, protected Collect assets, trims and single-copy risks — no manual roles.",
+    findingsSubtitle: "Auto-Radar detects duplicates, protected Collect assets, trims and single-copy risks.",
     refreshFindings: "Refresh Findings",
     statClusters: "Duplicate clusters", statReclaimable: "Reclaimable", statUniqueCollect: "Protected Collect assets",
     statCollisions: "Trims / collisions", statSingleCopy: "Single-copy risk folders", statUnverified: "Unverified candidates",
@@ -85,7 +128,7 @@ const I18N = {
     categoryCamera: "Camera filename collision", categoryTrim: "Premiere trim suspect",
     categorySuspectedTrim: "Suspected trim", categorySameName: "Same name, different content",
     aiTitle: "AI Brain Bridge",
-    aiSubtitle: "Two-way copy/paste or file-upload workflow with any online LLM. No API key. Hard safety guardrails always enforced.",
+    aiSubtitle: "Two-way copy/paste or file-upload workflow with any online LLM. Hard safety guardrails enforced.",
     aiExportTitle: "Export AI Brief",
     aiExportDesc: "Generates a compact DriveRadar_AI_Brief.txt with fleet capacity, ASCII tree maps, duplicate clusters, protected assets and a strict prompt.",
     exportBrief: "Export Brief", copyBrief: "Copy Brief", saveBriefAs: "Save As…", briefPreview: "Brief preview",
@@ -105,8 +148,8 @@ const I18N = {
     ruleLabel: "Rule",
     clusterFiles: "Cluster #{id} · {n} file(s)",
     filesInAction: "Files",
-    queueTitle: "Execution Queue — Drive-Swap Wizard",
-    queueSubtitle: "Batch A runs single-drive operations first, then Batch B two-drive copies. Plug in the required drive(s) and Start lights up automatically.",
+    queueTitle: "Execution Queue",
+    queueSubtitle: "Batch A runs single-drive ops first, then Batch B two-drive copies.",
     refreshQueue: "Refresh Queue", drivesConnected: "{n} connected",
     queueSummaryTitle: "Minimized-Swap Wizard",
     guide1: "1 · Plug in next drive → Scan → Done! Safely eject and plug in the next drive.",
@@ -142,7 +185,7 @@ const I18N = {
     toastPaused: "Progress saved — you can turn off the PC and resume later.",
     toastResumed: "Resumed from where it left off.",
     toastDiscarded: "Paused job discarded.",
-    resumeBanner: "⏸️ Saved paused job: «{name}» ({pct}% done)",
+    resumeBanner: "Saved paused job: «{name}» ({pct} done)",
     resumeBannerQueuedSuffix: " — {n} more in scan queue",
     resumeBannerLabel: "Saved paused job:",
     resumeBannerQueued: "more in scan queue:",
@@ -183,11 +226,18 @@ const I18N = {
     rename: "Rename",
   },
   fa: {
-    menu: "منو", refresh: "بازخوانی", cancel: "لغو", btnPause: "توقف موقت", btnResume: "ادامه از همین مرحله", btnDiscard: "صرف‌نظر", language: "زبان", calendar: "تقویم",
+    navGroupMain: "اصلی",
+    navGroupTools: "ابزارها",
+    quickTools: "ابزارهای سریع",
+    menu: "منو", refresh: "بازخوانی", cancel: "لغو", btnPause: "توقف موقت", btnResume: "ادامه از همین مرحله", btnDiscard: "صرف‌نظر",
+    language: "زبان", calendar: "تقویم",
     calendarShamsi: "شمسی", calendarGregorian: "میلادی", settings: "تنظیمات",
-    undoHistory: "تاریخچه بازگردانی", csvExport: "خروجی اکسل (CSV)", ffprobeTool: "محاسبه زمان ویدیوها (FFprobe)",
+    fontSize: "اندازه فونت", fontSmall: "کوچک", fontMedium: "متوسط", fontLarge: "بزرگ", fontXL: "خیلی بزرگ",
+    theme: "پوسته", themeDark: "تیره", themeLight: "روشن",
+    undoHistory: "تاریخچه بازگردانی (Undo)", undoHistoryShort: "تاریخچه بازگردانی (Undo)",
+    csvExport: "خروجی اکسل (CSV)", ffprobeTool: "محاسبه زمان ویدیوها (FFprobe)",
     scanFolder: "اسکن یک پوشه خاص…", registerDrive: "ثبت نام هارد آفلاین", about: "درباره DriveRadar",
-    close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی", theme: "موضوع",
+    close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی",
     navDrives: "هاردها و درایوها", navFindings: "یافته‌های رادار",
     navAi: "مشاوره با هوش مصنوعی", navQueue: "صف اجرا",
     driveCount: "{n} درایو", filesWord: "فایل", opsWord: "عملیات", bytesWord: "بایت",
@@ -195,11 +245,16 @@ const I18N = {
     batchPhaseA: "مرحله اول (تک‌هارد)", batchPhaseB: "مرحله دوم (انتقال بین دو هارد)",
     fleetTitle: "هاردها و درایوها",
     fleetSubtitle: "شناسه سخت‌افزاری با شماره سریال والیوم، وضعیت زنده USB و نقشه هارد در یک گذر.",
+    heroFleetOverview: "وضعیت کلی ناوگان",
+    summaryCardTitle: "خلاصه ظرفیت و رادار",
+    summaryTotalCapacity: "ظرفیت کل متصل",
+    summaryIndexedFiles: "فایل‌های اسکن‌شده",
+    summaryReclaimable: "فضای قابل آزادسازی",
     analyzeFleet: "تحلیل کل هاردها", fleetProgressLoading: "در حال خواندن هاردها و درایوها…",
     mappedDrives: "{mapped}/{total} درایو نقشه‌برداری شد",
     mappedPill: "{mapped}/{total} نقشه‌برداری‌شده",
     connectedCount: "{n} متصل",
-    fleetGuide: "هارد بعدی را وصل کنید → اسکن → تمام! سپس به صورت ایمن جدا کنید و هارد بعدی را وصل کنید.",
+    fleetGuide: "هارد بعدی را وصل کنید ← اسکن ← تمام! سپس به صورت ایمن جدا کنید.",
     fleetPendingNames: "ثبت‌شده و منتظر اتصال: {names}",
     fleetOfflineNames: "نقشه‌برداری‌شده ولی جدا شده: {names}",
     fleetNoRegistered: "هنوز هاردی ثبت نشده است. یک هارد وصل کنید یا نام هارد را ثبت کنید.",
@@ -210,25 +265,27 @@ const I18N = {
     badgeIndexed: "بررسی‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
     scanDrive: "اسکن هارد", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
     etaEstimate: "تخمین زمان اسکن: ~{eta}", prevScanDuration: "مدت اسکن قبلی: {d}",
-    scanningBtn: "◎ در حال اسکن…",
-    queuedBtn: "⏳ در صف اسکن (#{n} · ~{eta})",
-    addToQueueBtn: "+ افزودن به صف اسکن (~{eta})",
+    scanningBtn: "در حال اسکن…",
+    queuedBtn: "در صف اسکن (#{n} · ~{eta})",
+    addToQueueBtn: "افزودن به صف اسکن (~{eta})",
     verifySha: "تایید فقط SHA-256 این هارد", verifyShaBusy: "تایید SHA-256 در صف",
     toggleAutoShaOff: "غیرفعال کردن SHA خودکار", toggleAutoShaOn: "فعال کردن SHA خودکار",
     shaAutoOff: "SHA خودکار غیرفعال",
     shadeActive: "در حال انجام", shadeTitle: "فعالیت و صف اسکن", shadeEtaBadge: "مجموع زمان تخمینی: ~{eta}",
-    shadeEmptyQueue: "صف اسکن خالی است.", shadePauseBtn: "⏸ توقف موقت", shadeCancelBtn: "✕ لغو",
-    shadeResumeBtn: "▶ ادامه از همین مرحله", pausedReadyStage: "متوقف‌شده — آماده ادامه",
+    shadeEmptyQueue: "صف اسکن خالی است.", shadePauseBtn: "توقف موقت", shadeCancelBtn: "لغو",
+    shadeResumeBtn: "ادامه از همین مرحله", pausedReadyStage: "متوقف‌شده — آماده ادامه",
     shadeDrive: "هارد:", shadeSerial: "سریال:", shadeStage: "مرحله:",
     shadeCurrentFile: "فایل فعلی:", shadeProgress: "پیشرفت:", shadeElapsed: "زمان سپری‌شده",
     shadeRemaining: "مانده تخمینی", shadeTimeout: "حداکثر زمان ایمنی اسکن:", shadeCancelScan: "توقف اسکن فعلی",
     shadeQueueTotal: "مجموع زمان تخمینی تا پایان صف:", shadeQueueTitle: "در صف انتظار",
-    shadeQueueAll: "＋ افزودن همه هاردها به صف", shadeClear: "پاک کردن صف",
+    shadeQueueAll: "افزودن همه هاردها به صف", shadeClear: "پاک کردن صف",
     queueAllQueued: "{n} هارد متصل به صف اسکن اضافه شد.", queueAllNone: "هارد متصلی برای افزودن به صف وجود ندارد.",
     queueMoveUp: "انتقال به بالا", queueMoveDown: "انتقال به پایین", queueItemRemove: "حذف از صف",
     scanHistoryHint: "تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.",
+    scanHistoryEmpty: "هنوز تاریخچه اسکنی ثبت نشده است.",
     shHistoryDrive: "هارد", shHistorySerial: "سریال", shHistoryDuration: "مدت", shHistoryFiles: "فایل‌ها",
-    shHistorySpeed: "MB/s", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
+    shHistorySpeed: "سرعت", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
+    yesWord: "بله", noWord: "خیر",
     menuScanHistory: "تاریخچه و زمان اسکن‌ها",
     viewMap: "نمایش نقشه درختی", bindDrive: "اتصال هارد",
     cardMenu: "عملیات بیشتر", menuVerifySha: "تایید SHA-256 این هارد",
@@ -239,7 +296,7 @@ const I18N = {
     quickHashes: "هش‌های سریع", fullHashes: "SHA-256 کامل",
     plugInToScan: "برای اسکن وصل کنید", discoveredDrive: "کشف‌شده",
     findingsTitle: "یافته‌های رادار",
-    findingsSubtitle: "رادار خودکار تکراری‌ها، دارایی‌های محافظت‌شده Collect، تریم‌ها و پوشه‌های تک‌نسخه را بدون تقسیم دستی Master/Cleanup پیدا می‌کند.",
+    findingsSubtitle: "تشخیص خودکار تکراری‌ها، دارایی‌های محافظت‌شده Collect، تریم‌ها و پوشه‌های تک‌نسخه.",
     refreshFindings: "بازخوانی یافته‌ها",
     statClusters: "خوشه‌های تکراری", statReclaimable: "فضای قابل آزادسازی", statUniqueCollect: "دارایی‌های محافظت‌شده Collect",
     statCollisions: "تریم / برخورد نام", statSingleCopy: "پوشه‌های تک‌نسخه پرخطر", statUnverified: "موارد در انتظار تایید",
@@ -267,7 +324,7 @@ const I18N = {
     categoryCamera: "برخورد نام دوربین", categoryTrim: "احتمال تریم پریمیر",
     categorySuspectedTrim: "تریم مشکوک", categorySameName: "نام یکسان، محتوای متفاوت",
     aiTitle: "مشاوره با هوش مصنوعی",
-    aiSubtitle: "گردش کار دوطرفه کپی/جای‌گذاری یا بارگذاری فایل با هر LLM آنلاین. بدون کلید API. قوانین ایمنی سخت‌گیرانه همیشه اعمال می‌شوند.",
+    aiSubtitle: "گردش کار دوطرفه کپی/جای‌گذاری یا بارگذاری فایل با هر LLM آنلاین و قوانین ایمنی سخت‌گیرانه.",
     aiExportTitle: "ساخت گزارش برای هوش مصنوعی",
     aiExportDesc: "گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.",
     exportBrief: "ساخت گزارش", copyBrief: "کپی گزارش", saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش گزارش",
@@ -287,15 +344,15 @@ const I18N = {
     ruleLabel: "قانون",
     clusterFiles: "خوشه #{id} · {n} فایل",
     filesInAction: "فایل‌ها",
-    queueTitle: "صف اجرا — راهنمای گام‌به‌گام تعویض هارد",
-    queueSubtitle: "مرحله اول عملیات تک‌هارد را اجرا می‌کند، سپس مرحله دوم کپی‌های بین دو هارد. هارد(های) لازم را وصل کنید تا دکمه شروع خودکار روشن شود.",
+    queueTitle: "صف اجرا",
+    queueSubtitle: "مرحله اول عملیات تک‌هارد و مرحله دوم کپی‌های بین دو هارد با تایید SHA-256.",
     refreshQueue: "بازخوانی صف", drivesConnected: "{n} متصل",
     queueSummaryTitle: "راهنمای هوشمند کمترین تعویض هارد",
-    guide1: "۱ · هارد بعدی را وصل کنید → اسکن → تمام! سپس به صورت ایمن جدا کنید و هارد بعدی را وصل کنید.",
+    guide1: "۱ · هارد بعدی را وصل کنید ← اسکن ← تمام! سپس به صورت ایمن جدا کنید و هارد بعدی را وصل کنید.",
     guide2: "۲ · مرحله اول (تک‌هارد): ابتدا عملیات تک‌هارد (انتقال آنی به قرنطینه همان هارد + مانیفست Undo).",
     guide3: "۳ · مرحله دوم (انتقال بین دو هارد): کپی بین دو هارد + تایید دقیق SHA-256؛ MOVE_PROJECT فقط بعد از تایید، مبدأ را قرنطینه می‌کند.",
     queueEmpty: "هنوز مرحله‌ای در صف نیست.",
-    queueEmptyDesc: "نقشه هوش مصنوعی را در تب «مشاوره با هوش مصنوعی» وارد کنید و اقدامات امن آن را به صف بفرستید.",
+    queueEmptyDesc: "نقشه هوش مصنوعی را در بخش «مشاوره با هوش مصنوعی» وارد کنید و اقدامات امن آن را به صف بفرستید.",
     batchLabel: "{phase} #{id}", singleDrive: "تک‌هارد", twoDrive: "انتقال بین دو هارد",
     statusPending: "در انتظار", statusReady: "آماده", statusWaiting: "منتظر هارد", statusInProgress: "در حال اجرا",
     statusPaused: "متوقف — قابل ادامه", statusCompleted: "تکمیل‌شده", statusFailed: "ناموفق",
@@ -324,12 +381,12 @@ const I18N = {
     toastPaused: "پیشرفت ذخیره شد — می‌توانید کامپیوتر را خاموش کنید و بعداً ادامه دهید.",
     toastResumed: "از نقطه قبلی ادامه داده شد.",
     toastDiscarded: "نقشه متوقف‌شده حذف شد.",
-    resumeBanner: "⏸️ عملیات ناتمام ذخیره شده است: «{name}» ({pct}٪ انجام شده)",
+    resumeBanner: "عملیات ناتمام ذخیره شده است: «{name}» ({pct} انجام شده)",
     resumeBannerQueuedSuffix: "، {n} مورد هم در صف اسکن هستند",
     resumeBannerLabel: "عملیات ناتمام ذخیره‌شده:",
     resumeBannerQueued: "مورد دیگر در صف اسکن:",
-    badgePaused: "متوقف‌شده ({pct}٪)",
-    btnResumeScan: "ادامه اسکن ({pct}٪)",
+    badgePaused: "متوقف‌شده ({pct}%)",
+    btnResumeScan: "ادامه اسکن ({pct}%)",
     aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.",
     aboutP2: "شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
     aboutP3: "صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.",
@@ -369,6 +426,7 @@ const I18N = {
 const state = {
   lang: "fa",
   calendar: "shamsi",
+  fontSizePx: 14,
   settings: null,
   drivesData: null,
   queueData: null,
@@ -398,10 +456,53 @@ function t(key, params = {}) {
   return s;
 }
 
+function localizeError(msg) {
+  const raw = String(msg ?? "").trim();
+  if (!raw || state.lang !== "fa") return raw;
+  const exact = {
+    "No suspected trimmed clips or camera collisions to probe.": "هیچ کلیپ تریم‌شده مشکوک یا برخورد نام دوربینی برای بررسی وجود ندارد.",
+    "Run Analyze Fleet first to generate radar findings.": "ابتدا «تحلیل کل هاردها» را اجرا کنید تا یافته‌های رادار ساخته شود.",
+    "Another operation is already running.": "عملیات دیگری در حال اجرا است. لطفاً تا پایان آن صبر کنید.",
+    "Paste DriveRadar Plan JSON or upload a plan file first.": "ابتدا فایل یا متن JSON نقشه اقدام DriveRadar را وارد کنید.",
+    "No validated safe actions available. Import an AI plan first.": "هیچ اقدام امن تاییدشده‌ای وجود ندارد. ابتدا یک نقشه هوش مصنوعی وارد کنید.",
+    "A drive or folder path is required for scanning.": "برای اسکن، انتخاب یک درایو یا پوشه الزامی است.",
+    "Output CSV path is required.": "مسیر ذخیره فایل خروجی CSV مشخص نشده است.",
+    "Path not found on this system.": "مسیر موردنظر روی این سیستم پیدا نشد.",
+    "Native dialog dispatcher is not available.": "پنجره انتخاب فایل بومی در دسترس نیست.",
+    "volume_serial required": "شماره سریال درایو الزامی است.",
+    "large_folder_gb must be a positive number": "آستانه حجم پوشه باید یک عدد مثبت باشد.",
+    "stall_timeout_sec must be a positive number": "زمان ایمنی توقف باید یک عدد مثبت باشد.",
+    "font_size_px must be a number between 12 and 18": "اندازه فونت باید عددی بین ۱۲ تا ۱۸ پیکسل باشد.",
+    "queue item not found or invalid direction": "آیتم صف پیدا نشد یا جهت جابه‌جایی نامعتبر است.",
+    "cannot move further in the queue": "جابه‌جایی بیشتر در این جهت ممکن نیست.",
+  };
+  if (exact[raw]) return exact[raw];
+  const low = raw.toLowerCase();
+  if (low.includes("ffprobe.exe was not found")) {
+    return "فایل ffprobe.exe پیدا نشد. آن را کنار برنامه قرار دهید یا به PATH سیستم اضافه کنید.";
+  }
+  if (low.includes("no suspected trimmed clips")) {
+    return "هیچ کلیپ تریم‌شده مشکوک یا برخورد نام دوربینی برای بررسی وجود ندارد.";
+  }
+  if (low.includes("run analyze fleet first")) {
+    return "ابتدا «تحلیل کل هاردها» را اجرا کنید تا یافته‌های رادار ساخته شود.";
+  }
+  if (low.includes("another operation is already running")) {
+    return "عملیات دیگری در حال اجرا است. لطفاً تا پایان آن صبر کنید.";
+  }
+  if (low.includes("http 500")) return "خطای داخلی سرور محلی DriveRadar رخ داد.";
+  if (low.includes("http 404")) return "مسیر درخواستی در سرور محلی پیدا نشد.";
+  return raw;
+}
+
 function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function numLtr(value) {
+  return `<span class="num-ltr">${esc(value)}</span>`;
 }
 
 function ltr(value) {
@@ -413,15 +514,15 @@ function lri(value) {
 }
 
 function fileCountHtml(n) {
-  return `${ltr(n)} ${esc(t("filesWord"))}`;
+  return `${numLtr(n)} ${esc(t("filesWord"))}`;
 }
 
 function filesProgressHtml(done, total) {
-  return `${ltr(`${done}/${total}`)} ${esc(t("filesWord"))}`;
+  return `${numLtr(`${done}/${total}`)} ${esc(t("filesWord"))}`;
 }
 
 function opsProgressHtml(done, total) {
-  return `${ltr(`${done}/${total}`)} ${esc(t("opsWord"))}`;
+  return `${numLtr(`${done}/${total}`)} ${esc(t("opsWord"))}`;
 }
 
 function safeNum(n) { return Number.isFinite(Number(n)) ? Number(n) : 0; }
@@ -472,6 +573,7 @@ async function api(path, opts = {}) {
 
 function toast(msg, type = "info", ttl = 4800) {
   const stack = document.getElementById("toastStack");
+  if (!stack) return;
   const el = document.createElement("div");
   el.className = `toast ${type}`;
   el.textContent = msg;
@@ -479,20 +581,50 @@ function toast(msg, type = "info", ttl = 4800) {
   setTimeout(() => { el.remove(); }, ttl);
 }
 
-function createModalEl(tag, cls, html) {
-  const el = document.createElement(tag);
-  el.className = cls;
-  el.innerHTML = html;
-  return el;
+function toastError(err, ttl = 6000) {
+  const raw = err && err.message ? err.message : String(err || "");
+  toast(t("toastRequestFailed", { msg: localizeError(raw) }), "error", ttl);
 }
 
-/* ---------------------------------------------------------------- main tabs */
+/* ---------------------------------------------------------------- drawer */
+function openDrawer() {
+  document.body.classList.add("sidebar-open");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  const btn = document.getElementById("drawerToggleBtn");
+  if (backdrop) backdrop.hidden = false;
+  if (btn) btn.setAttribute("aria-expanded", "true");
+}
+
+function closeDrawer() {
+  document.body.classList.remove("sidebar-open");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  const btn = document.getElementById("drawerToggleBtn");
+  if (backdrop) backdrop.hidden = true;
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+/* ---------------------------------------------------------------- main tabs & topbar */
 const SECTION_BY_TAB = {
   fleet: "fleetSection",
   findings: "findingsSection",
   ai: "aiSection",
   queue: "queueSection",
 };
+
+const TOPBAR_META = {
+  fleet: ["fleetTitle", "fleetSubtitle"],
+  findings: ["findingsTitle", "findingsSubtitle"],
+  ai: ["aiTitle", "aiSubtitle"],
+  queue: ["queueTitle", "queueSubtitle"],
+};
+
+function updateTopbarMeta() {
+  const [titleKey, subKey] = TOPBAR_META[state.activeSection] || TOPBAR_META.fleet;
+  const titleEl = document.getElementById("topbarTitle");
+  const subEl = document.getElementById("topbarSubtitle");
+  if (titleEl) titleEl.textContent = t(titleKey);
+  if (subEl) subEl.textContent = t(subKey);
+}
 
 function applyMainTab() {
   Object.entries(SECTION_BY_TAB).forEach(([tab, sectionId]) => {
@@ -504,9 +636,38 @@ function applyMainTab() {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
+  updateTopbarMeta();
 }
 
-/* ---------------------------------------------------------------- i18n */
+/* ---------------------------------------------------------------- font size */
+function normalizeFontSize(raw) {
+  const val = parseFloat(raw);
+  if (!Number.isFinite(val) || val < 12 || val > 18) return 14;
+  return val;
+}
+
+function applyFontSize(px) {
+  const size = normalizeFontSize(px);
+  state.fontSizePx = size;
+  document.documentElement.style.setProperty("--base-font-size", `${size}px`);
+  document.querySelectorAll("#settingsFontSizeSeg button").forEach(b => {
+    const bVal = parseFloat(b.dataset.fontSize);
+    b.classList.toggle("active", Math.abs(bVal - size) < 0.05);
+  });
+}
+
+async function setFontSize(px, persistRemote = true) {
+  const size = normalizeFontSize(px);
+  applyFontSize(size);
+  try { localStorage.setItem("driveradar_font_size", String(size)); } catch (e) { }
+  if (persistRemote) {
+    try {
+      state.settings = await api("/api/settings", { method: "POST", body: { font_size_px: size } });
+    } catch (e) { }
+  }
+}
+
+/* ---------------------------------------------------------------- i18n & theme */
 function applyStaticI18n() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === "fa" ? "rtl" : "ltr";
@@ -519,16 +680,17 @@ function applyStaticI18n() {
     refreshBtn.title = t("refresh");
     refreshBtn.setAttribute("aria-label", t("refresh"));
   }
+  const menuBtn = document.getElementById("menuBtn");
+  if (menuBtn) {
+    menuBtn.title = t("quickTools");
+    menuBtn.setAttribute("aria-label", t("quickTools"));
+  }
   const ta = document.getElementById("planText");
   if (ta) ta.placeholder = t("planPlaceholder");
   const nameInput = document.getElementById("registerNameInput");
   if (nameInput) nameInput.placeholder = state.lang === "fa" ? "آرشیو ۰۱" : "Archive 01";
-  document.querySelectorAll("#langSeg button, #settingsLangSeg button").forEach(b => {
-    b.classList.toggle("active", b.dataset.lang === state.lang);
-  });
-  document.querySelectorAll("#calSeg button, #settingsCalSeg button").forEach(b => {
-    b.classList.toggle("active", b.dataset.cal === state.calendar);
-  });
+  updateTopbarMeta();
+  renderActiveSegs();
 }
 
 function renderActiveSegs() {
@@ -538,21 +700,32 @@ function renderActiveSegs() {
   document.querySelectorAll("#calSeg button, #settingsCalSeg button").forEach(b => {
     b.classList.toggle("active", b.dataset.cal === state.calendar);
   });
+  document.querySelectorAll("#settingsFontSizeSeg button").forEach(b => {
+    const bVal = parseFloat(b.dataset.fontSize);
+    b.classList.toggle("active", Math.abs(bVal - state.fontSizePx) < 0.05);
+  });
 }
 
 function applyTheme() {
   const theme = document.documentElement.dataset.theme || "dark";
   const btn = document.getElementById("themeToggleBtn");
-  if (btn) btn.textContent = theme === "light" ? "☾" : "☀";
+  if (btn) {
+    btn.innerHTML = iconSvg(theme === "light" ? "moon" : "sun", 17);
+    const label = theme === "light" ? t("themeDark") : t("themeLight");
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
   document.querySelectorAll("#settingsThemeSeg button").forEach(b => {
     b.classList.toggle("active", b.dataset.theme === theme);
   });
 }
+
 function persistTheme(theme) {
-  localStorage.setItem("driveradar_theme", theme);
+  try { localStorage.setItem("driveradar_theme", theme); } catch (e) { }
   document.documentElement.dataset.theme = theme;
   applyTheme();
 }
+
 function toggleTheme() {
   persistTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 }
@@ -562,9 +735,10 @@ async function setLanguage(lang) {
   closeCardContextMenu();
   state.lang = lang;
   applyStaticI18n();
+  applyTheme();
   try {
     state.settings = await api("/api/settings", { method: "POST", body: { language: lang } });
-  } catch (e) { /* keep UI responsive */ }
+  } catch (e) { }
   renderAll();
 }
 
@@ -609,9 +783,7 @@ function translateStage(rawStage) {
   };
   if (exact[raw]) return exact[raw];
   const low = raw.toLowerCase();
-  if (low.includes("indexing files") || low.includes("3-point quick hash")) {
-    return "در حال فهرست‌برداری و هش سریع فایل‌ها…";
-  }
+  if (low.includes("indexing files") || low.includes("3-point quick hash")) return "در حال فهرست‌برداری و هش سریع فایل‌ها…";
   if (low.includes("mapping folders")) return "در حال نقشه‌برداری پوشه‌ها…";
   if (low.includes("verifying full sha") || low.includes("verifying sha")) return "در حال تایید کامل SHA-256…";
   if (low.includes("preparing")) return "در حال آماده‌سازی…";
@@ -625,6 +797,7 @@ function translateStage(rawStage) {
   return raw;
 }
 
+/* ---------------------------------------------------------------- scan queue popover */
 const QUEUE_RING_CIRCUMFERENCE = 2 * Math.PI * 16.5;
 
 function positionScanShade() {
@@ -634,11 +807,9 @@ function positionScanShade() {
   const rect = btn.getBoundingClientRect();
   const isRtl = document.documentElement.dir === "rtl";
   const margin = 12;
-  const shadeW = Math.min(420, window.innerWidth - margin * 2);
+  const shadeW = Math.min(410, window.innerWidth - margin * 2);
   shade.style.width = `${Math.round(shadeW)}px`;
 
-  // In RTL, the button sits near the left edge so align popover left to button left;
-  // in LTR, the button sits near the right edge so align popover right to button right.
   let left = isRtl ? rect.left : (rect.right - shadeW);
   if (left + shadeW > window.innerWidth - margin) left = window.innerWidth - shadeW - margin;
   if (left < margin) left = margin;
@@ -684,8 +855,8 @@ function renderQueuePopover(status) {
   const active = status.active_scan || null;
   const activeCount = busy ? 1 : 0;
   const totalBadgeCount = activeCount + queue.length;
+  const ringPct = busy ? pct : (pausedJob ? Math.max(0, Math.min(100, safeNum(pausedJob.percent))) : 0);
 
-  // Update header queue bell button + SVG progress ring + corner badge
   const bellBtn = document.getElementById("queueBellBtn");
   const ringFill = document.getElementById("queueRingFill");
   const countBadge = document.getElementById("queueCountBadge");
@@ -696,7 +867,9 @@ function renderQueuePopover(status) {
     bellBtn.setAttribute("aria-label", bellBtn.title);
   }
   if (ringFill) {
-    const offset = busy ? QUEUE_RING_CIRCUMFERENCE * (1 - pct / 100) : QUEUE_RING_CIRCUMFERENCE;
+    const offset = (busy || pausedJob)
+      ? QUEUE_RING_CIRCUMFERENCE * (1 - ringPct / 100)
+      : QUEUE_RING_CIRCUMFERENCE;
     ringFill.style.strokeDasharray = `${QUEUE_RING_CIRCUMFERENCE.toFixed(2)}`;
     ringFill.style.strokeDashoffset = `${offset.toFixed(2)}`;
   }
@@ -706,7 +879,7 @@ function renderQueuePopover(status) {
       countBadge.classList.remove("is-paused-only");
       countBadge.hidden = false;
     } else if (pausedJob) {
-      countBadge.textContent = "⏸";
+      countBadge.innerHTML = iconSvg("pause", 9);
       countBadge.classList.add("is-paused-only");
       countBadge.hidden = false;
     } else {
@@ -714,7 +887,6 @@ function renderQueuePopover(status) {
     }
   }
 
-  // Header ETA badge
   const etaBadge = document.getElementById("shadeQueueTotalBadge");
   const totalRem = safeNum(status.queue_total_remaining_sec);
   if (etaBadge) {
@@ -726,7 +898,6 @@ function renderQueuePopover(status) {
     }
   }
 
-  // Active / Paused Task Card
   const activeCard = document.getElementById("shadeActiveCard");
   const driveNameEl = document.getElementById("shadeDriveName");
   const driveLetterEl = document.getElementById("shadeDriveLetter");
@@ -817,7 +988,6 @@ function renderQueuePopover(status) {
     }
   }
 
-  // Queued Drives List
   const qCountEl = document.getElementById("shadeQueueCount");
   const qListEl = document.getElementById("shadeQueueList");
   const emptyEl = document.getElementById("shadeEmptyState");
@@ -842,16 +1012,16 @@ function renderQueuePopover(status) {
         const upDis = idx === 0 ? "disabled" : "";
         const downDis = idx === queue.length - 1 ? "disabled" : "";
         return `<div class="shade-queue-row" data-qid="${esc(q.id)}">
-          <span class="shade-queue-idx">${idx + 1}</span>
+          <span class="shade-queue-idx num-ltr">${idx + 1}</span>
           <div class="shade-queue-info">
             <span class="shade-queue-name" title="${esc(name)}">${esc(name)}</span>
-            ${lFmt ? `<span class="drive-letter-pill ltr">${esc(lFmt)}</span>` : ""}
+            ${lFmt ? `<span class="drive-letter-pill num-ltr">${esc(lFmt)}</span>` : ""}
           </div>
-          <span class="shade-queue-eta ltr">${esc(etaText)}</span>
+          <span class="shade-queue-eta num-ltr">${esc(etaText)}</span>
           <div class="shade-queue-actions">
-            <button type="button" class="shade-icon-btn" data-qaction="up" data-qid="${esc(q.id)}" title="${esc(t("queueMoveUp"))}" ${upDis}>▲</button>
-            <button type="button" class="shade-icon-btn" data-qaction="down" data-qid="${esc(q.id)}" title="${esc(t("queueMoveDown"))}" ${downDis}>▼</button>
-            <button type="button" class="shade-icon-btn danger" data-qaction="remove" data-qid="${esc(q.id)}" title="${esc(t("queueItemRemove"))}">✕</button>
+            <button type="button" class="shade-icon-btn" data-qaction="up" data-qid="${esc(q.id)}" title="${esc(t("queueMoveUp"))}" ${upDis}>${iconSvg("chevronUp", 13)}</button>
+            <button type="button" class="shade-icon-btn" data-qaction="down" data-qid="${esc(q.id)}" title="${esc(t("queueMoveDown"))}" ${downDis}>${iconSvg("chevronDown", 13)}</button>
+            <button type="button" class="shade-icon-btn danger" data-qaction="remove" data-qid="${esc(q.id)}" title="${esc(t("queueItemRemove"))}">${iconSvg("close", 13)}</button>
           </div>
         </div>`;
       }).join("");
@@ -875,7 +1045,7 @@ function applyBusy(status) {
   renderQueuePopover(status);
   if (state.wasBusy && !busy) {
     if (status.last_error) {
-      toast(status.last_error, "error", 6500);
+      toast(localizeError(status.last_error), "error", 6500);
     } else {
       const action = status.last_action || "";
       if (action.startsWith("scan:")) {
@@ -886,26 +1056,27 @@ function applyBusy(status) {
         const res = status.last_result || {};
         if (res.status === "completed") toast(t("batchCompleted"), "info");
         else if (res.status === "paused") toast(t("pausedHint"), "warn", 6500);
-        else if (res.status === "failed") toast(res.error || t("statusFailed"), "error", 6500);
+        else if (res.status === "failed") toast(localizeError(res.error || t("statusFailed")), "error", 6500);
       } else if (action === "undo") {
         toast(t("undoDone"), "info");
       } else if (action === "ffprobe" && status.last_result) {
         toast(t("toastFfprobeDone", { n: status.last_result.probed ?? 0 }), "info");
       }
     }
-    refreshAfterJob(status);
+    refreshAfterJob();
   }
   state.wasBusy = busy;
   state.status = status;
 }
 
-async function refreshAfterJob(status) {
+async function refreshAfterJob() {
   await loadFindings();
   await poll();
-  if (!document.getElementById("undoModal").hidden) loadUndoList();
+  const undoModal = document.getElementById("undoModal");
+  if (undoModal && !undoModal.hidden) loadUndoList();
 }
 
-/* ---------------------------------------------------------------- drive naming & floating card menu */
+/* ---------------------------------------------------------------- drive naming & floating menu */
 function getDriveSerialShort(c) {
   return c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
 }
@@ -939,15 +1110,6 @@ function formatDriveLetter(c) {
   const raw = String(c.letter || "").replace(/\\+$/, "").trim().toUpperCase();
   if (!raw) return "";
   return raw.endsWith(":") ? raw : `${raw}:`;
-}
-
-function getDriveTitleHtml(c) {
-  const baseName = getDriveBaseName(c);
-  if (c.online && !c.pending_registration) {
-    const letter = formatDriveLetter(c);
-    if (letter) return `${esc(baseName)} ${ltr(`(${letter})`)}`;
-  }
-  return esc(baseName);
 }
 
 function getDriveTitleText(c) {
@@ -1015,18 +1177,18 @@ function openCardContextMenu(btn, serial) {
 
   if (!isPending) {
     items.push(
-      `<button type="button" class="card-menu-item" role="menuitem" data-action="verify-sha" data-serial="${esc(c.volume_serial)}"><span class="menu-ico">🔐</span><span>${esc(t("menuVerifySha"))}</span></button>`,
-      `<button type="button" class="card-menu-item" role="menuitem" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${skipAuto ? 1 : 0}"><span class="menu-ico">${skipAuto ? "▶" : "⏸"}</span><span>${esc(skipAuto ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</span></button>`,
-      `<button type="button" class="card-menu-item" role="menuitem" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(customName)}"><span class="menu-ico">✏️</span><span>${esc(t("menuRename"))}</span></button>`
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="verify-sha" data-serial="${esc(c.volume_serial)}"><span class="menu-ico">${iconSvg("shield", 15)}</span><span>${esc(t("menuVerifySha"))}</span></button>`,
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${skipAuto ? 1 : 0}"><span class="menu-ico">${iconSvg(skipAuto ? "play" : "pause", 15)}</span><span>${esc(skipAuto ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</span></button>`,
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(customName)}"><span class="menu-ico">${iconSvg("edit", 15)}</span><span>${esc(t("menuRename"))}</span></button>`
     );
     if (c.has_tree_map) {
       items.push(
-        `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">📂</span><span>${esc(t("menuViewMap"))}</span></button>`
+        `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">${iconSvg("folder", 15)}</span><span>${esc(t("menuViewMap"))}</span></button>`
       );
     }
   } else {
     items.push(
-      `<button type="button" class="card-menu-item" role="menuitem" data-action="bind-pending" data-name="${esc(c.display_name || "")}"><span class="menu-ico">✏️</span><span>${esc(t("bindDrive"))}</span></button>`
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="bind-pending" data-name="${esc(c.display_name || "")}"><span class="menu-ico">${iconSvg("link", 15)}</span><span>${esc(t("bindDrive"))}</span></button>`
     );
   }
 
@@ -1037,7 +1199,31 @@ function openCardContextMenu(btn, serial) {
   positionCardContextMenu(menu, btn);
 }
 
+/* ---------------------------------------------------------------- summary card */
+function updateSummaryCard() {
+  const data = state.drivesData || {};
+  const cards = data.drives || [];
+  const connected = cards.filter(c => c.online && !c.pending_registration);
+  const totalBytes = connected.reduce((sum, c) => sum + safeNum(c.total_bytes), 0);
+  const totalFiles = cards.reduce((sum, c) => sum + safeNum(c.file_count), 0);
+  const stats = (state.findings && state.findings.stats) || {};
+  const reclaimFmt = stats.reclaimable_fmt || "0 B";
+
+  const capEl = document.getElementById("summaryTotalCap");
+  const filesEl = document.getElementById("summaryScannedFiles");
+  const recEl = document.getElementById("summaryReclaimable");
+  if (capEl) capEl.textContent = fmtBytes(totalBytes);
+  if (filesEl) filesEl.textContent = Number(stats.file_count ?? totalFiles).toLocaleString();
+  if (recEl) recEl.textContent = reclaimFmt;
+}
+
 /* ---------------------------------------------------------------- fleet */
+function barSeverityClass(pct) {
+  if (pct > 93) return "danger";
+  if (pct > 85) return "warn";
+  return "";
+}
+
 function renderFleet() {
   const data = state.drivesData;
   if (!data) return;
@@ -1045,26 +1231,34 @@ function renderFleet() {
   const connectedLen = (data.connected_serials || []).length;
   const cards = data.drives || [];
   const scannedCount = safeNum(fp.scanned) || cards.filter(d => d.indexed).length;
+
   const pill = document.getElementById("fleetProgressPill");
-  pill.textContent = t("mappedPill", { mapped: fp.mapped, total: fp.total });
+  if (pill) pill.textContent = t("mappedPill", { mapped: fp.mapped, total: fp.total });
   const text = document.getElementById("fleetProgressText");
-  if (connectedLen > 0 && (safeNum(fp.mapped) === 0 || scannedCount === 0)) {
-    text.textContent = t("fleetConnectedNotScanned", { n: connectedLen });
-  } else if (!fp.total) {
-    text.textContent = t("fleetNoRegistered");
-  } else {
-    text.textContent = t("mappedDrives", { mapped: fp.mapped, total: fp.total });
+  if (text) {
+    if (connectedLen > 0 && (safeNum(fp.mapped) === 0 || scannedCount === 0)) {
+      text.textContent = t("fleetConnectedNotScanned", { n: connectedLen });
+    } else if (!fp.total) {
+      text.textContent = t("fleetNoRegistered");
+    } else {
+      text.textContent = t("mappedDrives", { mapped: fp.mapped, total: fp.total });
+    }
   }
-  document.getElementById("connectedCount").textContent = t("connectedCount", { n: connectedLen });
-  document.getElementById("fleetProgressBar").style.width = `${Math.max(0, Math.min(100, fp.mapped_pct || 0))}%`;
+  const connEl = document.getElementById("connectedCount");
+  if (connEl) connEl.textContent = t("connectedCount", { n: connectedLen });
+  const barEl = document.getElementById("fleetProgressBar");
+  if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, fp.mapped_pct || 0))}%`;
+
   const pendingNames = fp.pending_names || [];
   const offlineNames = fp.offline_mapped_names || [];
   const hints = [];
   if (pendingNames.length) hints.push(t("fleetPendingNames", { names: pendingNames.join("، ") }));
   if (offlineNames.length) hints.push(t("fleetOfflineNames", { names: offlineNames.join("، ") }));
   if (!hints.length && fp.total) hints.push(t("fleetAllMapped"));
-  if (fp.total) hints.push(t("fleetGuide"));
-  document.getElementById("fleetPendingNames").textContent = hints.join("  ·  ");
+  const hintEl = document.getElementById("fleetPendingNames");
+  if (hintEl) hintEl.textContent = hints.join(" · ");
+
+  updateSummaryCard();
 
   const container = document.getElementById("driveCards");
   const navBadge = document.getElementById("navFleetBadge");
@@ -1113,13 +1307,13 @@ function renderFleet() {
 
     const badges = [];
     if (isPending) badges.push(`<span class="badge pending">${esc(t("badgePending"))}</span>`);
-    else if (c.online) badges.push(`<span class="badge online">● ${esc(t("badgeOnline"))}</span>`);
-    else badges.push(`<span class="badge offline">○ ${esc(t("badgeOffline"))}</span>`);
+    else if (c.online) badges.push(`<span class="badge online"><span class="status-dot"></span>${esc(t("badgeOnline"))}</span>`);
+    else badges.push(`<span class="badge offline"><span class="status-dot"></span>${esc(t("badgeOffline"))}</span>`);
     if (c.scanning) badges.push(`<span class="badge warn">${esc(t("badgeScanning"))}</span>`);
     else if (c.indexed && c.scan_state !== "paused") badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
     if (c.scan_state === "paused") {
-      const pausedPctText = String(safeNum(c.paused_pct));
-      badges.push(`<span class="badge-paused">${esc(t("badgePaused", { pct: pausedPctText }))}</span>`);
+      const pausedPctText = safeNum(c.paused_pct).toFixed(1);
+      badges.push(`<span class="badge-paused num-ltr">${esc(t("badgePaused", { pct: pausedPctText }))}</span>`);
     }
     if (Number(c.skip_auto_sha || 0) === 1) badges.push(`<span class="badge sha-auto-off">${esc(t("shaAutoOff"))}</span>`);
 
@@ -1131,8 +1325,8 @@ function renderFleet() {
     let body = "";
     if (isPending) {
       body = `<div class="drive-meta-grid">
-          <span>${esc(t("lastScan"))}: <strong>—</strong></span>
-          <span>${esc(t("serial"))}: <strong>—</strong></span>
+          <div class="drive-meta-item"><span>${esc(t("lastScan"))}</span><strong>—</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("serial"))}</span><strong>—</strong></div>
         </div>
         <div class="finding-note">${esc(t("pendingBindHint"))}</div>`;
     } else {
@@ -1141,54 +1335,54 @@ function renderFleet() {
       const freeFmt = c.free_fmt || fmtBytes(c.free_bytes);
       const totalFmt = c.total_fmt || fmtBytes(c.total_bytes);
       const indexedFmt = c.total_indexed_fmt || fmtBytes(c.total_indexed_bytes);
-      const scanText = c.last_scan_at ? ltr(formatDate(c.last_scan_at)) : esc(t("neverScanned"));
+      const scanText = c.last_scan_at ? numLtr(formatDate(c.last_scan_at)) : esc(t("neverScanned"));
       body = `
-        <div>
-          <div class="cap-row"><span>${esc(t("used"))} ${ltr(usedFmt)}</span><span>${esc(t("free"))} ${ltr(freeFmt)}</span></div>
-          <div class="bar"><div class="bar-fill ${pct > 90 ? "danger" : "teal"}" style="width:${pct}%"></div></div>
-          <div class="cap-row" style="margin-top:4px"><span>${esc(t("total"))} ${ltr(totalFmt)}</span>${ltr(`${pct.toFixed(1)}%`)}</div>
+        <div class="cap-block">
+          <div class="cap-row"><span>${esc(t("used"))} ${numLtr(usedFmt)}</span><span>${esc(t("free"))} ${numLtr(freeFmt)}</span></div>
+          <div class="bar"><div class="bar-fill ${barSeverityClass(pct)}" style="width:${pct}%"></div></div>
+          <div class="cap-row"><span>${esc(t("total"))} ${numLtr(totalFmt)}</span>${numLtr(`${pct.toFixed(1)}%`)}</div>
         </div>
         <div class="drive-meta-grid">
-          <span>${esc(t("lastScan"))}: <strong>${scanText}</strong></span>
-          <span>${esc(t("files"))}: <strong>${ltr(Number(c.file_count || 0).toLocaleString())}</strong></span>
-          <span>${esc(t("indexed"))}: <strong>${ltr(indexedFmt)}</strong></span>
-          <span>${esc(t("quickHashes"))}: <strong>${ltr(Number(c.quick_hashed_count || 0).toLocaleString())}</strong></span>
-          <span>${esc(t("fullHashes"))}: <strong>${ltr(Number(c.full_sha_count || 0).toLocaleString())}</strong></span>
-          <span>${esc(t("serial"))}: <strong class="mono">${ltr(serialShort)}</strong></span>
+          <div class="drive-meta-item"><span>${esc(t("lastScan"))}</span><strong>${scanText}</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("files"))}</span><strong>${numLtr(Number(c.file_count || 0).toLocaleString())}</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("indexed"))}</span><strong>${numLtr(indexedFmt)}</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("quickHashes"))}</span><strong>${numLtr(Number(c.quick_hashed_count || 0).toLocaleString())}</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("fullHashes"))}</span><strong>${numLtr(Number(c.full_sha_count || 0).toLocaleString())}</strong></div>
+          <div class="drive-meta-item"><span>${esc(t("serial"))}</span><strong class="mono">${ltr(serialShort)}</strong></div>
         </div>`;
     }
 
     const actions = [];
     if (isPending) {
-      actions.push(`<button class="btn accent small" data-action="bind-pending" data-name="${esc(c.display_name)}">${esc(t("bindDrive"))}</button>`);
+      actions.push(`<button type="button" class="btn accent small" data-action="bind-pending" data-name="${esc(c.display_name)}">${iconSvg("link", 14)}<span>${esc(t("bindDrive"))}</span></button>`);
     } else {
       if (c.online) {
         if (c.scan_state === "paused") {
-          const pausedPctText = String(safeNum(c.paused_pct));
-          actions.push(`<button class="btn resume small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">▶ ${esc(t("btnResumeScan", { pct: pausedPctText }))}</button>`);
+          const pausedPctText = safeNum(c.paused_pct).toFixed(1);
+          actions.push(`<button type="button" class="btn accent small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">${iconSvg("play", 14)}<span>${esc(t("btnResumeScan", { pct: pausedPctText }))}</span></button>`);
         } else {
-          actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
+          actions.push(`<button type="button" class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>${iconSvg("radar", 14)}<span>${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</span></button>`);
         }
       } else if (c.indexed) {
-        actions.push(`<button class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
+        actions.push(`<button type="button" class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
       }
       if (c.has_tree_map) {
-        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}">▤ ${esc(t("viewMap"))}</button>`);
+        actions.push(`<button type="button" class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}">${iconSvg("tree", 14)}<span>${esc(t("viewMap"))}</span></button>`);
       }
     }
-    const serialMeta = isPending
-      ? esc(t("badgePending"))
-      : ltr(`SN: ${serialShort}`);
+    const serialMeta = isPending ? esc(t("badgePending")) : ltr(`SN: ${serialShort}`);
     const isMenuOpen = state.openMenuSerial !== null && state.openMenuSerial === String(c.volume_serial || "");
     const menuBtnHtml = !isPending
-      ? `<button type="button" class="card-menu-btn" data-menu-serial="${esc(c.volume_serial)}" aria-label="${esc(t("cardMenu"))}" aria-haspopup="menu" aria-expanded="${isMenuOpen ? "true" : "false"}">⋮</button>`
+      ? `<button type="button" class="card-menu-btn" data-menu-serial="${esc(c.volume_serial)}" aria-label="${esc(t("cardMenu"))}" aria-haspopup="menu" aria-expanded="${isMenuOpen ? "true" : "false"}">${iconSvg("moreV", 16)}</button>`
       : "";
+
     return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
       <div class="drive-card-head">
         <div class="drive-head-row1">
           <div class="drive-title-group">
+            <span class="drive-icon-chip">${iconSvg("drive", 16)}</span>
             <span class="drive-title-text" title="${esc(titleText)}">${esc(baseName)}</span>
-            ${letterPill ? `<span class="drive-letter-pill ltr">${esc(letterPill)}</span>` : ""}
+            ${letterPill ? `<span class="drive-letter-pill num-ltr">${esc(letterPill)}</span>` : ""}
           </div>
           ${menuBtnHtml}
         </div>
@@ -1210,14 +1404,14 @@ async function handleDriveAction(action, el) {
       await api("/api/scan/start", { body: { volume_serial: serial } });
       toast(t("toastScanStarted"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   } else if (action === "resume-scan") {
     try {
       const res = await api("/api/resume", { method: "POST", body: {} });
       if (res && res.resumed) toast(t("toastResumed"), "info");
       else toast(t("toastDiscarded"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   } else if (action === "map") {
     await openMapModal(serial, el.dataset.name || serial);
   } else if (action === "rename") {
@@ -1227,14 +1421,14 @@ async function handleDriveAction(action, el) {
       const res = await api("/api/verify-sha/start", { method: "POST", body: { volume_serial: serial } });
       toast(res.queued ? t("verifyShaBusy") : t("toastScanStarted"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   } else if (action === "toggle-auto-sha") {
     const skip = el.dataset.skip === "1";
     try {
       await api("/api/drives/toggle-auto-sha", { method: "POST", body: { volume_serial: serial, skip_auto_sha: !skip } });
       toast(!skip ? t("toggleAutoShaOff") : t("toggleAutoShaOn"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   } else if (action === "bind-pending") {
     openRegisterModal(el.dataset.name || "", "");
   }
@@ -1246,6 +1440,7 @@ async function loadFindings() {
     const data = await api("/api/findings");
     state.findings = data;
     if (data.ai_validation) state.validation = data.ai_validation;
+    updateSummaryCard();
     renderFindings();
     renderPlanResult();
   } catch (e) { }
@@ -1266,9 +1461,8 @@ function categoryLabel(cat) {
     suspected_trim: "categorySuspectedTrim",
     same_name_diff_content: "categorySameName",
   };
-  return t(map[cat] || requestKeyFallback(cat));
+  return t(map[cat] || "categorySameName");
 }
-function requestKeyFallback(cat) { return "categorySameName"; }
 
 function renderFindings() {
   const f = state.findings;
@@ -1278,16 +1472,16 @@ function renderFindings() {
   if (navBadge) navBadge.textContent = String(stats.duplicate_clusters ?? (f.clusters || []).length ?? 0);
   const statGrid = document.getElementById("statGrid");
   const filesSub = state.lang === "fa"
-    ? `${ltr(stats.total_indexed_fmt || "0 B")} · ${esc(t("driveCount", { n: stats.drive_count ?? 0 }))}`
-    : `${esc(t("driveCount", { n: stats.drive_count ?? 0 }))} · ${ltr(stats.total_indexed_fmt || "0 B")}`;
+    ? `${numLtr(stats.total_indexed_fmt || "0 B")} · ${esc(t("driveCount", { n: stats.drive_count ?? 0 }))}`
+    : `${esc(t("driveCount", { n: stats.drive_count ?? 0 }))} · ${numLtr(stats.total_indexed_fmt || "0 B")}`;
   statGrid.innerHTML = [
-    statCard(t("statClusters"), esc(stats.duplicate_clusters ?? 0), "yellow", esc(t("statVerified", { n: stats.verified_duplicate_clusters ?? 0 }))),
-    statCard(t("statReclaimable"), ltr(stats.reclaimable_fmt || "0 B"), "teal", ltr(`${stats.reclaimable_bytes ?? 0} B`)),
-    statCard(t("statUniqueCollect"), esc(stats.unique_collect_assets ?? 0), "teal", esc(t("uniqueNote"))),
-    statCard(t("statCollisions"), esc(stats.suspected_collisions ?? 0), "warn", esc(t("statReadOnly"))),
-    statCard(t("statSingleCopy"), esc(stats.single_copy_folders ?? 0), "danger", esc(t("statZeroBackup"))),
-    statCard(t("statUnverified"), esc(stats.unverified_clusters ?? 0), (stats.unverified_clusters ?? 0) > 0 ? "danger" : "", esc(t("statNeedOnline"))),
-    statCard(t("statFiles"), esc(Number(stats.file_count ?? 0).toLocaleString()), "", filesSub),
+    statCard(t("statClusters"), numLtr(stats.duplicate_clusters ?? 0), "yellow", esc(t("statVerified", { n: stats.verified_duplicate_clusters ?? 0 }))),
+    statCard(t("statReclaimable"), numLtr(stats.reclaimable_fmt || "0 B"), "teal", numLtr(`${stats.reclaimable_bytes ?? 0} B`)),
+    statCard(t("statUniqueCollect"), numLtr(stats.unique_collect_assets ?? 0), "teal", esc(t("uniqueNote"))),
+    statCard(t("statCollisions"), numLtr(stats.suspected_collisions ?? 0), "warn", esc(t("statReadOnly"))),
+    statCard(t("statSingleCopy"), numLtr(stats.single_copy_folders ?? 0), "danger", esc(t("statZeroBackup"))),
+    statCard(t("statUnverified"), numLtr(stats.unverified_clusters ?? 0), (stats.unverified_clusters ?? 0) > 0 ? "danger" : "", esc(t("statNeedOnline"))),
+    statCard(t("statFiles"), numLtr(Number(stats.file_count ?? 0).toLocaleString()), "", filesSub),
   ].join("");
 
   const tabs = [
@@ -1298,7 +1492,7 @@ function renderFindings() {
     ["unverified", "tabUnverified", (f.unverified_clusters || []).length],
   ];
   document.getElementById("findingsTabs").innerHTML = tabs.map(([id, key, count]) =>
-    `<button class="tab-btn ${state.activeTab === id ? "active" : ""}" data-tab="${id}">${esc(t(key))} <span class="tab-count">${count}</span></button>`
+    `<button type="button" class="tab-btn ${state.activeTab === id ? "active" : ""}" data-tab="${id}">${esc(t(key))} <span class="tab-count num-ltr">${count}</span></button>`
   ).join("");
 
   const panel = document.getElementById("findingsPanel");
@@ -1315,9 +1509,9 @@ function renderFindings() {
         return `<div class="finding-card">
           <div class="finding-head">
             <div class="finding-title">
-              <span>${esc(t("clusterLabel"))} ${ltr(`#${c.cluster_id}`)}</span>
-              <span class="pill">${ltr(c.size_fmt || "")}</span>
-              <span class="pill yellow">${ltr(c.reclaimable_fmt || "")} ${esc(t("reclaimableLabel"))}</span>
+              <span>${esc(t("clusterLabel"))} ${numLtr(`#${c.cluster_id}`)}</span>
+              <span class="pill num-ltr">${esc(c.size_fmt || "")}</span>
+              <span class="pill yellow">${numLtr(c.reclaimable_fmt || "")} ${esc(t("reclaimableLabel"))}</span>
               <span class="badge ${c.verified ? "ok" : "danger"}">${esc(c.verified ? t("shaVerified") : t("unverifiedBadge"))}</span>
             </div>
             <span class="mono muted">${ltr(`sha256: ${(c.sha256 || "").slice(0, 16)}…`)}</span>
@@ -1325,7 +1519,7 @@ function renderFindings() {
           <div class="path-row master">
             <div class="path-badges"><span class="badge ok">${esc(t("master"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
             <span class="path-text">${ltr(master.full_path || "")}</span>
-            <button class="btn small ghost" data-action="reveal" data-path="${esc(master.full_path || "")}">${esc(t("openInExplorer"))}</button>
+            <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(master.full_path || "")}">${esc(t("openInExplorer"))}</button>
           </div>
           ${dups.map(d => {
             const file = d.file || {};
@@ -1337,7 +1531,7 @@ function renderFindings() {
             return `<div class="path-row other">
               <div class="path-badges">${badges.join("")}</div>
               <span class="path-text">${ltr(file.full_path || "")}</span>
-              <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
+              <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
             </div>
             <div class="finding-note">${esc(t("reason"))}: ${esc(d.reason || c.reason || "")}</div>`;
           }).join("")}
@@ -1354,10 +1548,10 @@ function renderFindings() {
           <div class="finding-title">
             <span class="badge ok">${esc(t("protectedBadge"))}</span>
             <span>${esc(file.name || "")}</span>
-            <span class="pill">${ltr(file.size_fmt || "")}</span>
+            <span class="pill num-ltr">${esc(file.size_fmt || "")}</span>
             <span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>
           </div>
-          <button class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
         <div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>
         <div class="finding-note">${esc(t("uniqueNote"))}</div>
@@ -1369,26 +1563,26 @@ function renderFindings() {
     else html = collisions.map(c => {
       const master = c.master_file || {};
       const other = c.other_file || {};
-      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${ltr(c.master_duration_fmt)}` : "";
-      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${ltr(c.other_duration_fmt)}` : "";
+      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.master_duration_fmt)}` : "";
+      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.other_duration_fmt)}` : "";
       return `<div class="finding-card">
         <div class="finding-head">
           <div class="finding-title">
             <span class="badge warn">${esc(t("readOnlyBadge"))}</span>
             <span class="mono">${ltr(c.filename || "")}</span>
             <span class="badge danger">${esc(categoryLabel(c.category))}</span>
-            <span class="pill warn">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
+            <span class="pill warn num-ltr">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
           </div>
         </div>
         <div class="path-row master">
           <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
           <span class="path-text">${ltr(c.larger_path || master.full_path || "")}${durMaster}</span>
-          <button class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
         <div class="path-row other">
           <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${ltr(other.drive_label || other.volume_serial || "")}</span></div>
           <span class="path-text">${ltr(c.smaller_path || other.full_path || "")}${durOther}</span>
-          <button class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
         </div>
         <div class="finding-note">${esc(t("collisionNote"))}</div>
       </div>`;
@@ -1401,7 +1595,7 @@ function renderFindings() {
         <div class="finding-title">
           <span class="badge danger">${esc(t("highRisk"))}</span>
           <span>${esc(fo.name || fo.rel_path || "")}</span>
-          <span class="pill">${ltr(fo.size_fmt || "")}</span>
+          <span class="pill num-ltr">${esc(fo.size_fmt || "")}</span>
           <span class="pill danger">${esc(t("backupZero"))}</span>
           <span class="badge dim">${ltr(fo.drive_label || fo.volume_serial || "")}</span>
         </div>
@@ -1416,7 +1610,7 @@ function renderFindings() {
       <div class="finding-head">
         <div class="finding-title">
           <span class="badge danger">${esc(t("unverifiedBadge"))}</span>
-          <span class="pill">${ltr(u.size_fmt || "")}</span>
+          <span class="pill num-ltr">${esc(u.size_fmt || "")}</span>
           <span class="mono muted">${ltr(`quick: ${(u.quick_hash || "").slice(0, 12)}…`)}</span>
           <span class="badge dim">${esc(t("folderFiles", { n: (u.files || []).length }))}</span>
         </div>
@@ -1431,8 +1625,9 @@ function renderFindings() {
 /* ---------------------------------------------------------------- AI bridge */
 function renderBriefMeta() {
   const el = document.getElementById("briefMeta");
+  if (!el) return;
   if (state.briefMeta) {
-    el.innerHTML = `${ltr(state.briefMeta.path || "")} · ${ltr(state.briefMeta.bytes ?? 0)} ${esc(t("bytesWord"))}`;
+    el.innerHTML = `<span class="mono">${ltr(state.briefMeta.path || "")}</span> · ${numLtr(state.briefMeta.bytes ?? 0)} ${esc(t("bytesWord"))}`;
   } else {
     el.innerHTML = "";
   }
@@ -1445,21 +1640,19 @@ async function exportBrief(useDialog = false) {
     state.briefMeta = { path: res.path, bytes: res.bytes };
     renderBriefMeta();
     toast(t("briefExported", { path: lri(res.path) }), "info", 6000);
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 async function loadBriefText(showPreview = false) {
-  try {
-    const res = await api("/api/ai/brief-text");
-    state.briefText = res.text || "";
-    if (showPreview && state.briefText) {
-      const wrap = document.getElementById("briefPreviewWrap");
-      wrap.hidden = false;
-      wrap.open = true;
-      document.getElementById("briefPreview").textContent = state.briefText;
-    }
-    return state.briefText;
-  } catch (e) { throw e; }
+  const res = await api("/api/ai/brief-text");
+  state.briefText = res.text || "";
+  if (showPreview && state.briefText) {
+    const wrap = document.getElementById("briefPreviewWrap");
+    wrap.hidden = false;
+    wrap.open = true;
+    document.getElementById("briefPreview").textContent = state.briefText;
+  }
+  return state.briefText;
 }
 
 async function copyBrief() {
@@ -1479,7 +1672,7 @@ async function copyBrief() {
     }
     if (copied) toast(t("briefCopied"), "info");
     else toast(t("briefCopyFailed"), "warn");
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 function actionTypeLabel(type) {
@@ -1497,7 +1690,7 @@ function renderSafeAction(a) {
   let detail = "";
   if (type === "QUARANTINE_DUPLICATES") {
     const files = a.files || [];
-    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · ${ltr(`sha ${(a.sha256 || "").slice(0, 12)}…`)}</div>` +
+    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · <span class="mono">${ltr(`sha ${(a.sha256 || "").slice(0, 12)}…`)}</span></div>` +
       files.map(f => `<div class="path-row other"><span class="path-text">${ltr(`${f.volume_serial || ""} :: ${f.rel_path || f.full_path || ""}`)}</span></div>`).join("");
   } else {
     detail = `<div class="action-detail"><span class="ltr mono">${esc(`${a.source_drive || ""} :: ${a.source_path || ""} → ${a.dest_drive || ""} :: ${a.dest_path || ""}`)}</span></div>`;
@@ -1519,6 +1712,7 @@ function renderRejected(r) {
 
 function renderPlanResult() {
   const box = document.getElementById("planResult");
+  if (!box) return;
   const v = state.validation;
   if (!v) { box.innerHTML = ""; return; }
   const safe = v.safe_actions || [];
@@ -1530,14 +1724,14 @@ function renderPlanResult() {
       <strong>${esc(t("planResultTitle"))}</strong><br>
       <span class="muted">${esc(t("safeActions", { n: safe.length }))} · <span style="color:${rejected.length ? "var(--danger)" : "var(--muted)"}">${esc(t("rejectedActions", { n: rejected.length }))}</span></span>
     </div>
-    ${safe.length ? `<button class="btn accent" data-action="send-queue">→ ${esc(t("sendToQueue", { n: safe.length }))}</button>` : `<span class="muted">${esc(t("noSafeActions"))}</span>`}
+    ${safe.length ? `<button type="button" class="btn accent small" data-action="send-queue">${iconSvg("arrowRight", 14)}<span>${esc(t("sendToQueue", { n: safe.length }))}</span></button>` : `<span class="muted">${esc(t("noSafeActions"))}</span>`}
   </div>`;
   const summary = plan.summary ? `<div class="finding-note"><strong>${esc(plan.summary)}</strong></div>` : "";
   const advice = (plan.advice || []).length
     ? `<ul class="advice-list">${plan.advice.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const safeHtml = safe.length ? `<div class="action-list">${safe.map(renderSafeAction).join("")}</div>` : "";
   const rejectedHtml = rejected.length
-    ? `<h3 style="margin:14px 0 8px;font-size:13px;color:var(--danger)">${esc(t("rejectedActions", { n: rejected.length }))}</h3>
+    ? `<h3 style="margin:14px 0 8px;font-size:0.9rem;color:var(--danger)">${esc(t("rejectedActions", { n: rejected.length }))}</h3>
        <div class="action-list">${rejected.map(renderRejected).join("")}</div>` : "";
   box.innerHTML = `<div class="plan-result">${banner}${summary}${advice}${safeHtml}${rejectedHtml}</div>`;
 }
@@ -1549,9 +1743,7 @@ async function importPlan() {
     state.validation = res;
     renderPlanResult();
     toast(t("planImported", { safe: res.safe_count ?? 0, rejected: res.rejected_count ?? 0 }), res.rejected_count ? "warn" : "info");
-  } catch (e) {
-    toast(t("toastRequestFailed", { msg: e.message }), "error", 6500);
-  }
+  } catch (e) { toastError(e, 6500); }
 }
 
 async function sendToQueue() {
@@ -1562,7 +1754,7 @@ async function sendToQueue() {
     applyMainTab();
     await poll();
     document.getElementById("queueSection").scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 /* ---------------------------------------------------------------- queue */
@@ -1600,7 +1792,7 @@ function renderQueue() {
   summary.innerHTML = `
     <div class="finding-head" style="margin-bottom:8px">
       <div class="finding-title">${esc(t("queueSummaryTitle"))}</div>
-      <span class="pill yellow">${esc(t("mappedDrives", { mapped: fp.mapped, total: fp.total }))}</span>
+      <span class="pill yellow num-ltr">${esc(t("mappedDrives", { mapped: fp.mapped, total: fp.total }))}</span>
     </div>
     <div class="queue-guide">
       <span class="guide-step">${esc(t("guide1"))}</span>
@@ -1632,14 +1824,14 @@ function renderQueue() {
 
     const reqBadges = (b.required_serials || []).map(s => {
       const online = connected.includes(String(s).toUpperCase());
-      return `<span class="badge ${online ? "online" : "danger"}">${online ? "● " : "○ "}${esc(serialDisplayName(s))} · <span class="mono">${ltr(String(s).slice(0, 8))}</span> · ${esc(online ? t("onlineDrive") : t("offlineDrive"))}</span>`;
+      return `<span class="badge ${online ? "online" : "danger"}"><span class="status-dot"></span>${esc(serialDisplayName(s))} · <span class="mono">${ltr(String(s).slice(0, 8))}</span> · ${esc(online ? t("onlineDrive") : t("offlineDrive"))}</span>`;
     }).join("");
 
     const totalFiles = b.files_total || 0;
     const doneFiles = b.files_done || 0;
     const filePct = totalFiles > 0 ? Math.round((doneFiles / totalFiles) * 100) : 0;
     const progressHtml = totalFiles > 0
-      ? `<div class="batch-progress"><div class="bar"><div class="bar-fill ${status === "failed" ? "danger" : "teal"}" style="width:${filePct}%"></div></div>
+      ? `<div class="batch-progress"><div class="bar"><div class="bar-fill ${status === "failed" ? "danger" : ""}" style="width:${filePct}%"></div></div>
          <div class="finding-note">${filesProgressHtml(doneFiles, totalFiles)} · ${opsProgressHtml(b.operations_done ?? 0, b.operations_total ?? 0)}</div></div>`
       : `<div class="batch-progress finding-note">${opsProgressHtml(b.operations_done ?? 0, b.operations_total ?? 0)}</div>`;
 
@@ -1662,7 +1854,7 @@ function renderQueue() {
     }).join("");
 
     let btnLabel = t("startBatch");
-    let btnClass = "btn accent";
+    let btnClass = "btn accent small";
     let disabled = !canStart;
     if (status === "in_progress") { btnLabel = t("runningBatch"); disabled = true; }
     else if (status === "paused") { btnLabel = t("resumeBatch"); }
@@ -1680,7 +1872,7 @@ function renderQueue() {
     if (!isReady && status !== "completed" && status !== "in_progress") {
       btnLabel = t("waitingForDrives", { drives: missingText || "—" });
       disabled = true;
-      btnClass = "btn ghost";
+      btnClass = "btn ghost small";
     }
 
     const manifestHtml = b.manifest_path
@@ -1701,10 +1893,10 @@ function renderQueue() {
       <div class="batch-ops">${opsHtml}</div>
       <div class="batch-foot">
         ${progressHtml}
-        <button class="${btnClass}" data-action="start-batch" data-batch="${b.id}" ${disabled ? "disabled" : ""}>▶ ${esc(btnLabel)}</button>
+        <button type="button" class="${btnClass}" data-action="start-batch" data-batch="${b.id}" ${disabled ? "disabled" : ""}>${iconSvg("play", 14)}<span>${esc(btnLabel)}</span></button>
       </div>
       <div class="finding-note">${esc(hint)}</div>
-      ${b.last_error ? `<div class="batch-error">${esc(b.last_error)}</div>` : ""}
+      ${b.last_error ? `<div class="batch-error">${esc(localizeError(b.last_error))}</div>` : ""}
       ${manifestHtml}
     </div>`;
   }).join("");
@@ -1715,7 +1907,7 @@ async function startBatch(batchId) {
     await api("/api/queue/start", { body: { batch_id: Number(batchId) } });
     toast(t("toastBatchStarted"), "info");
     await poll();
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 /* ---------------------------------------------------------------- modals */
@@ -1740,17 +1932,16 @@ async function openMapModal(serial, name) {
     mapFilePath = res.file_path || "";
     body.textContent = mapText;
     if (mapFilePath) {
-      info.innerHTML = `${esc(t("mapSavedTo"))} <span class="ltr">${esc(mapFilePath)}</span>`;
+      info.innerHTML = `${esc(t("mapSavedTo"))} <span class="mono ltr">${esc(mapFilePath)}</span>`;
       actions.hidden = false;
     }
   } catch (e) {
-    body.textContent = e.message;
+    body.textContent = localizeError(e.message);
   }
   document.getElementById("mapRevealBtn").onclick = async () => {
     if (!mapFilePath) return;
-    try {
-      await api("/api/open-explorer", { body: { path: mapFilePath } });
-    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    try { await api("/api/open-explorer", { body: { path: mapFilePath } }); }
+    catch (err) { toastError(err); }
   };
   document.getElementById("mapCopyBtn").onclick = async () => {
     try {
@@ -1763,7 +1954,7 @@ async function openMapModal(serial, name) {
       const res = await api("/api/save-text", { body: { text: mapText, title: t("mapSaveAs"), initialfile: (mapFilePath.split(/[\\/]/).pop() || "Map.txt") } });
       if (res.cancelled) return;
       toast(t("briefExported", { path: lri(res.path) }), "info", 6000);
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   };
 }
 
@@ -1777,7 +1968,7 @@ function openRegisterModal(prefillName = "", prefillSerial = "") {
     const selected = prefillSerial && d.volume_serial.toUpperCase() === prefillSerial.toUpperCase() ? "selected" : "";
     const baseName = getDriveBaseName(d);
     const customName = getDriveCustomName(d);
-    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(customName)}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(baseName)} · ${lri(d.serial_short || d.volume_serial)} · ${lri(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
+    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(customName)}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(baseName)} · ${lri(d.serial_short || d.volume_serial)} · ${lri(d.letter || "")}</option>`);
   });
   select.innerHTML = options.join("");
   openModal("registerModal");
@@ -1802,28 +1993,36 @@ async function saveRegister() {
     closeModal("registerModal");
     toast(t("registerDone"), "info");
     await poll();
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 function openSettingsModal() {
   document.getElementById("settingLargeFolder").value = (state.settings && state.settings.large_folder_gb) || 50;
   document.getElementById("settingDataFolderPath").textContent = (state.settings && state.settings.app_dir) || "";
   renderActiveSegs();
+  applyTheme();
   openModal("settingsModal");
 }
 
 async function saveSettings() {
   const val = parseFloat(document.getElementById("settingLargeFolder").value);
   if (!Number.isFinite(val) || val <= 0) {
-    toast(t("toastRequestFailed", { msg: "large_folder_gb > 0" }), "error");
+    toast(t("toastRequestFailed", { msg: localizeError("large_folder_gb must be a positive number") }), "error");
     return;
   }
   try {
-    state.settings = await api("/api/settings", { body: { large_folder_gb: val, language: state.lang, calendar: state.calendar } });
+    state.settings = await api("/api/settings", {
+      body: {
+        large_folder_gb: val,
+        language: state.lang,
+        calendar: state.calendar,
+        font_size_px: state.fontSizePx,
+      },
+    });
     closeModal("settingsModal");
     toast(t("saveSettingsDone"), "info");
     await poll();
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 async function loadUndoList() {
@@ -1837,13 +2036,46 @@ async function loadUndoList() {
     }
     box.innerHTML = items.map(m => `<div class="undo-item">
       <div class="undo-info">
-        <div><strong>${ltr(m.filename)}</strong> ${m.undone_at ? `<span class="badge warn">${esc(t("undoneBadge"))}</span>` : ""}</div>
-        <div class="mono">${ltr(m.created_at || "")} · ${fileCountHtml(m.moved_count ?? 0)} · ${ltr(m.total_size_fmt || "")}</div>
+        <div><strong class="mono">${ltr(m.filename)}</strong> ${m.undone_at ? `<span class="badge warn">${esc(t("undoneBadge"))}</span>` : ""}</div>
+        <div class="muted" style="font-size:0.8rem">${numLtr(m.created_at || "")} · ${fileCountHtml(m.moved_count ?? 0)} · ${numLtr(m.total_size_fmt || "")}</div>
       </div>
-      <button class="btn small accent" data-action="undo-manifest" data-path="${esc(m.path)}">↩ ${esc(t("undoRun"))}</button>
+      <button type="button" class="btn small accent" data-action="undo-manifest" data-path="${esc(m.path)}">${iconSvg("undo", 14)}<span>${esc(t("undoRun"))}</span></button>
     </div>`).join("");
   } catch (e) {
-    box.innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
+    box.innerHTML = `<div class="empty-state">${esc(localizeError(e.message))}</div>`;
+  }
+}
+
+async function loadScanHistory() {
+  const tbody = document.getElementById("scanHistoryBody");
+  const empty = document.getElementById("scanHistoryEmpty");
+  if (!tbody || !empty) return;
+  tbody.innerHTML = "";
+  empty.hidden = true;
+  try {
+    const res = await api("/api/scan-history");
+    const rows = res.history || [];
+    if (!rows.length) {
+      empty.hidden = false;
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const timed = !!r.timed_out;
+      const spd = safeNum(r.mb_per_sec) > 0 ? `${safeNum(r.mb_per_sec).toFixed(1)} MB/s` : "—";
+      const dur = fmtDuration(r.duration_sec || 0);
+      return `<tr>
+        <td>${esc(r.display_name || r.label || r.volume_serial || "—")}</td>
+        <td class="mono">${ltr(r.volume_serial || "—")}</td>
+        <td>${numLtr(dur)}</td>
+        <td>${numLtr(Number(r.file_count || 0).toLocaleString())}</td>
+        <td>${numLtr(spd)}</td>
+        <td class="${timed ? "timeout-yes" : "timeout-no"}">${esc(timed ? t("yesWord") : t("noWord"))}</td>
+        <td>${numLtr(formatDate(r.scanned_at || r.created_at || ""))}</td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    empty.textContent = localizeError(e.message);
+    empty.hidden = false;
   }
 }
 
@@ -1853,7 +2085,7 @@ async function runUndo(manifestPath) {
     await api("/api/undo/run", { body: { path: manifestPath } });
     toast(t("toastUndoStarted"), "info");
     await poll();
-  } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } catch (e) { toastError(e); }
 }
 
 function renderResumeBanner(status) {
@@ -1863,16 +2095,17 @@ function renderResumeBanner(status) {
   const shadeNote = document.getElementById("shadeResumeCard");
   const hasJob = !!job;
   if (banner) banner.hidden = !hasJob;
-  // Show the compact note inside the popover only when BOTH active and paused exist.
   if (shadeNote) shadeNote.hidden = !(hasJob && busy);
   if (!hasJob) return;
-  const pct = safeNum(job.percent);
-  const queueLen = Number.isFinite(Number(status.scan_queue_length)) ? Number(status.scan_queue_length) : ((status.scan_queue || []).length);
+  const pct = safeNum(job.percent).toFixed(1);
+  const queueLen = Number.isFinite(Number(status.scan_queue_length))
+    ? Number(status.scan_queue_length)
+    : ((status.scan_queue || []).length);
   const rawName = String(job.display_name || job.volume_serial || "");
   const nameEsc = esc(rawName);
-  const pctHtml = ltr(`${pct}%`);
+  const pctHtml = numLtr(`${pct}%`);
   let msg = t("resumeBanner", { name: nameEsc, pct: pctHtml });
-  if (queueLen > 0) msg += t("resumeBannerQueuedSuffix", { n: ltr(String(queueLen)) });
+  if (queueLen > 0) msg += t("resumeBannerQueuedSuffix", { n: numLtr(String(queueLen)) });
   const textEl = document.getElementById("resumeBannerText");
   if (textEl) textEl.innerHTML = msg;
   const sname = document.getElementById("shadeResumeName");
@@ -1902,7 +2135,13 @@ async function poll() {
       state.initialized = true;
       state.lang = data.settings.language || state.lang;
       state.calendar = data.settings.calendar || state.calendar;
+      const savedLocalFs = parseFloat(localStorage.getItem("driveradar_font_size"));
+      const targetFs = (Number.isFinite(savedLocalFs) && savedLocalFs >= 12 && savedLocalFs <= 18)
+        ? savedLocalFs
+        : (data.settings.font_size_px || 14);
+      applyFontSize(targetFs);
       applyStaticI18n();
+      applyTheme();
     }
     applyBusy(data.status || {});
     renderResumeBanner(data.status || {});
@@ -1924,6 +2163,7 @@ function renderAll() {
   renderPlanResult();
   renderBriefMeta();
   applyStaticI18n();
+  applyTheme();
   renderQueuePopover(state.status || {});
   renderResumeBanner(state.status || {});
   applyMainTab();
@@ -1931,13 +2171,67 @@ function renderAll() {
 
 /* ---------------------------------------------------------------- events */
 function wireEvents() {
+  // Brand home shortcut
+  const brandHome = document.getElementById("brandHome");
+  if (brandHome) {
+    brandHome.addEventListener("click", () => {
+      state.activeSection = "fleet";
+      applyMainTab();
+      closeDrawer();
+    });
+  }
+
+  // Mobile drawer
+  const drawerBtn = document.getElementById("drawerToggleBtn");
+  if (drawerBtn) {
+    drawerBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (document.body.classList.contains("sidebar-open")) closeDrawer();
+      else openDrawer();
+    });
+  }
+  const backdrop = document.getElementById("sidebarBackdrop");
+  if (backdrop) backdrop.addEventListener("click", closeDrawer);
+
+  // Main sidebar tabs
   document.getElementById("mainTabs").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-main-tab]");
     if (!b) return;
     state.activeSection = b.dataset.mainTab;
     applyMainTab();
+    closeDrawer();
     if (state.activeSection === "findings") renderFindings();
   });
+
+  // Sidebar tool shortcuts
+  document.getElementById("sideUndo").addEventListener("click", () => {
+    closeDrawer();
+    openModal("undoModal");
+    loadUndoList();
+  });
+  document.getElementById("sideMaps").addEventListener("click", async () => {
+    closeDrawer();
+    const dir = (state.settings && state.settings.maps_dir) || "";
+    if (dir) {
+      try { await api("/api/open-explorer", { body: { path: dir } }); }
+      catch (err) { toastError(err); }
+    }
+  });
+  document.getElementById("sideScanHistory").addEventListener("click", () => {
+    closeDrawer();
+    openModal("scanHistoryModal");
+    loadScanHistory();
+  });
+  document.getElementById("sideSettings").addEventListener("click", () => {
+    closeDrawer();
+    openSettingsModal();
+  });
+  document.getElementById("sideAbout").addEventListener("click", () => {
+    closeDrawer();
+    openModal("aboutModal");
+  });
+
+  // Topbar actions
   document.getElementById("refreshBtn").addEventListener("click", async () => {
     await poll();
     await loadFindings();
@@ -1959,9 +2253,7 @@ function wireEvents() {
       try {
         await api("/api/scan/start", { body: { volume_serial: d.volume_serial } });
         added += 1;
-      } catch (err) {
-        toast(t("toastRequestFailed", { msg: err.message }), "error");
-      }
+      } catch (err) { toastError(err); }
     }
     if (added > 0) {
       toast(t("queueAllQueued", { n: added }), "info");
@@ -1972,7 +2264,7 @@ function wireEvents() {
     try {
       await api("/api/scan-queue/clear", { method: "POST", body: { cancel_active: false } });
       await poll();
-    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } catch (err) { toastError(err); }
   });
   document.getElementById("shadeQueueList").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-qaction]");
@@ -1986,20 +2278,27 @@ function wireEvents() {
         await api("/api/scan-queue/remove", { method: "POST", body: { id: qid } });
       }
       await poll();
-    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } catch (err) { toastError(err); }
   });
 
+  // Topbar quick tools dropdown
   document.getElementById("menuBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     closeCardContextMenu();
     closeScanShade();
     const panel = document.getElementById("menuPanel");
-    panel.hidden = !panel.hidden;
+    const open = panel.hidden;
+    panel.hidden = !open;
+    e.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
   });
   document.addEventListener("click", (e) => {
     const panel = document.getElementById("menuPanel");
+    const menuBtn = document.getElementById("menuBtn");
     const wrap = e.target.closest(".menu-wrap");
-    if (!wrap && !panel.hidden) panel.hidden = true;
+    if (!wrap && panel && !panel.hidden) {
+      panel.hidden = true;
+      if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+    }
     const ctxMenu = document.getElementById("cardContextMenu");
     if (ctxMenu && !ctxMenu.hidden && !e.target.closest("#cardContextMenu") && !e.target.closest(".card-menu-btn")) {
       closeCardContextMenu();
@@ -2012,31 +2311,21 @@ function wireEvents() {
   document.getElementById("menuPanel").addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.lang) {
-      document.getElementById("menuPanel").hidden = true;
-      await setLanguage(b.dataset.lang);
-      return;
-    }
-    if (b.dataset.cal) {
-      document.getElementById("menuPanel").hidden = true;
-      await setCalendar(b.dataset.cal);
-      return;
-    }
     document.getElementById("menuPanel").hidden = true;
+    const menuBtn = document.getElementById("menuBtn");
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
     const id = b.id;
-    if (id === "menuSettings") openSettingsModal();
-    else if (id === "menuUndo") { openModal("undoModal"); loadUndoList(); }
-    else if (id === "menuCsv") {
+    if (id === "menuCsv") {
       try {
         const res = await api("/api/csv/export", { body: {} });
         if (!res.cancelled) toast(t("toastCsvExported", { path: lri(res.path) }), "info", 6000);
-      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+      } catch (err) { toastError(err); }
     } else if (id === "menuFfprobe") {
       try {
         await api("/api/ffprobe/run", { body: {} });
         toast(t("toastFfprobeStarted"), "info");
         await poll();
-      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+      } catch (err) { toastError(err); }
     } else if (id === "menuFolder") {
       try {
         const res = await api("/api/browse-folder", { body: { title: t("scanFolder") } });
@@ -2044,18 +2333,13 @@ function wireEvents() {
         await api("/api/scan/start", { body: { path: res.path } });
         toast(t("toastScanStarted"), "info");
         await poll();
-      } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
-    } else if (id === "menuRegister") openRegisterModal("", "");
-    else if (id === "menuMaps") {
-      document.getElementById("menuPanel").hidden = true;
-      const dir = (state.settings && state.settings.maps_dir) || "";
-      if (dir) {
-        try { await api("/api/open-explorer", { body: { path: dir } }); } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
-      }
+      } catch (err) { toastError(err); }
+    } else if (id === "menuRegister") {
+      openRegisterModal("", "");
     }
-    else if (id === "menuAbout") openModal("aboutModal");
   });
 
+  // Sidebar footer + settings segmented toggles
   document.getElementById("langSeg").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-lang]");
     if (b) await setLanguage(b.dataset.lang);
@@ -2072,6 +2356,10 @@ function wireEvents() {
     const b = e.target.closest("button[data-cal]");
     if (b) { await setCalendar(b.dataset.cal); renderActiveSegs(); }
   });
+  document.getElementById("settingsFontSizeSeg").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-font-size]");
+    if (b) await setFontSize(b.dataset.fontSize, true);
+  });
 
   document.getElementById("themeToggleBtn").addEventListener("click", toggleTheme);
   document.getElementById("settingsThemeSeg").addEventListener("click", (e) => {
@@ -2079,12 +2367,13 @@ function wireEvents() {
     if (b) persistTheme(b.dataset.theme);
   });
 
+  // Pause / resume / discard
   document.getElementById("pauseBtn").addEventListener("click", async () => {
     try {
       const res = await api("/api/pause", { method: "POST", body: {} });
       if (res && res.paused_job) toast(t("toastPaused"), "info", 6000);
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
   document.getElementById("cancelBtn").addEventListener("click", async () => {
     try { await api("/api/cancel", { method: "POST", body: {} }); toast(t("cancelDone"), "info"); await poll(); } catch (e) { }
@@ -2095,7 +2384,7 @@ function wireEvents() {
       if (res && res.resumed) toast(t("toastResumed"), "info");
       else toast(t("toastDiscarded"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
   document.getElementById("shadeResumeBtn").addEventListener("click", async () => {
     try {
@@ -2103,30 +2392,33 @@ function wireEvents() {
       if (res && res.resumed) toast(t("toastResumed"), "info");
       else toast(t("toastDiscarded"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
   document.getElementById("resumeBannerDiscardBtn").addEventListener("click", async () => {
     try {
       await api("/api/pause/discard", { method: "POST", body: { clear_queue: false } });
       toast(t("toastDiscarded"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
   document.getElementById("shadeResumeDiscardBtn").addEventListener("click", async () => {
     try {
       await api("/api/pause/discard", { method: "POST", body: { clear_queue: false } });
       toast(t("toastDiscarded"), "info");
       await poll();
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
+
+  // Hero & section actions
   document.getElementById("analyzeBtn").addEventListener("click", async () => {
     try { await api("/api/analyze/start", { body: {} }); toast(t("toastAnalyzeStarted"), "info"); await poll(); }
-    catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    catch (e) { toastError(e); }
   });
   document.getElementById("refreshFindingsBtn").addEventListener("click", loadFindings);
   document.getElementById("registerBtn").addEventListener("click", () => openRegisterModal("", ""));
   document.getElementById("refreshQueueBtn").addEventListener("click", poll);
 
+  // Drive card actions & floating menu
   document.getElementById("driveCards").addEventListener("click", async (e) => {
     const menuBtn = e.target.closest(".card-menu-btn");
     if (menuBtn) {
@@ -2138,7 +2430,6 @@ function wireEvents() {
     if (btn) {
       closeCardContextMenu();
       await handleDriveAction(btn.dataset.action, btn);
-      return;
     }
   });
 
@@ -2157,8 +2448,10 @@ function wireEvents() {
   window.addEventListener("resize", () => {
     if (state.openMenuSerial !== null) closeCardContextMenu();
     if (state.shadeOpen) positionScanShade();
+    if (window.innerWidth >= 960) closeDrawer();
   });
 
+  // Findings events
   document.getElementById("findingsTabs").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tab]");
     if (!b) return;
@@ -2169,9 +2462,10 @@ function wireEvents() {
     const b = e.target.closest("button[data-action='reveal']");
     if (!b) return;
     try { await api("/api/open-explorer", { body: { path: b.dataset.path } }); }
-    catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    catch (err) { toastError(err); }
   });
 
+  // AI bridge events
   document.getElementById("exportBriefBtn").addEventListener("click", () => exportBrief(false));
   document.getElementById("saveBriefBtn").addEventListener("click", () => exportBrief(true));
   document.getElementById("copyBriefBtn").addEventListener("click", copyBrief);
@@ -2188,7 +2482,7 @@ function wireEvents() {
       const text = await file.text();
       document.getElementById("planText").value = text;
       toast(file.name, "info", 2500);
-    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    } catch (err) { toastError(err); }
     e.target.value = "";
   });
   document.getElementById("planResult").addEventListener("click", async (e) => {
@@ -2196,17 +2490,19 @@ function wireEvents() {
     if (b) await sendToQueue();
   });
 
+  // Queue events
   document.getElementById("batchList").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-action='start-batch']");
     if (!b || b.disabled) return;
     await startBatch(b.dataset.batch);
   });
 
+  // Modals
   document.getElementById("openDataFolderBtn").addEventListener("click", async () => {
     const dir = (state.settings && state.settings.app_dir) || "";
     if (!dir) return;
     try { await api("/api/open-explorer", { body: { path: dir } }); }
-    catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+    catch (err) { toastError(err); }
   });
   document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
   document.getElementById("saveRegisterBtn").addEventListener("click", saveRegister);
@@ -2217,7 +2513,7 @@ function wireEvents() {
         closeModal("undoModal");
         await runUndo(res.path);
       }
-    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+    } catch (e) { toastError(e); }
   });
   document.getElementById("undoList").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-action='undo-manifest']");
@@ -2235,9 +2531,13 @@ function wireEvents() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeAllModals();
-      document.getElementById("menuPanel").hidden = true;
+      const menuPanel = document.getElementById("menuPanel");
+      if (menuPanel) menuPanel.hidden = true;
+      const menuBtn = document.getElementById("menuBtn");
+      if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
       closeCardContextMenu();
       closeScanShade();
+      closeDrawer();
     }
   });
   document.getElementById("registerSerialSelect").addEventListener("change", (e) => {
@@ -2249,16 +2549,22 @@ function wireEvents() {
 
 /* ---------------------------------------------------------------- init */
 async function init() {
+  const savedTheme = localStorage.getItem("driveradar_theme");
+  document.documentElement.dataset.theme = savedTheme || "dark";
+  const savedFs = localStorage.getItem("driveradar_font_size");
+  if (savedFs) applyFontSize(savedFs);
+
   wireEvents();
   try {
     const settings = await api("/api/settings");
     state.settings = settings;
     state.lang = settings.language || "fa";
     state.calendar = settings.calendar || "shamsi";
+    if (!savedFs && settings.font_size_px != null) {
+      applyFontSize(settings.font_size_px);
+    }
   } catch (e) { }
   applyStaticI18n();
-  const savedTheme = localStorage.getItem("driveradar_theme");
-  document.documentElement.dataset.theme = savedTheme || "dark";
   applyTheme();
   applyMainTab();
   await poll();

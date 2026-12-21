@@ -1,86 +1,503 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.3.2</title>
+  <title>DriveRadar v3.4.0</title>
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("driveradar_theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+        var fs = parseFloat(localStorage.getItem("driveradar_font_size"));
+        if (isFinite(fs) && fs >= 12 && fs <= 18) {
+          document.documentElement.style.setProperty("--base-font-size", fs + "px");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand" id="brandHome" title="DriveRadar">
-      <span class="brand-dot">◉</span>
-      <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.3.2</span>
-    </div>
-    <div class="top-actions">
-      <button type="button" class="icon-btn queue-bell-btn" id="queueBellBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="scanQueueShade" title="فعالیت و صف اسکن">
-        <svg class="queue-ring" viewBox="0 0 38 38" aria-hidden="true">
-          <circle class="queue-ring-track" cx="19" cy="19" r="16.5"></circle>
-          <circle class="queue-ring-fill" id="queueRingFill" cx="19" cy="19" r="16.5"></circle>
-        </svg>
-        <svg class="queue-bell-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
-        </svg>
-        <span class="queue-count-badge" id="queueCountBadge" hidden>0</span>
-      </button>
-      <button class="btn ghost refresh-btn" id="refreshBtn" title="بازخوانی" aria-label="بازخوانی"><span class="ico">↻</span> <span class="btn-label" data-i18n="refresh">Refresh</span></button>
-      <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle dark/light theme" aria-label="Toggle dark/light theme">☀</button>
-      <div class="menu-wrap">
-        <button class="btn menu-btn" id="menuBtn">☰ <span class="btn-label" data-i18n="menu">Menu</span></button>
-        <div class="menu-panel" id="menuPanel" hidden>
-          <div class="menu-section">
-            <div class="menu-label" data-i18n="language">Language</div>
-            <div class="seg" id="langSeg">
-              <button type="button" data-lang="fa">فارسی</button>
-              <button type="button" data-lang="en">English</button>
-            </div>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- Fixed Inline-Start Sidebar (Right in RTL, Left in LTR) -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand" id="brandHome" title="DriveRadar">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="5"></circle>
+            <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+            <line x1="12" y1="12" x2="18.3" y2="5.7"></line>
+          </svg>
+        </span>
+        <span class="brand-name">DriveRadar</span>
+        <span class="brand-ver num-ltr">v3.4.0</span>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="nav-group">
+          <div class="nav-group-label" data-i18n="navGroupMain">اصلی</div>
+          <nav class="sidebar-nav" id="mainTabs" role="tablist">
+            <button type="button" class="nav-item active" data-main-tab="fleet" role="tab" aria-selected="true">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="22" y1="12" x2="2" y2="12"></line>
+                  <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+                  <line x1="6" y1="16" x2="6.01" y2="16"></line>
+                  <line x1="10" y1="16" x2="10.01" y2="16"></line>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="navDrives">هاردها و درایوها</span>
+              <span class="nav-badge num-ltr" id="navFleetBadge">0</span>
+            </button>
+            <button type="button" class="nav-item" data-main-tab="findings" role="tab" aria-selected="false">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2 2 7l10 5 10-5-10-5z"></path>
+                  <path d="m2 17 10 5 10-5"></path>
+                  <path d="m2 12 10 5 10-5"></path>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="navFindings">یافته‌های رادار</span>
+              <span class="nav-badge num-ltr" id="navFindingsBadge">0</span>
+            </button>
+            <button type="button" class="nav-item" data-main-tab="ai" role="tab" aria-selected="false">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"></path>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="navAi">مشاوره با هوش مصنوعی</span>
+            </button>
+            <button type="button" class="nav-item" data-main-tab="queue" role="tab" aria-selected="false">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="navQueue">صف اجرا</span>
+              <span class="nav-badge num-ltr" id="navQueueBadge">0</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label" data-i18n="navGroupTools">ابزارها</div>
+          <div class="sidebar-nav">
+            <button type="button" class="nav-item" id="sideUndo">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7v6h6"></path>
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="undoHistoryShort">تاریخچه بازگردانی (Undo)</span>
+            </button>
+            <button type="button" class="nav-item" id="sideMaps">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="treeMapsFolder">پوشه نقشه‌های درختی</span>
+            </button>
+            <button type="button" class="nav-item" id="sideScanHistory">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15 15"></polyline>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</span>
+            </button>
+            <button type="button" class="nav-item" id="sideSettings">
+              <span class="nav-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+              </span>
+              <span class="nav-label" data-i18n="settings">تنظیمات</span>
+            </button>
           </div>
-          <div class="menu-section">
-            <div class="menu-label" data-i18n="calendar">Calendar</div>
-            <div class="seg" id="calSeg">
-              <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">Shamsi</button>
-              <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">Gregorian</button>
-            </div>
-          </div>
-          <div class="menu-divider"></div>
-          <button class="menu-item" id="menuSettings"><span class="menu-ico">⚙</span><span data-i18n="settings">Settings</span></button>
-          <button class="menu-item" id="menuUndo"><span class="menu-ico">↩</span><span data-i18n="undoHistory">Undo History</span></button>
-          <button class="menu-item" id="menuCsv"><span class="menu-ico">⬇</span><span data-i18n="csvExport">خروجی اکسل (CSV)</span></button>
-          <button class="menu-item" id="menuFfprobe"><span class="menu-ico">⏱</span><span data-i18n="ffprobeTool">محاسبه زمان ویدیوها (FFprobe)</span></button>
-          <button class="menu-item" id="menuFolder"><span class="menu-ico">📁</span><span data-i18n="scanFolder">اسکن یک پوشه خاص…</span></button>
-          <button class="menu-item" id="menuRegister"><span class="menu-ico">＋</span><span data-i18n="registerDrive">ثبت نام هارد آفلاین</span></button>
-          <button class="menu-item" id="menuMaps"><span class="menu-ico">📂</span><span id="menuMapsLabel" data-i18n="treeMapsFolder">باز کردن پوشه نقشه‌های درختی</span></button>
-          <button class="menu-item" id="menuScanHistory"><span class="menu-ico">📜</span><span data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</span></button>
-          <div class="menu-divider"></div>
-          <button class="menu-item" id="menuAbout"><span class="menu-ico">ⓘ</span><span data-i18n="about">About DriveRadar</span></button>
         </div>
       </div>
-    </div>
-  </header>
 
-  <!-- Solid-glass Activity & Scan Queue Popover (anchored beneath #queueBellBtn) -->
+      <div class="sidebar-footer">
+        <div class="sidebar-toggles">
+          <div class="seg compact-seg" id="langSeg" role="group" aria-label="Language">
+            <button type="button" data-lang="fa">فارسی</button>
+            <button type="button" data-lang="en">EN</button>
+          </div>
+          <div class="seg compact-seg" id="calSeg" role="group" aria-label="Calendar">
+            <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">شمسی</button>
+            <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">میلادی</button>
+          </div>
+        </div>
+        <button type="button" class="nav-item sidebar-about-btn" id="sideAbout">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+          </span>
+          <span class="nav-label" data-i18n="about">درباره DriveRadar</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Scrollable Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-start">
+          <button type="button" class="icon-btn drawer-toggle-btn" id="drawerToggleBtn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-heading">
+            <h1 class="topbar-title" id="topbarTitle" data-i18n="fleetTitle">هاردها و درایوها</h1>
+            <p class="topbar-subtitle" id="topbarSubtitle" data-i18n="fleetSubtitle">شناسه سخت‌افزاری با شماره سریال والیوم، وضعیت زنده USB و نقشه هارد در یک گذر.</p>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button type="button" class="icon-btn queue-bell-btn" id="queueBellBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="scanQueueShade" title="فعالیت و صف اسکن">
+            <svg class="queue-ring" viewBox="0 0 38 38" aria-hidden="true">
+              <circle class="queue-ring-track" cx="19" cy="19" r="16.5"></circle>
+              <circle class="queue-ring-fill" id="queueRingFill" cx="19" cy="19" r="16.5"></circle>
+            </svg>
+            <svg class="queue-bell-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
+            </svg>
+            <span class="queue-count-badge num-ltr" id="queueCountBadge" hidden>0</span>
+          </button>
+
+          <button type="button" class="icon-btn" id="refreshBtn" title="بازخوانی" aria-label="بازخوانی">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
+              <polyline points="21 3 21 8 16 8"></polyline>
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="تغییر پوسته" aria-label="تغییر پوسته">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path><path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path><path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+          </button>
+
+          <div class="menu-wrap">
+            <button type="button" class="icon-btn" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="ابزارهای سریع" title="ابزارهای سریع">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="1"></circle>
+                <circle cx="19" cy="12" r="1"></circle>
+                <circle cx="5" cy="12" r="1"></circle>
+              </svg>
+            </button>
+            <div class="menu-panel" id="menuPanel" role="menu" hidden>
+              <div class="menu-label" data-i18n="quickTools">ابزارهای سریع</div>
+              <button type="button" class="menu-item" id="menuCsv" role="menuitem">
+                <span class="menu-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                </span>
+                <span data-i18n="csvExport">خروجی اکسل (CSV)</span>
+              </button>
+              <button type="button" class="menu-item" id="menuFfprobe" role="menuitem">
+                <span class="menu-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                  </svg>
+                </span>
+                <span data-i18n="ffprobeTool">محاسبه زمان ویدیوها (FFprobe)</span>
+              </button>
+              <button type="button" class="menu-item" id="menuFolder" role="menuitem">
+                <span class="menu-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    <line x1="12" y1="11" x2="12" y2="17"></line>
+                    <line x1="9" y1="14" x2="15" y2="14"></line>
+                  </svg>
+                </span>
+                <span data-i18n="scanFolder">اسکن یک پوشه خاص…</span>
+              </button>
+              <button type="button" class="menu-item" id="menuRegister" role="menuitem">
+                <span class="menu-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                </span>
+                <span data-i18n="registerDrive">ثبت نام هارد آفلاین</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="global-progress" id="globalProgress" hidden>
+        <div class="global-progress-fill" id="globalProgressFill"></div>
+      </div>
+
+      <main class="workspace-main">
+        <!-- Fleet / Drives Section -->
+        <section id="fleetSection" class="section">
+          <!-- WinkAPI Hero Overview Row -->
+          <div class="overview-grid" id="fleetProgressPanel">
+            <div class="hero-card">
+              <div class="hero-card-top">
+                <div class="hero-card-title-wrap">
+                  <span class="hero-eyebrow" data-i18n="heroFleetOverview">وضعیت کلی ناوگان</span>
+                  <div class="hero-stat-line" id="fleetProgressText" data-i18n="fleetProgressLoading">در حال خواندن هاردها و درایوها…</div>
+                </div>
+                <span class="hero-pill num-ltr" id="fleetProgressPill">0/0</span>
+              </div>
+              <div class="hero-bar-wrap">
+                <div class="bar hero-bar"><div class="bar-fill hero-bar-fill" id="fleetProgressBar" style="width:0%"></div></div>
+                <div class="hero-meta-row">
+                  <span class="hero-hint" id="fleetPendingNames"></span>
+                  <span class="hero-connected num-ltr" id="connectedCount">0</span>
+                </div>
+              </div>
+              <div class="hero-actions">
+                <button type="button" class="btn hero-cta" id="analyzeBtn">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <line x1="12" y1="12" x2="17" y2="7"></line>
+                  </svg>
+                  <span data-i18n="analyzeFleet">تحلیل کل هاردها</span>
+                </button>
+                <button type="button" class="btn hero-ghost" id="registerBtn">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span data-i18n="registerDrive">ثبت نام هارد آفلاین</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="summary-card">
+              <div class="summary-head">
+                <span class="summary-eyebrow" data-i18n="summaryCardTitle">خلاصه ظرفیت و رادار</span>
+                <span class="summary-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                  </svg>
+                </span>
+              </div>
+              <div class="summary-metrics">
+                <div class="summary-metric">
+                  <span class="summary-metric-label" data-i18n="summaryTotalCapacity">ظرفیت کل متصل</span>
+                  <span class="summary-metric-val num-ltr" id="summaryTotalCap">0 B</span>
+                </div>
+                <div class="summary-metric">
+                  <span class="summary-metric-label" data-i18n="summaryIndexedFiles">فایل‌های اسکن‌شده</span>
+                  <span class="summary-metric-val num-ltr" id="summaryScannedFiles">0</span>
+                </div>
+                <div class="summary-metric">
+                  <span class="summary-metric-label" data-i18n="summaryReclaimable">فضای قابل آزادسازی</span>
+                  <span class="summary-metric-val accent num-ltr" id="summaryReclaimable">0 B</span>
+                </div>
+              </div>
+              <div class="summary-foot" id="summaryFootNote" data-i18n="fleetGuide">هارد بعدی را وصل کنید ← اسکن ← تمام!</div>
+            </div>
+          </div>
+
+          <!-- Normal-flow Resume Banner (zero overlap with topbar or cards) -->
+          <div class="resume-banner" id="resumeBanner" hidden>
+            <div class="resume-banner-main">
+              <span class="resume-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <line x1="10" y1="9" x2="10" y2="15"></line>
+                  <line x1="14" y1="9" x2="14" y2="15"></line>
+                </svg>
+              </span>
+              <span class="banner-text" id="resumeBannerText"></span>
+            </div>
+            <div class="banner-actions">
+              <button type="button" class="btn accent small" id="resumeBannerBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                </svg>
+                <span data-i18n="btnResume">ادامه از همین مرحله</span>
+              </button>
+              <button type="button" class="btn ghost small" id="resumeBannerDiscardBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+                <span data-i18n="btnDiscard">صرف‌نظر</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="driveCards" class="cards"></div>
+        </section>
+
+        <!-- Findings Section -->
+        <section id="findingsSection" class="section" hidden>
+          <div class="section-toolbar">
+            <div class="tabs" id="findingsTabs"></div>
+            <button type="button" class="btn ghost small" id="refreshFindingsBtn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
+                <polyline points="21 3 21 8 16 8"></polyline>
+              </svg>
+              <span data-i18n="refreshFindings">بازخوانی یافته‌ها</span>
+            </button>
+          </div>
+          <div class="stat-grid" id="statGrid"></div>
+          <div class="panel findings-panel" id="findingsPanel"></div>
+        </section>
+
+        <!-- AI Assistant Section -->
+        <section id="aiSection" class="section" hidden>
+          <div class="ai-grid">
+            <div class="panel">
+              <h2><span class="step-badge">1</span> <span data-i18n="aiExportTitle">ساخت گزارش برای هوش مصنوعی</span></h2>
+              <p class="panel-desc" data-i18n="aiExportDesc">گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.</p>
+              <div class="row wrap">
+                <button type="button" class="btn accent" id="exportBriefBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span data-i18n="exportBrief">ساخت گزارش</span>
+                </button>
+                <button type="button" class="btn ghost" id="copyBriefBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span data-i18n="copyBrief">کپی گزارش</span>
+                </button>
+                <button type="button" class="btn ghost" id="saveBriefBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                  <span data-i18n="saveBriefAs">ذخیره به‌عنوان…</span>
+                </button>
+              </div>
+              <div class="meta-line" id="briefMeta"></div>
+              <details class="brief-preview-wrap" id="briefPreviewWrap" hidden>
+                <summary data-i18n="briefPreview">پیش‌نمایش گزارش</summary>
+                <pre id="briefPreview" class="code-box"></pre>
+              </details>
+            </div>
+            <div class="panel">
+              <h2><span class="step-badge">2</span> <span data-i18n="aiImportTitle">ورود نقشه اقدام (JSON)</span></h2>
+              <p class="panel-desc" data-i18n="aiImportDesc">پاسخ LLM شامل بلوک JSON نقشه اقدام DriveRadar را جای‌گذاری کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.</p>
+              <div class="row wrap">
+                <input type="file" id="planFileInput" accept=".json,.txt" hidden>
+                <label for="planFileInput" class="btn ghost" id="uploadPlanLabel">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span data-i18n="uploadPlanFile">بارگذاری فایل نقشه</span>
+                </label>
+                <button type="button" class="btn accent" id="importPlanBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <span data-i18n="validatePlan">بررسی و تایید نقشه</span>
+                </button>
+                <button type="button" class="btn ghost" id="clearPlanBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                  <span data-i18n="clear">پاک کردن</span>
+                </button>
+              </div>
+              <textarea id="planText" class="plan-textarea" dir="auto" spellcheck="false" placeholder=""></textarea>
+              <div id="planResult"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Execution Queue Section -->
+        <section id="queueSection" class="section" hidden>
+          <div class="section-toolbar">
+            <span class="pill ok num-ltr" id="queueConnectedPill">0</span>
+            <button type="button" class="btn ghost small" id="refreshQueueBtn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
+                <polyline points="21 3 21 8 16 8"></polyline>
+              </svg>
+              <span data-i18n="refreshQueue">بازخوانی صف</span>
+            </button>
+          </div>
+          <div class="panel queue-summary" id="queueSummary"></div>
+          <div id="batchList" class="batch-list"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span class="num-ltr">DriveRadar v3.4.0</span>
+        <span aria-hidden="true">·</span>
+        <span data-i18n="footerTagline">رادار آرشیو ویندوزی محلی · مجوز MIT · بدون نیاز به نصب ابزار جانبی</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Solid-surface Activity & Scan Queue Popover (anchored beneath #queueBellBtn) -->
   <div class="scan-shade" id="scanQueueShade" role="dialog" aria-labelledby="shadeTitleText" hidden>
     <div class="shade-header">
       <div class="shade-header-main">
         <span class="shade-title" id="shadeTitleText" data-i18n="shadeTitle">فعالیت و صف اسکن</span>
-        <span class="shade-eta-badge" id="shadeQueueTotalBadge" hidden></span>
+        <span class="shade-eta-badge num-ltr" id="shadeQueueTotalBadge" hidden></span>
       </div>
-      <button type="button" class="shade-close" id="shadeCloseBtn" aria-label="Close">✕</button>
+      <button type="button" class="shade-close" id="shadeCloseBtn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
 
     <div class="shade-body">
-      <!-- Active / Paused Task Card -->
       <div class="shade-card active-scan-card" id="shadeActiveCard" hidden>
         <div class="shade-active-top">
           <div class="shade-drive-group">
             <span class="shade-value shade-drive-name" id="shadeDriveName">—</span>
-            <span class="drive-letter-pill ltr" id="shadeDriveLetter" hidden></span>
+            <span class="drive-letter-pill num-ltr" id="shadeDriveLetter" hidden></span>
           </div>
-          <span class="shade-pct ltr" id="shadePct">0.0%</span>
+          <span class="shade-pct num-ltr" id="shadePct">0.0%</span>
         </div>
 
         <div class="shade-stage-wrap">
@@ -93,48 +510,69 @@
         <div class="shade-metrics-grid" id="shadeMetricsRow">
           <div class="shade-metric">
             <span class="shade-label" data-i18n="shadeElapsed">زمان سپری‌شده</span>
-            <span class="shade-metric-val ltr" id="shadeElapsed">00:00</span>
+            <span class="shade-metric-val num-ltr" id="shadeElapsed">00:00</span>
           </div>
           <div class="shade-metric">
             <span class="shade-label" data-i18n="shadeRemaining">مانده تخمینی</span>
-            <span class="shade-metric-val ltr" id="shadeRemaining">—</span>
+            <span class="shade-metric-val num-ltr" id="shadeRemaining">—</span>
           </div>
         </div>
 
         <div class="shade-timeout-line" id="shadeTimeoutRow">
           <span class="shade-label" data-i18n="shadeTimeout">حداکثر زمان ایمنی اسکن:</span>
-          <span class="shade-mono" id="shadeTimeout">—</span>
+          <span class="shade-num num-ltr" id="shadeTimeout">—</span>
         </div>
 
         <div class="shade-card-actions" id="shadeActiveActions">
-          <button type="button" class="btn soft-warn small" id="pauseBtn" data-i18n="shadePauseBtn">⏸ توقف موقت</button>
-          <button type="button" class="btn danger small" id="cancelBtn" data-i18n="shadeCancelBtn">✕ لغو</button>
+          <button type="button" class="btn soft-warn small" id="pauseBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <span data-i18n="shadePauseBtn">توقف موقت</span>
+          </button>
+          <button type="button" class="btn danger small" id="cancelBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            <span data-i18n="shadeCancelBtn">لغو</span>
+          </button>
         </div>
 
         <div class="shade-card-actions" id="shadePausedActions" hidden>
-          <button type="button" class="btn accent small" id="shadeResumeBtn" data-i18n="shadeResumeBtn">▶ ادامه از همین مرحله</button>
-          <button type="button" class="btn danger small" id="shadeResumeDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
+          <button type="button" class="btn accent small" id="shadeResumeBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <span data-i18n="shadeResumeBtn">ادامه از همین مرحله</span>
+          </button>
+          <button type="button" class="btn danger small" id="shadeResumeDiscardBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            <span data-i18n="btnDiscard">صرف‌نظر</span>
+          </button>
         </div>
       </div>
 
-      <!-- Compact note when a paused job also exists while another scan is active -->
       <div class="shade-card resume-shade-card" id="shadeResumeCard" hidden>
         <div class="shade-row">
           <span class="shade-label" data-i18n="resumeBannerLabel">عملیات ناتمام ذخیره‌شده:</span>
-          <span class="shade-mono" id="shadeResumeName">—</span>
-          <span class="shade-mono ltr" id="shadeResumePct">—</span>
+          <span class="shade-value" id="shadeResumeName">—</span>
+          <span class="shade-pct num-ltr" id="shadeResumePct">—</span>
         </div>
         <div class="shade-row" id="shadeResumeQueue" hidden>
           <span class="shade-label" data-i18n="resumeBannerQueued">مورد دیگر در صف اسکن:</span>
-          <span class="shade-mono ltr" id="shadeResumeQueueCount">—</span>
+          <span class="shade-num num-ltr" id="shadeResumeQueueCount">—</span>
         </div>
       </div>
 
-      <!-- Queued Drives List -->
       <div class="shade-card shade-queue-card" id="shadeQueueListCard">
         <div class="shade-queue-head">
           <span class="shade-label" data-i18n="shadeQueueTitle">در صف انتظار</span>
-          <span class="shade-pill ltr" id="shadeQueueCount">0</span>
+          <span class="shade-pill num-ltr" id="shadeQueueCount">0</span>
         </div>
         <div class="shade-queue-list" id="shadeQueueList"></div>
         <div class="shade-empty" id="shadeEmptyState" data-i18n="shadeEmptyQueue">صف اسکن خالی است.</div>
@@ -142,184 +580,77 @@
     </div>
 
     <div class="shade-footer">
-      <button type="button" class="btn accent small shade-footer-main" id="shadeQueueAllBtn" data-i18n="shadeQueueAll">＋ افزودن همه هاردها به صف</button>
+      <button type="button" class="btn accent small shade-footer-main" id="shadeQueueAllBtn">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span data-i18n="shadeQueueAll">افزودن همه هاردها به صف</span>
+      </button>
       <button type="button" class="btn ghost small" id="shadeClearBtn" data-i18n="shadeClear" disabled>پاک کردن صف</button>
     </div>
   </div>
-
-  <div class="main-tabs-bar">
-    <nav class="main-tabs" id="mainTabs" role="tablist">
-      <button type="button" class="main-tab active" data-main-tab="fleet" role="tab" aria-selected="true">
-        <span data-i18n="navDrives">Drives</span>
-        <span class="nav-badge" id="navFleetBadge">0</span>
-      </button>
-      <button type="button" class="main-tab" data-main-tab="findings" role="tab" aria-selected="false">
-        <span data-i18n="navFindings">Radar Findings</span>
-        <span class="nav-badge" id="navFindingsBadge">0</span>
-      </button>
-      <button type="button" class="main-tab" data-main-tab="ai" role="tab" aria-selected="false">
-        <span data-i18n="navAi">AI Assistant</span>
-      </button>
-      <button type="button" class="main-tab" data-main-tab="queue" role="tab" aria-selected="false">
-        <span data-i18n="navQueue">Execution Queue</span>
-        <span class="nav-badge" id="navQueueBadge">0</span>
-      </button>
-    </nav>
-  </div>
-
-  <div class="global-progress" id="globalProgress" hidden>
-    <div class="global-progress-fill" id="globalProgressFill"></div>
-  </div>
-
-  <main>
-    <section id="fleetSection" class="section">
-      <div class="section-head">
-        <div>
-          <h1 data-i18n="fleetTitle">Drive Fleet</h1>
-          <p class="sub" data-i18n="fleetSubtitle">Hardware volume-serial identity, live USB status and single-pass drive maps.</p>
-        </div>
-        <div class="head-actions">
-          <span class="pill yellow" id="fleetProgressPill">0/0</span>
-          <button class="btn ghost" id="registerBtn">＋ <span data-i18n="registerDrive">Register Drive Name</span></button>
-          <button class="btn accent" id="analyzeBtn">◎ <span data-i18n="analyzeFleet">Analyze Fleet</span></button>
-        </div>
-      </div>
-      <div class="fleet-progress-panel" id="fleetProgressPanel">
-        <div class="fleet-progress-top">
-          <span id="fleetProgressText" data-i18n="fleetProgressLoading">Reading drive fleet…</span>
-          <span class="mono muted" id="connectedCount">0</span>
-        </div>
-        <div class="bar"><div class="bar-fill teal" id="fleetProgressBar" style="width:0%"></div></div>
-        <div class="fleet-hint" id="fleetPendingNames"></div>
-      </div>
-      <div class="resume-banner" id="resumeBanner" hidden>
-        <span class="banner-text" id="resumeBannerText"></span>
-        <div class="banner-actions">
-          <button class="btn accent" id="resumeBannerBtn" data-i18n="btnResume">▶️ ادامه از همین مرحله</button>
-          <button class="btn ghost" id="resumeBannerDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
-        </div>
-      </div>
-      <div id="driveCards" class="cards"></div>
-    </section>
-
-    <section id="findingsSection" class="section" hidden>
-      <div class="section-head">
-        <div>
-          <h1 data-i18n="findingsTitle">Radar Findings</h1>
-          <p class="sub" data-i18n="findingsSubtitle">Auto-Radar detects duplicates, protected Collect assets, trims and single-copy risks — no manual roles.</p>
-        </div>
-        <div class="head-actions">
-          <button class="btn ghost" id="refreshFindingsBtn">↻ <span data-i18n="refreshFindings">Refresh Findings</span></button>
-        </div>
-      </div>
-      <div class="stat-grid" id="statGrid"></div>
-      <div class="tabs" id="findingsTabs"></div>
-      <div class="panel findings-panel" id="findingsPanel"></div>
-    </section>
-
-    <section id="aiSection" class="section" hidden>
-      <div class="section-head">
-        <div>
-          <h1 data-i18n="aiTitle">AI Brain Bridge</h1>
-          <p class="sub" data-i18n="aiSubtitle">Two-way copy/paste or file-upload workflow with any online LLM. No API key. Hard safety guardrails always enforced.</p>
-        </div>
-      </div>
-      <div class="ai-grid">
-        <div class="panel">
-          <h2><span class="step-badge">1</span> <span data-i18n="aiExportTitle">Export AI Brief</span></h2>
-          <p class="panel-desc" data-i18n="aiExportDesc">Generates a compact DriveRadar_AI_Brief.txt with fleet capacity, ASCII tree maps, duplicate clusters, protected assets and a strict prompt.</p>
-          <div class="row wrap">
-            <button class="btn accent" id="exportBriefBtn">⬇ <span data-i18n="exportBrief">Export Brief</span></button>
-            <button class="btn ghost" id="copyBriefBtn">⧉ <span data-i18n="copyBrief">Copy Brief</span></button>
-            <button class="btn ghost" id="saveBriefBtn">💾 <span data-i18n="saveBriefAs">Save As…</span></button>
-          </div>
-          <div class="meta-line" id="briefMeta"></div>
-          <details class="brief-preview-wrap" id="briefPreviewWrap" hidden>
-            <summary data-i18n="briefPreview">Brief preview</summary>
-            <pre id="briefPreview" class="code-box"></pre>
-          </details>
-        </div>
-        <div class="panel">
-          <h2><span class="step-badge">2</span> <span data-i18n="aiImportTitle">Import AI Plan JSON</span></h2>
-          <p class="panel-desc" data-i18n="aiImportDesc">Paste the LLM response containing a DriveRadar Plan JSON block (schema_version 1.0) or upload the file. Unsafe commands are rejected clearly.</p>
-          <div class="row wrap">
-            <input type="file" id="planFileInput" accept=".json,.txt" hidden>
-            <label for="planFileInput" class="btn ghost" id="uploadPlanLabel">⇧ <span data-i18n="uploadPlanFile">Upload Plan File</span></label>
-            <button class="btn accent" id="importPlanBtn">✓ <span data-i18n="validatePlan">Validate Plan</span></button>
-            <button class="btn ghost" id="clearPlanBtn">✕ <span data-i18n="clear">Clear</span></button>
-          </div>
-          <textarea id="planText" class="plan-textarea" dir="auto" spellcheck="false" placeholder=""></textarea>
-          <div id="planResult"></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="queueSection" class="section" hidden>
-      <div class="section-head">
-        <div>
-          <h1 data-i18n="queueTitle">Execution Queue — Drive-Swap Wizard</h1>
-          <p class="sub" data-i18n="queueSubtitle">Batch A runs single-drive operations first, then Batch B two-drive copies. Plug in the required drive(s) and Start lights up automatically.</p>
-        </div>
-        <div class="head-actions">
-          <span class="pill teal" id="queueConnectedPill">0</span>
-          <button class="btn ghost" id="refreshQueueBtn">↻ <span data-i18n="refreshQueue">Refresh Queue</span></button>
-        </div>
-      </div>
-      <div class="panel queue-summary" id="queueSummary"></div>
-      <div id="batchList" class="batch-list"></div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <span>DriveRadar v3.3.2</span>
-    <span>·</span>
-    <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
-  </footer>
 
   <div class="toast-stack" id="toastStack"></div>
 
   <!-- Settings Modal -->
   <div class="modal-backdrop" id="settingsModal" hidden>
     <div class="modal">
-      <div class="modal-head"><h2 data-i18n="settings">Settings</h2><button class="close-btn" data-close-modal="settingsModal">✕</button></div>
+      <div class="modal-head">
+        <h2 data-i18n="settings">تنظیمات</h2>
+        <button type="button" class="close-btn" data-close-modal="settingsModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
-        <label class="field">
-          <span data-i18n="largeFolderThreshold">Single-copy high-risk folder threshold (GB)</span>
-          <input type="number" id="settingLargeFolder" min="0.000001" step="1" value="50">
-        </label>
         <div class="field">
-          <span data-i18n="language">Language</span>
+          <span data-i18n="fontSize">اندازه فونت</span>
+          <div class="seg" id="settingsFontSizeSeg" role="group" aria-label="Font size">
+            <button type="button" data-font-size="13" data-i18n="fontSmall">کوچک</button>
+            <button type="button" data-font-size="14" data-i18n="fontMedium">متوسط</button>
+            <button type="button" data-font-size="15.5" data-i18n="fontLarge">بزرگ</button>
+            <button type="button" data-font-size="17" data-i18n="fontXL">خیلی بزرگ</button>
+          </div>
+        </div>
+        <div class="field">
+          <span data-i18n="theme">موضوع</span>
+          <div class="seg" id="settingsThemeSeg">
+            <button type="button" data-theme="dark" data-i18n="themeDark">تیره</button>
+            <button type="button" data-theme="light" data-i18n="themeLight">روشن</button>
+          </div>
+        </div>
+        <div class="field">
+          <span data-i18n="language">زبان</span>
           <div class="seg" id="settingsLangSeg">
             <button type="button" data-lang="fa">فارسی</button>
             <button type="button" data-lang="en">English</button>
           </div>
         </div>
         <div class="field">
-          <span data-i18n="calendar">Calendar</span>
+          <span data-i18n="calendar">تقویم</span>
           <div class="seg" id="settingsCalSeg">
-            <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">Shamsi</button>
-            <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">Gregorian</button>
+            <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">شمسی</button>
+            <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">میلادی</button>
           </div>
         </div>
+        <label class="field">
+          <span data-i18n="largeFolderThreshold">آستانه پوشه تک‌نسخه پرخطر (گیگابایت)</span>
+          <input type="number" id="settingLargeFolder" min="0.000001" step="1" value="50">
+        </label>
         <div class="field">
-          <span id="settingDataFolderLabel" data-i18n="dataFolder">Data Folder</span>
+          <span id="settingDataFolderLabel" data-i18n="dataFolder">پوشه داده‌ها</span>
           <div class="row wrap">
-            <span id="settingDataFolderPath" class="ltr"></span>
-            <button class="btn ghost" id="openDataFolderBtn" data-i18n="openDataFolder">Open Data Folder</button>
+            <span id="settingDataFolderPath" class="mono ltr path-chip"></span>
+            <button type="button" class="btn ghost small" id="openDataFolderBtn" data-i18n="openDataFolder">باز کردن پوشه داده‌ها</button>
           </div>
         </div>
-        <p class="hint" data-i18n="settingsHint">Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.</p>
-        <div class="field">
-          <span data-i18n="theme">Theme</span>
-          <div class="seg" id="settingsThemeSeg">
-            <button type="button" data-theme="dark">Dark</button>
-            <button type="button" data-theme="light">Light</button>
-          </div>
-        </div>
+        <p class="hint" data-i18n="settingsHint">تغییرات روی اسکن‌های جدید، نقشه‌های درختی و گزارش‌های هوش مصنوعی اعمال می‌شود. پس از تغییر آستانه، «تحلیل کل هاردها» را دوباره اجرا کنید.</p>
       </div>
       <div class="modal-foot">
-        <button class="btn ghost" data-close-modal="settingsModal" data-i18n="cancel">Cancel</button>
-        <button class="btn accent" id="saveSettingsBtn" data-i18n="save">Save</button>
+        <button type="button" class="btn ghost" data-close-modal="settingsModal" data-i18n="cancel">لغو</button>
+        <button type="button" class="btn accent" id="saveSettingsBtn" data-i18n="save">ذخیره</button>
       </div>
     </div>
   </div>
@@ -327,21 +658,28 @@
   <!-- Register Drive Modal -->
   <div class="modal-backdrop" id="registerModal" hidden>
     <div class="modal">
-      <div class="modal-head"><h2 data-i18n="registerDrive">Register Drive Name</h2><button class="close-btn" data-close-modal="registerModal">✕</button></div>
+      <div class="modal-head">
+        <h2 data-i18n="registerDrive">ثبت نام هارد آفلاین</h2>
+        <button type="button" class="close-btn" data-close-modal="registerModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
         <label class="field">
-          <span data-i18n="driveDisplayName">Drive display name</span>
-          <input type="text" id="registerNameInput" placeholder="Archive 01">
+          <span data-i18n="driveDisplayName">نام نمایشی هارد</span>
+          <input type="text" id="registerNameInput" placeholder="آرشیو ۰۱">
         </label>
         <label class="field">
-          <span data-i18n="bindConnectedDrive">Bind a connected drive now (optional)</span>
+          <span data-i18n="bindConnectedDrive">اتصال به هارد متصل فعلی (اختیاری)</span>
           <select id="registerSerialSelect"></select>
         </label>
-        <p class="hint" data-i18n="registerHint">Letters can shift when swapping USB drives. DriveRadar identifies drives permanently by hardware Volume Serial Number. Leave unbound to bind automatically by label when plugged.</p>
+        <p class="hint" data-i18n="registerHint">حروف درایو هنگام جابه‌جایی USB تغییر می‌کنند. DriveRadar هاردها را با شماره سریال سخت‌افزاری والیوم می‌شناسد.</p>
       </div>
       <div class="modal-foot">
-        <button class="btn ghost" data-close-modal="registerModal" data-i18n="cancel">Cancel</button>
-        <button class="btn accent" id="saveRegisterBtn" data-i18n="register">Register</button>
+        <button type="button" class="btn ghost" data-close-modal="registerModal" data-i18n="cancel">لغو</button>
+        <button type="button" class="btn accent" id="saveRegisterBtn" data-i18n="register">ثبت</button>
       </div>
     </div>
   </div>
@@ -349,14 +687,21 @@
   <!-- Undo History Modal -->
   <div class="modal-backdrop" id="undoModal" hidden>
     <div class="modal wide">
-      <div class="modal-head"><h2 data-i18n="undoHistory">Undo History</h2><button class="close-btn" data-close-modal="undoModal">✕</button></div>
+      <div class="modal-head">
+        <h2 data-i18n="undoHistory">تاریخچه بازگردانی</h2>
+        <button type="button" class="close-btn" data-close-modal="undoModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
-        <p class="hint" data-i18n="undoHint">Every quarantine move writes a JSON manifest. One click restores the original files to their exact previous paths.</p>
+        <p class="hint" data-i18n="undoHint">هر انتقال به قرنطینه یک مانیفست JSON می‌سازد. با یک کلیک فایل‌ها دقیقاً به مسیر قبلی برمی‌گردند.</p>
         <div id="undoList" class="undo-list"></div>
       </div>
       <div class="modal-foot">
-        <button class="btn ghost" id="browseManifestBtn" data-i18n="browseManifest">Open Manifest File…</button>
-        <button class="btn accent" data-close-modal="undoModal" data-i18n="close">Close</button>
+        <button type="button" class="btn ghost" id="browseManifestBtn" data-i18n="browseManifest">انتخاب فایل مانیفست…</button>
+        <button type="button" class="btn accent" data-close-modal="undoModal" data-i18n="close">بستن</button>
       </div>
     </div>
   </div>
@@ -364,7 +709,14 @@
   <!-- Scan History Modal -->
   <div class="modal-backdrop" id="scanHistoryModal" hidden>
     <div class="modal wide">
-      <div class="modal-head"><h2 data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</h2><button class="close-btn" data-close-modal="scanHistoryModal">✕</button></div>
+      <div class="modal-head">
+        <h2 data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</h2>
+        <button type="button" class="close-btn" data-close-modal="scanHistoryModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
         <p class="hint" data-i18n="scanHistoryHint">تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.</p>
         <div class="table-wrap">
@@ -383,10 +735,10 @@
             <tbody id="scanHistoryBody"></tbody>
           </table>
         </div>
-        <div id="scanHistoryEmpty" class="empty-state" hidden>تاریخچه‌ای ثبت نشده است.</div>
+        <div id="scanHistoryEmpty" class="empty-state" data-i18n="scanHistoryEmpty" hidden>تاریخچه‌ای ثبت نشده است.</div>
       </div>
       <div class="modal-foot">
-        <button class="btn accent" data-close-modal="scanHistoryModal" data-i18n="close">بستن</button>
+        <button type="button" class="btn accent" data-close-modal="scanHistoryModal" data-i18n="close">بستن</button>
       </div>
     </div>
   </div>
@@ -394,14 +746,39 @@
   <!-- Drive Map Modal -->
   <div class="modal-backdrop" id="mapModal" hidden>
     <div class="modal wide">
-      <div class="modal-head"><h2 id="mapModalTitle">Drive Map</h2><button class="close-btn" data-close-modal="mapModal">✕</button></div>
+      <div class="modal-head">
+        <h2 id="mapModalTitle">Drive Map</h2>
+        <button type="button" class="close-btn" data-close-modal="mapModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
         <div id="mapModalInfo" class="meta-line"></div>
         <pre id="mapModalBody" class="code-box tree-box"></pre>
-        <div class="row wrap" id="mapModalActions" style="margin-top:10px">
-          <button class="btn ghost" id="mapRevealBtn">📂 <span id="mapRevealLabel" data-i18n="mapReveal">Reveal in Folder</span></button>
-          <button class="btn ghost" id="mapCopyBtn">📋 <span id="mapCopyLabel" data-i18n="mapCopy">Copy Map</span></button>
-          <button class="btn ghost" id="mapSaveAsBtn">💾 <span id="mapSaveAsLabel" data-i18n="mapSaveAs">Save As…</span></button>
+        <div class="row wrap" id="mapModalActions" style="margin-top:6px">
+          <button type="button" class="btn ghost small" id="mapRevealBtn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span id="mapRevealLabel" data-i18n="mapReveal">نمایش در پوشه</span>
+          </button>
+          <button type="button" class="btn ghost small" id="mapCopyBtn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="mapCopyLabel" data-i18n="mapCopy">کپی نقشه</span>
+          </button>
+          <button type="button" class="btn ghost small" id="mapSaveAsBtn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span id="mapSaveAsLabel" data-i18n="mapSaveAs">ذخیره در مسیر دلخواه…</span>
+          </button>
         </div>
       </div>
     </div>
@@ -410,19 +787,26 @@
   <!-- About Modal -->
   <div class="modal-backdrop" id="aboutModal" hidden>
     <div class="modal">
-      <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
+      <div class="modal-head">
+        <h2 data-i18n="about">درباره DriveRadar</h2>
+        <button type="button" class="close-btn" data-close-modal="aboutModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.2</span></p>
-        <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
+        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.4.0</span></p>
+        <p data-i18n="aboutP1">رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.</p>
         <ul class="about-list">
-          <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>
-          <li data-i18n="aboutP3">Zero hard deletes. Duplicates move to _DRIVERADAR_QUARANTINE_ with 1-click JSON Undo.</li>
-          <li data-i18n="aboutP4">Mandatory full SHA-256 verification for duplicate quarantine and MOVE_PROJECT source quarantine.</li>
-          <li data-i18n="aboutP5">Local HTTP server + native desktop window, zero pip dependencies, MIT License.</li>
+          <li data-i18n="aboutP2">شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.</li>
+          <li data-i18n="aboutP3">صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.</li>
+          <li data-i18n="aboutP4">تایید کامل SHA-256 اجباری برای قرنطینه تکراری و قرنطینه مبدأ MOVE_PROJECT.</li>
+          <li data-i18n="aboutP5">سرور محلی HTTP + پنجره بومی دسکتاپ، بدون وابستگی pip، مجوز MIT.</li>
         </ul>
       </div>
       <div class="modal-foot">
-        <button class="btn accent" data-close-modal="aboutModal" data-i18n="close">Close</button>
+        <button type="button" class="btn accent" data-close-modal="aboutModal" data-i18n="close">بستن</button>
       </div>
     </div>
   </div>

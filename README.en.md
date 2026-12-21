@@ -1,4 +1,4 @@
-# DriveRadar v3.3.2
+# DriveRadar v3.4.0
 
 **Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
 

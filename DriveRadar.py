@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.3.2 - Entry Point.
+"""DriveRadar v3.4.0 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.3.2"
+APP_VERSION = "3.4.0"
 
 
 def _code_dir() -> str:
@@ -244,6 +244,7 @@ class AppController:
             ),
             "include_hidden_scan": False,
             "stall_timeout_sec": float(self.catalog.get_setting("stall_timeout_sec", "45") or 45),
+            "font_size_px": self._normalize_font_size(self.catalog.get_setting("font_size_px", "14")),
         }
         try:
             raw = self.catalog.get_setting("scan_queue", "[]") or "[]"
@@ -279,6 +280,64 @@ class AppController:
                 "paused_job", json.dumps(job, ensure_ascii=False)
             )
 
+    @staticmethod
+    def _normalize_font_size(raw: Any, default: float = 14.0) -> float:
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            return default
+        if val < 12.0 or val > 18.0:
+            return default
+        return val
+
+    def _checkpoint_for_serial(self, serial: str) -> Optional[Dict[str, Any]]:
+        serial = str(serial or "").strip().upper()
+        if not serial:
+            return None
+        try:
+            cat = self.catalog.get_drive(serial)
+        except Exception:
+            return None
+        if not cat:
+            return None
+        try:
+            cj = json.loads(cat.get("checkpoint_json") or "{}")
+        except Exception:
+            return None
+        if not isinstance(cj, dict):
+            return None
+        try:
+            pct = round(float(cj.get("percent", 0.0) or 0.0), 1)
+        except (TypeError, ValueError):
+            pct = 0.0
+        done = cj.get("done")
+        total = cj.get("total")
+        return {
+            "scan_state": str(cat.get("scan_state") or ""),
+            "percent": pct,
+            "completed_files": int(done) if done is not None else None,
+            "total_files": int(total) if total is not None else None,
+        }
+
+    def _sync_paused_job_from_checkpoint(self, job: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if not isinstance(job, dict):
+            return job
+        serial = str(job.get("volume_serial") or "").strip().upper()
+        if not serial or str(job.get("job_type", "scan")) != "scan":
+            return job
+        cp = self._checkpoint_for_serial(serial)
+        if not cp:
+            return job
+        if cp["scan_state"] == "paused" or job.get("percent") is None:
+            synced = dict(job)
+            synced["percent"] = cp["percent"]
+            if cp["completed_files"] is not None:
+                synced["completed_files"] = cp["completed_files"]
+            if cp["total_files"] is not None:
+                synced["total_files"] = cp["total_files"]
+            return synced
+        return job
+
     def _capture_paused_job(self) -> Dict[str, Any]:
         """Build a persisted ``paused_job`` record from the active job + progress."""
         with self.lock:
@@ -289,14 +348,14 @@ class AppController:
         if isinstance(res, dict):
             completed = res.get("completed_files")
             total = res.get("total_files")
-            if pct == 0.0 and res.get("percent") is not None:
+            if res.get("percent") is not None:
                 try:
                     pct = float(res.get("percent"))  # type: ignore[arg-type]
                 except (TypeError, ValueError):
                     pass
         if not job.get("volume_serial") and isinstance(res, dict):
             job["volume_serial"] = res.get("volume_serial", "")
-        return {
+        record = {
             "job_type": str(job.get("job_type", "scan")),
             "volume_serial": str(job.get("volume_serial", "") or ""),
             "display_name": job.get("display_name", ""),
@@ -307,6 +366,7 @@ class AppController:
             "total_files": int(total) if total is not None else None,
             "paused_at": datetime.now().isoformat(),
         }
+        return self._sync_paused_job_from_checkpoint(record) or record
 
     def pause(self) -> Dict[str, Any]:
         """Gracefully pause the active scan/analyze job and persist resume state.
@@ -374,6 +434,7 @@ class AppController:
             "calendar": self.settings.get("calendar", "shamsi"),
             "large_folder_gb": float(self.settings.get("large_folder_gb", 50.0)),
             "stall_timeout_sec": float(self.settings.get("stall_timeout_sec", 45.0)),
+            "font_size_px": float(self.settings.get("font_size_px", 14.0)),
             "version": APP_VERSION,
             "app_dir": self.app_dir,
             "maps_dir": self.maps_dir,
@@ -404,6 +465,15 @@ class AppController:
                 self.catalog.set_setting("stall_timeout_sec", str(val))
             except (TypeError, ValueError) as exc:
                 raise ValueError("stall_timeout_sec must be a positive number") from exc
+        if "font_size_px" in data:
+            try:
+                val = float(data["font_size_px"])
+                if val < 12 or val > 18:
+                    raise ValueError
+                self.settings["font_size_px"] = val
+                self.catalog.set_setting("font_size_px", str(val))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("font_size_px must be a number between 12 and 18") from exc
         return self.get_settings()
 
     # -- background job handling -----------------------------------------
@@ -415,8 +485,10 @@ class AppController:
 
     def get_status(self) -> Dict:
         with self.lock:
+            paused_job = dict(self._paused_job) if isinstance(self._paused_job, dict) else None
+            busy_now = self.busy
             base = {
-                "busy": self.busy,
+                "busy": busy_now,
                 "stage": self.stage,
                 "percent": self.percent,
                 "detail": self.detail,
@@ -425,9 +497,11 @@ class AppController:
                 "last_action": self.last_action,
                 "version": APP_VERSION,
                 "scanning_serials": sorted(self.scanning_serials),
-                "paused_job": self._paused_job,
-                "has_resumable_work": bool(self._paused_job or len(self.scan_queue) > 0),
+                "paused_job": paused_job,
+                "has_resumable_work": bool(paused_job or len(self.scan_queue) > 0),
             }
+        if paused_job is not None and not busy_now:
+            base["paused_job"] = self._sync_paused_job_from_checkpoint(paused_job)
 
         now = time.time()
         active_remaining_sec: Optional[float] = None
@@ -613,7 +687,20 @@ class AppController:
         )
         if res.get("paused"):
             # Worker flushed its checkpoint and exited; keep scan_state='paused'
-            # in the catalog and do not record history or drain the queue yet.
+            # in the catalog, sync paused_job percent from the flushed checkpoint,
+            # and do not record history or drain the queue yet.
+            cp = self._checkpoint_for_serial(serial)
+            synced_pct = round(float((cp or {}).get("percent", res.get("percent", 0.0)) or 0.0), 1)
+            with self.lock:
+                self.percent = synced_pct
+                if isinstance(self._paused_job, dict) and str(self._paused_job.get("volume_serial") or "").upper() == serial:
+                    updated = dict(self._paused_job)
+                    updated["percent"] = synced_pct
+                    if res.get("completed_files") is not None:
+                        updated["completed_files"] = int(res["completed_files"])
+                    if res.get("total_files") is not None:
+                        updated["total_files"] = int(res["total_files"])
+                    self._persist_paused_job(updated)
             return res
         timed_out = bool(res.get("timed_out") or res.get("timeout_reached"))
         if not res.get("cancelled"):

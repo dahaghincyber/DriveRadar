@@ -3,6 +3,26 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.4.0] - 2026-12-21
+
+### Added
+- **WinkAPI-Inspired Sidebar Dashboard Redesign:** Replaced the double sticky topbar + horizontal tab stack with a clean `.app-shell` layout: fixed inline-start sidebar (`236px` wide; right in RTL Persian, left in LTR English) that collapses into a smooth slide-over drawer below `960px`, grouped navigation (`Main` / `Tools`), quick language/calendar toggles in the sidebar footer, and a single sticky minimal topbar (`56px`) with section title, circular progress queue button, refresh, theme toggle, and quick tools dropdown.
+- **Hero Gradient Overview Row:** Replaced the old `.fleet-progress-panel` with a 2-card overview row featuring an indigo-violet gradient hero card (fleet progress + white/glass CTA buttons) and a calm storage/radar summary card.
+- **Configurable Font Size Setting:** Converted CSS typography to `rem` driven by `--base-font-size`, added a 4-preset segmented control in Settings (`Small` 13px, `Medium` 14px, `Large` 15.5px, `XL` 17px) with instant live preview, pre-paint `localStorage` caching, and SQLite persistence via `/api/settings` (`font_size_px`, validated `12`–`18`).
+- **Unified Outline SVG Icons:** Replaced all raw emojis and inconsistent unicode glyphs across `ui/index.html` and `ui/app.js` with crisp 16–18px monochrome outline SVGs (`ICONS` helper).
+- **Persian Toast Error Localization:** Added `localizeError()` in `ui/app.js` to translate common backend English errors into natural Persian.
+- **Scan History Modal Wiring:** Wired the sidebar Scan History shortcut directly to `/api/scan-history`.
+
+### Fixed
+- **Resume Banner Overlap:** Moved `#resumeBanner` into normal document flow inside `#fleetSection` with explicit spacing (`margin: 0 0 18px 0;`) and a start accent bar so it never collides with the topbar or drive cards.
+- **Pause/Resume Percentage Sync:** Unified `radar_core/radar_engine.py` live progress and checkpoint calculations on `done / total_files * 100`, and synchronized `paused_job.percent` from `checkpoint_json.percent` in `DriveRadar.py` so the resume banner, topbar ring, queue popover, and drive card badge always agree.
+- **Typography Consistency:** Added `.num-ltr` so numbers, capacities, and percentages render in `Vazirmatn` with `tabular-nums` instead of switching to monospace inside Persian cards (reserving monospace strictly for serials, paths, hashes, and tree maps).
+- **Unified Paused Drive Button Styling:** Replaced the solid green resume button with the unified primary violet button (`btn accent`).
+- **Tests:** Added `tests/test_v340_settings_and_percent.py` covering `font_size_px` persistence/validation and `paused_job.percent` checkpoint synchronization.
+
+### Changed
+- Version bumped to `v3.4.0`.
+
 ## [3.3.2] - 2026-12-21
 
 ### Fixed

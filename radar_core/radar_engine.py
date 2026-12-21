@@ -1698,7 +1698,7 @@ class RadarEngine:
 
             done += 1
             if progress_cb and (done == 1 or done % 25 == 0 or done == total_files):
-                pct = 10.0 + 80.0 * (done / max(1, total_files))
+                pct = round(100.0 * (done / max(1, total_files)), 1) if total_files else 100.0
                 progress_cb("Indexing files (3-point quick hash)", pct, sf.name)
 
             cached = cached_by_rel.get(sf.rel_path)
