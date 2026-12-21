@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.3.1 - Entry Point.
+"""DriveRadar v3.3.2 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.3.1"
+APP_VERSION = "3.3.2"
 
 
 def _code_dir() -> str:
@@ -439,6 +439,34 @@ class AppController:
             initial_eta = scan.get("initial_eta_sec") if scan else None
 
         active_scan = scan
+        adaptive_max_sec: Optional[float] = None
+        if active_scan is not None:
+            with self.lock:
+                job = dict(self.current_job or {})
+            if not active_scan.get("volume_serial") and job.get("volume_serial"):
+                active_scan["volume_serial"] = str(job["volume_serial"]).upper()
+            if not active_scan.get("display_name"):
+                active_scan["display_name"] = (
+                    str(job.get("display_name") or "").strip()
+                    or str(active_scan.get("label") or "").strip()
+                    or str(active_scan.get("volume_serial") or "").strip()
+                )
+            if not active_scan.get("letter") and job.get("letter"):
+                active_scan["letter"] = str(job["letter"])
+            elapsed_now = max(0.0, now - float(started_at or now))
+            active_scan["elapsed_sec"] = round(elapsed_now, 1)
+            raw_max = active_scan.get("adaptive_max_sec")
+            if raw_max is not None:
+                try:
+                    adaptive_max_sec = float(raw_max)
+                except (TypeError, ValueError):
+                    adaptive_max_sec = None
+            if adaptive_max_sec is None and initial_eta:
+                try:
+                    adaptive_max_sec = max(60.0, round(float(initial_eta) * 1.5, 1))
+                    active_scan["adaptive_max_sec"] = adaptive_max_sec
+                except (TypeError, ValueError):
+                    adaptive_max_sec = None
         if scan and initial_eta:
             elapsed = now - float(started_at or now)
             observed: Optional[float] = None
@@ -452,7 +480,6 @@ class AppController:
                 active_remaining_sec = max(0.0, float(initial_eta) - elapsed)
         if active_scan is not None and active_remaining_sec is not None:
             active_scan["remaining_sec"] = round(active_remaining_sec, 1)
-            active_scan["elapsed_sec"] = round(max(0.0, now - float(started_at or now)), 1)
 
         # Fresh ETA for every queued item, leveraging newly completed scans in history.
         queue_out: List[Dict[str, Any]] = []
@@ -477,7 +504,9 @@ class AppController:
 
         base["active_scan"] = active_scan
         base["active_remaining_sec"] = round(active_remaining_sec, 1) if active_remaining_sec is not None else None
+        base["adaptive_max_sec"] = round(adaptive_max_sec, 1) if adaptive_max_sec is not None else None
         base["scan_queue"] = queue_out
+        base["scan_queue_length"] = len(queue_out)
         base["queue_total_remaining_sec"] = round(queue_remaining_sec, 1)
         return base
 
@@ -509,6 +538,22 @@ class AppController:
         threading.Thread(target=wrapper, daemon=True).start()
 
     # -- scan helpers -------------------------------------------------------
+    def _resolve_display_name(
+        self, serial: str, drive_info: Optional[drive_identity.DriveInfo] = None
+    ) -> str:
+        serial = (serial or "").strip().upper()
+        try:
+            for fr in self.orchestrator.get_fleet():
+                if str(fr.get("volume_serial") or "").upper() == serial:
+                    dn = str(fr.get("display_name") or "").strip()
+                    if dn:
+                        return dn
+        except Exception:
+            pass
+        if drive_info and (drive_info.label or "").strip():
+            return drive_info.label.strip()
+        return serial or "Drive"
+
     def _resolve_drive(self, volume_serial: str, path: Optional[str] = None):
         serial = (volume_serial or "").strip().upper()
         drive_info = None
@@ -550,6 +595,11 @@ class AppController:
         timeouts = compute_adaptive_timeouts(drive_info, used_bytes=used_bytes)
         with self.lock:
             self.scanning_serials.add(serial)
+            if self.active_scan is not None:
+                self.active_scan["volume_serial"] = serial
+                self.active_scan["display_name"] = display_name or self.active_scan.get("display_name") or serial
+                self.active_scan["letter"] = drive_info.letter or self.active_scan.get("letter") or ""
+                self.active_scan["adaptive_max_sec"] = timeouts["scan_timeout_sec"]
         res = self.engine.index_drive(
             path,
             calendar=calendar,
@@ -681,6 +731,7 @@ class AppController:
             self._persist_scan_queue()
             if target.get("task_type") == "verify_sha":
                 serial = str(target["volume_serial"]).upper()
+                v_name = self._resolve_display_name(serial)
                 self.busy = True
                 self.last_error = ""
                 self.last_result = None
@@ -688,7 +739,23 @@ class AppController:
                 self.percent = 0.0
                 self.stage = "Verifying SHA-256..."
                 self.detail = ""
-                self.current_job = {"job_type": "verify_sha", "volume_serial": serial}
+                self.active_scan = {
+                    "id": target.get("id"),
+                    "volume_serial": serial,
+                    "display_name": v_name,
+                    "letter": target.get("letter", ""),
+                    "path": target.get("path", ""),
+                    "started_at": time.time(),
+                    "initial_eta_sec": 60.0,
+                    "adaptive_max_sec": 3600.0,
+                    "status": "scanning",
+                    "task_type": "verify_sha",
+                }
+                self.current_job = {
+                    "job_type": "verify_sha",
+                    "volume_serial": serial,
+                    "display_name": v_name,
+                }
 
                 def run_verify() -> None:
                     try:
@@ -697,6 +764,7 @@ class AppController:
                         )
                     finally:
                         with self.lock:
+                            self.active_scan = None
                             self.current_job = None
                         self._process_scan_queue(release_if_empty=True)
 
@@ -735,12 +803,28 @@ class AppController:
             self._process_scan_queue(release_if_empty=True)
             return
         used_bytes = int(drive_info.used_bytes)
-        display_name = drive_info.label or serial
+        display_name = self._resolve_display_name(serial, drive_info)
+        est = self.catalog.estimate_scan_duration(
+            serial, used_bytes=used_bytes, drive_type=drive_info.drive_type or "removable"
+        )
+        timeouts = compute_adaptive_timeouts(drive_info, used_bytes=used_bytes)
         with self.lock:
+            self.active_scan["volume_serial"] = serial
+            self.active_scan["display_name"] = display_name
+            self.active_scan["letter"] = drive_info.letter or ""
             self.active_scan["path"] = scan_path
-            self.active_scan["initial_eta_sec"] = self.catalog.estimate_scan_duration(
-                serial, used_bytes=used_bytes, drive_type=drive_info.drive_type or "removable"
-            )["estimated_sec"]
+            self.active_scan["initial_eta_sec"] = est["estimated_sec"]
+            self.active_scan["estimated_fmt"] = est["estimated_fmt"]
+            self.active_scan["eta_source"] = est["source"]
+            self.active_scan["adaptive_max_sec"] = timeouts["scan_timeout_sec"]
+            self.current_job = {
+                "job_type": "scan",
+                "volume_serial": serial,
+                "display_name": display_name,
+                "letter": drive_info.letter or "",
+                "path": scan_path,
+                "id": target.get("id"),
+            }
         self._run_scan_wrapper(serial, lambda: self._scan_job(serial, scan_path, drive_info, used_bytes, display_name))
 
     # -- scanning & analysis ---------------------------------------------
@@ -767,11 +851,12 @@ class AppController:
         drive_info, scan_path, serial = self._resolve_drive(volume_serial or "", path)
         used_bytes = int(drive_info.used_bytes)
         drive_type = drive_info.drive_type or "removable"
-        display_name = drive_info.label or serial
+        display_name = self._resolve_display_name(serial, drive_info)
 
         estimate = self.catalog.estimate_scan_duration(
             serial, used_bytes=used_bytes, drive_type=drive_type
         )
+        timeouts = compute_adaptive_timeouts(drive_info, used_bytes=used_bytes)
 
         with self.lock:
             if self.busy:
@@ -828,7 +913,7 @@ class AppController:
                 "initial_eta_sec": estimate["estimated_sec"],
                 "estimated_fmt": estimate["estimated_fmt"],
                 "eta_source": estimate["source"],
-                "adaptive_max_sec": None,
+                "adaptive_max_sec": timeouts["scan_timeout_sec"],
                 "status": "scanning",
                 "resume": resume,
             }
@@ -903,13 +988,32 @@ class AppController:
             self.percent = 0.0
             self.stage = "Verifying SHA-256..."
             self.detail = ""
-            self.current_job = {"job_type": "verify_sha", "volume_serial": serial}
+            v_name = self._resolve_display_name(serial)
+            self.active_scan = {
+                "id": self._next_queue_id,
+                "volume_serial": serial,
+                "display_name": v_name,
+                "letter": "",
+                "path": "",
+                "started_at": time.time(),
+                "initial_eta_sec": 60.0,
+                "adaptive_max_sec": 3600.0,
+                "status": "scanning",
+                "task_type": "verify_sha",
+            }
+            self.current_job = {
+                "job_type": "verify_sha",
+                "volume_serial": serial,
+                "display_name": v_name,
+            }
+            self._next_queue_id += 1
 
         def job() -> None:
             try:
                 run_verify()
             finally:
                 with self.lock:
+                    self.active_scan = None
                     self.current_job = None
                 self._process_scan_queue(release_if_empty=True)
 

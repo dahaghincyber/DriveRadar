@@ -192,9 +192,61 @@ def test_status_eta_fields_and_active_scan(tmp_path, monkeypatch):
     assert status["active_scan"] is not None
     assert status["active_scan"]["volume_serial"] == "S001"
     assert status["active_scan"]["status"] == "scanning"
+    assert status["active_scan"]["display_name"]
+    assert status["active_scan"]["letter"] == "S:"
+    assert status["active_scan"]["volume_serial"] == "S001"
     assert "initial_eta_sec" in status["active_scan"]
+    assert status["active_scan"]["adaptive_max_sec"] is not None
+    assert status["active_scan"]["adaptive_max_sec"] > 0
+    assert status["adaptive_max_sec"] is not None
+    assert status["adaptive_max_sec"] > 0
     assert status["active_remaining_sec"] is not None
     assert status["queue_total_remaining_sec"] >= 0
+
+
+def test_http_status_populates_active_scan_fields(tmp_path, monkeypatch):
+    """GET /api/status must expose non-empty active_scan fields during an active scan."""
+    ctrl = DriveRadar.AppController(app_dir=str(tmp_path / "app"))
+    monkeypatch.setattr(DriveRadar.drive_identity, "list_drives", lambda: [])
+    monkeypatch.setattr(
+        DriveRadar.drive_identity,
+        "get_volume_info",
+        lambda p: DriveRadar.drive_identity.DriveInfo(
+            volume_serial="ABCD1234",
+            label="Archive Media",
+            mount_point=p,
+            total_bytes=6_000_000_000_000,
+            free_bytes=2_000_000_000_000,
+            filesystem="NTFS",
+            drive_type="removable",
+            is_online=True,
+        ),
+    )
+    monkeypatch.setattr(DriveRadar.os.path, "exists", lambda p: True)
+    monkeypatch.setattr(DriveRadar, "win_long_path", lambda p: p)
+
+    # Prevent the worker thread from racing to finish before we read /api/status.
+    import threading
+    gate = threading.Event()
+    monkeypatch.setattr(ctrl, "_scan_job", lambda *args, **kwargs: (gate.wait(2.0), {"cancelled": True})[1])
+    try:
+        ctrl.start_scan(volume_serial="ABCD1234", path="F:\\")
+        h = _make_handler(ctrl, "/api/status", "GET")
+        h.do_GET()
+        body = _read_handler_body(h)
+        assert body["busy"] is True
+        a = body["active_scan"]
+        assert a is not None
+        assert a["display_name"] == "Archive Media"
+        assert a["letter"] == "F:"
+        assert a["volume_serial"] == "ABCD1234"
+        assert body["active_remaining_sec"] is not None
+        assert body["active_remaining_sec"] > 0
+        assert a["adaptive_max_sec"] is not None
+        assert a["adaptive_max_sec"] > 0
+        assert body["adaptive_max_sec"] == a["adaptive_max_sec"]
+    finally:
+        gate.set()
 
 
 def test_http_scan_queue_reorder_remove_clear(tmp_path, monkeypatch):

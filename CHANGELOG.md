@@ -3,6 +3,18 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.3.2] - 2026-12-21
+
+### Fixed
+- **Compact Header Activity Icon & Solid-Glass Popover:** Removed the wide `#busyChip` bar from `.topbar` and replaced it with a compact `#queueBellBtn` (`36px × 36px`, `border-radius: 10px`) featuring an SVG circular progress ring (filling smoothly with `status.percent` and pulsing gently while active) and a `#queueCountBadge` corner counter pill (showing active + queued count, or `⏸` when a paused job exists). Redesigned `#scanQueueShade` as a solid, bleed-free popover (`background: var(--panel-solid); opacity: 1;`, `z-index: 95`) anchored beneath `#queueBellBtn` via `getBoundingClientRect()` with viewport edge clamping.
+- **Popover Structure & Metrics:** Clean 3-section layout (header with total ETA badge and close button, active/paused task card with decimal progress, translated stage, single-line truncated filename, elapsed/remaining metrics, safety scan ceiling, and balanced side-by-side pause/cancel or resume/discard buttons, queued drives list with reorder/remove controls, and footer bar with Queue All Drives and Clear Queue).
+- **Complete `active_scan` Status Payload:** Fixed `AppController.get_status()`, `start_scan()`, `_scan_job()`, `start_verify_sha()`, and `_process_scan_queue()` so `active_scan.display_name`, `active_scan.letter`, `active_scan.volume_serial`, `active_remaining_sec`, and `adaptive_max_sec` are always populated during active scans instead of showing `—`.
+- **Responsive Layout & Crush-Proof Card Headers:** Updated `.cards` grid to `minmax(330px, 1fr)` (desktop), `minmax(290px, 1fr)` (`<=1100px`), and `1fr` (`<=680px`); converted `.drive-card-head` into a 2-row header with truncated drive name + monospace `.drive-letter-pill.ltr` + `⋮` button in row 1 and serial + status badges in row 2; added sticky `.main-tabs-bar` (`top: 56px`), single-row responsive topbar down to small screens, `minmax(175px, 1fr)` KPI grid, and `<=920px` AI grid stacking.
+- **HTML Escaping & Persian Translation Fixes:** Fixed double-escaped `ltr(...)` inside `esc(t("badgePaused", ...))` and `esc(t("btnResumeScan", ...))` plus raw HTML strings written into `.textContent` in `renderResumeBanner()`. Added Persian stage translation for `"Indexing files (3-point quick hash)"` and related stage names; updated `"سقف تایم‌وت استراتژی"` to `"حداکثر زمان ایمنی اسکن"`, and ensured the connected-but-unscanned fleet banner shows whenever `connected_serials.length > 0` and `mapped === 0`.
+
+### Changed
+- Version bumped to `v3.3.2`.
+
 ## [3.3.1] - 2026-12-21
 
 ### Fixed

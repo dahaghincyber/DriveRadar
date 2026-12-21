@@ -1,4 +1,4 @@
-/* DriveRadar v3.3.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.3.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const I18N = {
   en: {
@@ -34,11 +34,16 @@ const I18N = {
     verifySha: "Verify SHA-256 Only", verifyShaBusy: "Queued SHA-256 verification",
     toggleAutoShaOff: "Disable Auto SHA-256", toggleAutoShaOn: "Enable Auto SHA-256",
     shaAutoOff: "Auto SHA off",
-    shadeActive: "Active Scan", shadeDrive: "Drive:", shadeSerial: "Serial:", shadeStage: "Stage:",
-    shadeCurrentFile: "Current file:", shadeProgress: "Progress:", shadeElapsed: "Elapsed:",
-    shadeRemaining: "Remaining ETA:", shadeTimeout: "Adaptive timeout ceiling:", shadeCancelScan: "Stop active scan",
-    shadeQueueTotal: "Total estimated time until queue finishes:", shadeQueueTitle: "Queued drives — run order:",
-    shadeQueueAll: "+ Queue all connected drives", shadeClear: "Clear queue",
+    shadeActive: "Active Scan", shadeTitle: "Activity & Scan Queue", shadeEtaBadge: "Total ETA: ~{eta}",
+    shadeEmptyQueue: "Scan queue is empty.", shadePauseBtn: "⏸ Pause", shadeCancelBtn: "✕ Cancel",
+    shadeResumeBtn: "▶ Resume from here", pausedReadyStage: "Paused — ready to resume",
+    shadeDrive: "Drive:", shadeSerial: "Serial:", shadeStage: "Stage:",
+    shadeCurrentFile: "Current file:", shadeProgress: "Progress:", shadeElapsed: "Elapsed",
+    shadeRemaining: "Remaining ETA", shadeTimeout: "Safety scan ceiling:", shadeCancelScan: "Stop active scan",
+    shadeQueueTotal: "Total estimated time until queue finishes:", shadeQueueTitle: "Queued Drives",
+    shadeQueueAll: "+ Queue All Drives", shadeClear: "Clear queue",
+    queueAllQueued: "Added {n} drive(s) to the scan queue.", queueAllNone: "No online drives available to queue.",
+    queueMoveUp: "Move up", queueMoveDown: "Move down", queueItemRemove: "Remove from queue",
     scanHistoryHint: "Scan history: durations, file counts, speeds (MB/s) and timeout flags. Used for smart ETA estimation.",
     shHistoryDrive: "Drive", shHistorySerial: "Serial", shHistoryDuration: "Duration", shHistoryFiles: "Files",
     shHistorySpeed: "MB/s", shHistoryTimedOut: "Timed out", shHistoryAt: "Scanned at",
@@ -211,11 +216,16 @@ const I18N = {
     verifySha: "تایید فقط SHA-256 این هارد", verifyShaBusy: "تایید SHA-256 در صف",
     toggleAutoShaOff: "غیرفعال کردن SHA خودکار", toggleAutoShaOn: "فعال کردن SHA خودکار",
     shaAutoOff: "SHA خودکار غیرفعال",
-    shadeActive: "در حال انجام", shadeDrive: "هارد:", shadeSerial: "سریال:", shadeStage: "مرحله:",
-    shadeCurrentFile: "فایل فعلی:", shadeProgress: "پیشرفت:", shadeElapsed: "زمان گذشته:",
-    shadeRemaining: "زمان باقیمانده تخمینی:", shadeTimeout: "سقف تایم‌وت استراتژی:", shadeCancelScan: "توقف اسکن فعلی",
-    shadeQueueTotal: "مجموع زمان تخمینی تا پایان صف:", shadeQueueTitle: "در صف اسکن — به ترتیب اجرا:",
-    shadeQueueAll: "+ افزودن همه درایوهای متصل به صف", shadeClear: "پاک کردن صف",
+    shadeActive: "در حال انجام", shadeTitle: "فعالیت و صف اسکن", shadeEtaBadge: "مجموع زمان تخمینی: ~{eta}",
+    shadeEmptyQueue: "صف اسکن خالی است.", shadePauseBtn: "⏸ توقف موقت", shadeCancelBtn: "✕ لغو",
+    shadeResumeBtn: "▶ ادامه از همین مرحله", pausedReadyStage: "متوقف‌شده — آماده ادامه",
+    shadeDrive: "هارد:", shadeSerial: "سریال:", shadeStage: "مرحله:",
+    shadeCurrentFile: "فایل فعلی:", shadeProgress: "پیشرفت:", shadeElapsed: "زمان سپری‌شده",
+    shadeRemaining: "مانده تخمینی", shadeTimeout: "حداکثر زمان ایمنی اسکن:", shadeCancelScan: "توقف اسکن فعلی",
+    shadeQueueTotal: "مجموع زمان تخمینی تا پایان صف:", shadeQueueTitle: "در صف انتظار",
+    shadeQueueAll: "＋ افزودن همه هاردها به صف", shadeClear: "پاک کردن صف",
+    queueAllQueued: "{n} هارد متصل به صف اسکن اضافه شد.", queueAllNone: "هارد متصلی برای افزودن به صف وجود ندارد.",
+    queueMoveUp: "انتقال به بالا", queueMoveDown: "انتقال به پایین", queueItemRemove: "حذف از صف",
     scanHistoryHint: "تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.",
     shHistoryDrive: "هارد", shHistorySerial: "سریال", shHistoryDuration: "مدت", shHistoryFiles: "فایل‌ها",
     shHistorySpeed: "MB/s", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
@@ -316,7 +326,7 @@ const I18N = {
     toastDiscarded: "نقشه متوقف‌شده حذف شد.",
     resumeBanner: "⏸️ عملیات ناتمام ذخیره شده است: «{name}» ({pct}٪ انجام شده)",
     resumeBannerQueuedSuffix: "، {n} مورد هم در صف اسکن هستند",
-    resumeBannerLabel: "عملیات ناشده ذخیره‌شده:",
+    resumeBannerLabel: "عملیات ناتمام ذخیره‌شده:",
     resumeBannerQueued: "مورد دیگر در صف اسکن:",
     badgePaused: "متوقف‌شده ({pct}٪)",
     btnResumeScan: "ادامه اسکن ({pct}٪)",
@@ -375,6 +385,8 @@ const state = {
   initialized: false,
   lastFleetSig: "",
   openMenuSerial: null,
+  shadeOpen: false,
+  lastQueueSig: "",
 };
 
 function t(key, params = {}) {
@@ -502,6 +514,11 @@ function applyStaticI18n() {
     const key = el.getAttribute("data-i18n");
     el.textContent = t(key);
   });
+  const refreshBtn = document.getElementById("refreshBtn");
+  if (refreshBtn) {
+    refreshBtn.title = t("refresh");
+    refreshBtn.setAttribute("aria-label", t("refresh"));
+  }
   const ta = document.getElementById("planText");
   if (ta) ta.placeholder = t("planPlaceholder");
   const nameInput = document.getElementById("registerNameInput");
@@ -561,35 +578,301 @@ async function setCalendar(cal) {
   renderAll();
 }
 
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(safeNum(sec)));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  if (h > 0) return `${pad(h)}:${pad(m)}:${pad(r)}`;
+  return `${pad(m)}:${pad(r)}`;
+}
+
+function translateStage(rawStage) {
+  const raw = String(rawStage || "").trim();
+  if (!raw) return state.lang === "fa" ? "در حال پردازش…" : "Working…";
+  if (state.lang !== "fa") return raw;
+  const exact = {
+    "Indexing files (3-point quick hash)": "در حال فهرست‌برداری و هش سریع فایل‌ها…",
+    "Mapping folders": "در حال نقشه‌برداری پوشه‌ها…",
+    "Verifying full SHA-256": "در حال تایید کامل SHA-256…",
+    "Verifying SHA-256...": "در حال تایید کامل SHA-256…",
+    "Preparing...": "در حال آماده‌سازی…",
+    "Preparing": "در حال آماده‌سازی…",
+    "Building tree map": "در حال ساخت نقشه درختی…",
+    "Saving index": "در حال ذخیره ایندکس…",
+    "Analyzing fleet": "در حال تحلیل کل هاردها…",
+    "Scan complete": "اسکن کامل شد",
+    "Radar analysis complete": "تحلیل رادار کامل شد",
+    "Expanding operation": "در حال آماده‌سازی عملیات…",
+    "Restoring quarantined files": "در حال بازگردانی فایل‌های قرنطینه‌شده…",
+  };
+  if (exact[raw]) return exact[raw];
+  const low = raw.toLowerCase();
+  if (low.includes("indexing files") || low.includes("3-point quick hash")) {
+    return "در حال فهرست‌برداری و هش سریع فایل‌ها…";
+  }
+  if (low.includes("mapping folders")) return "در حال نقشه‌برداری پوشه‌ها…";
+  if (low.includes("verifying full sha") || low.includes("verifying sha")) return "در حال تایید کامل SHA-256…";
+  if (low.includes("preparing")) return "در حال آماده‌سازی…";
+  if (low.includes("building tree map")) return "در حال ساخت نقشه درختی…";
+  if (low.includes("saving index")) return "در حال ذخیره ایندکس…";
+  if (low.includes("analyzing fleet")) return "در حال تحلیل کل هاردها…";
+  if (low.includes("scan complete")) return "اسکن کامل شد";
+  if (low.includes("radar analysis complete")) return "تحلیل رادار کامل شد";
+  if (low.includes("expanding operation")) return "در حال آماده‌سازی عملیات…";
+  if (low.includes("restoring quarantined")) return "در حال بازگردانی فایل‌های قرنطینه‌شده…";
+  return raw;
+}
+
+const QUEUE_RING_CIRCUMFERENCE = 2 * Math.PI * 16.5;
+
+function positionScanShade() {
+  const shade = document.getElementById("scanQueueShade");
+  const btn = document.getElementById("queueBellBtn");
+  if (!shade || !btn || shade.hidden) return;
+  const rect = btn.getBoundingClientRect();
+  const isRtl = document.documentElement.dir === "rtl";
+  const margin = 12;
+  const shadeW = Math.min(420, window.innerWidth - margin * 2);
+  shade.style.width = `${Math.round(shadeW)}px`;
+
+  // In RTL, the button sits near the left edge so align popover left to button left;
+  // in LTR, the button sits near the right edge so align popover right to button right.
+  let left = isRtl ? rect.left : (rect.right - shadeW);
+  if (left + shadeW > window.innerWidth - margin) left = window.innerWidth - shadeW - margin;
+  if (left < margin) left = margin;
+
+  let top = rect.bottom + 8;
+  const maxH = window.innerHeight - top - margin;
+  if (maxH < 220) top = Math.max(margin, window.innerHeight - 240);
+  shade.style.left = `${Math.round(left)}px`;
+  shade.style.top = `${Math.round(top)}px`;
+}
+
+function openScanShade() {
+  const shade = document.getElementById("scanQueueShade");
+  const btn = document.getElementById("queueBellBtn");
+  if (!shade || !btn) return;
+  closeCardContextMenu();
+  const topMenu = document.getElementById("menuPanel");
+  if (topMenu) topMenu.hidden = true;
+  state.shadeOpen = true;
+  shade.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+  positionScanShade();
+}
+
+function closeScanShade() {
+  const shade = document.getElementById("scanQueueShade");
+  const btn = document.getElementById("queueBellBtn");
+  state.shadeOpen = false;
+  if (shade) shade.hidden = true;
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function toggleScanShade() {
+  if (state.shadeOpen) closeScanShade();
+  else openScanShade();
+}
+
+function renderQueuePopover(status) {
+  const busy = !!status.busy;
+  const pct = Math.max(0, Math.min(100, safeNum(status.percent)));
+  const queue = Array.isArray(status.scan_queue) ? status.scan_queue : [];
+  const pausedJob = status.paused_job || null;
+  const active = status.active_scan || null;
+  const activeCount = busy ? 1 : 0;
+  const totalBadgeCount = activeCount + queue.length;
+
+  // Update header queue bell button + SVG progress ring + corner badge
+  const bellBtn = document.getElementById("queueBellBtn");
+  const ringFill = document.getElementById("queueRingFill");
+  const countBadge = document.getElementById("queueCountBadge");
+  if (bellBtn) {
+    bellBtn.classList.toggle("is-running", busy);
+    bellBtn.classList.toggle("is-paused", !busy && !!pausedJob);
+    bellBtn.title = t("shadeTitle") + (totalBadgeCount > 0 ? ` (${totalBadgeCount})` : "");
+    bellBtn.setAttribute("aria-label", bellBtn.title);
+  }
+  if (ringFill) {
+    const offset = busy ? QUEUE_RING_CIRCUMFERENCE * (1 - pct / 100) : QUEUE_RING_CIRCUMFERENCE;
+    ringFill.style.strokeDasharray = `${QUEUE_RING_CIRCUMFERENCE.toFixed(2)}`;
+    ringFill.style.strokeDashoffset = `${offset.toFixed(2)}`;
+  }
+  if (countBadge) {
+    if (totalBadgeCount > 0) {
+      countBadge.textContent = String(totalBadgeCount);
+      countBadge.classList.remove("is-paused-only");
+      countBadge.hidden = false;
+    } else if (pausedJob) {
+      countBadge.textContent = "⏸";
+      countBadge.classList.add("is-paused-only");
+      countBadge.hidden = false;
+    } else {
+      countBadge.hidden = true;
+    }
+  }
+
+  // Header ETA badge
+  const etaBadge = document.getElementById("shadeQueueTotalBadge");
+  const totalRem = safeNum(status.queue_total_remaining_sec);
+  if (etaBadge) {
+    if ((busy || queue.length > 0) && totalRem > 0) {
+      etaBadge.textContent = t("shadeEtaBadge", { eta: fmtDuration(totalRem) });
+      etaBadge.hidden = false;
+    } else {
+      etaBadge.hidden = true;
+    }
+  }
+
+  // Active / Paused Task Card
+  const activeCard = document.getElementById("shadeActiveCard");
+  const driveNameEl = document.getElementById("shadeDriveName");
+  const driveLetterEl = document.getElementById("shadeDriveLetter");
+  const pctEl = document.getElementById("shadePct");
+  const stageEl = document.getElementById("shadeStage");
+  const detailEl = document.getElementById("shadeDetail");
+  const fillEl = document.getElementById("shadeProgressFill");
+  const metricsRow = document.getElementById("shadeMetricsRow");
+  const elapsedEl = document.getElementById("shadeElapsed");
+  const remainingEl = document.getElementById("shadeRemaining");
+  const timeoutRow = document.getElementById("shadeTimeoutRow");
+  const timeoutEl = document.getElementById("shadeTimeout");
+  const activeActions = document.getElementById("shadeActiveActions");
+  const pausedActions = document.getElementById("shadePausedActions");
+
+  if (activeCard) {
+    if (busy) {
+      activeCard.hidden = false;
+      activeCard.classList.remove("is-paused");
+      const rawName = (active && active.display_name) ? String(active.display_name).trim() : "";
+      const rawSerial = (active && active.volume_serial) ? String(active.volume_serial).trim() : "";
+      const resolvedName = rawName || (rawSerial ? serialDisplayName(rawSerial) : "") || translateStage(status.stage);
+      const rawLetter = active && active.letter ? String(active.letter).replace(/\\+$/, "").trim().toUpperCase() : "";
+      const letterFmt = rawLetter ? (rawLetter.endsWith(":") ? rawLetter : `${rawLetter}:`) : "";
+
+      if (driveNameEl) driveNameEl.textContent = resolvedName;
+      if (driveLetterEl) {
+        driveLetterEl.textContent = letterFmt;
+        driveLetterEl.hidden = !letterFmt;
+      }
+      if (pctEl) pctEl.textContent = `${pct.toFixed(1)}%`;
+      if (stageEl) stageEl.textContent = translateStage(status.stage);
+      if (detailEl) {
+        const dText = status.detail ? String(status.detail) : "";
+        detailEl.textContent = dText;
+        detailEl.title = dText;
+        detailEl.hidden = !dText;
+      }
+      if (fillEl) {
+        fillEl.style.width = `${pct}%`;
+        fillEl.classList.remove("warn");
+      }
+      if (metricsRow) metricsRow.hidden = false;
+      const elapsedSec = active && active.elapsed_sec != null
+        ? safeNum(active.elapsed_sec)
+        : (active && active.started_at ? Math.max(0, Date.now() / 1000 - safeNum(active.started_at)) : 0);
+      if (elapsedEl) elapsedEl.textContent = fmtDuration(elapsedSec);
+      const remSec = status.active_remaining_sec != null
+        ? status.active_remaining_sec
+        : (active && active.remaining_sec != null ? active.remaining_sec : null);
+      if (remainingEl) remainingEl.textContent = remSec != null ? `~${fmtDuration(remSec)}` : "—";
+
+      const maxSec = status.adaptive_max_sec != null
+        ? status.adaptive_max_sec
+        : (active && active.adaptive_max_sec != null ? active.adaptive_max_sec : null);
+      if (timeoutRow) timeoutRow.hidden = false;
+      if (timeoutEl) timeoutEl.textContent = maxSec != null ? fmtDuration(maxSec) : "—";
+
+      if (activeActions) activeActions.hidden = false;
+      if (pausedActions) pausedActions.hidden = true;
+    } else if (pausedJob) {
+      activeCard.hidden = false;
+      activeCard.classList.add("is-paused");
+      const pName = String(pausedJob.display_name || pausedJob.volume_serial || t("localDisk"));
+      const pLetterRaw = String(pausedJob.letter || "").replace(/\\+$/, "").trim().toUpperCase();
+      const pLetterFmt = pLetterRaw ? (pLetterRaw.endsWith(":") ? pLetterRaw : `${pLetterRaw}:`) : "";
+      const pPct = Math.max(0, Math.min(100, safeNum(pausedJob.percent)));
+
+      if (driveNameEl) driveNameEl.textContent = pName;
+      if (driveLetterEl) {
+        driveLetterEl.textContent = pLetterFmt;
+        driveLetterEl.hidden = !pLetterFmt;
+      }
+      if (pctEl) pctEl.textContent = `${pPct.toFixed(1)}%`;
+      if (stageEl) stageEl.textContent = t("pausedReadyStage");
+      if (detailEl) { detailEl.textContent = ""; detailEl.hidden = true; }
+      if (fillEl) {
+        fillEl.style.width = `${pPct}%`;
+        fillEl.classList.add("warn");
+      }
+      if (metricsRow) metricsRow.hidden = true;
+      if (timeoutRow) timeoutRow.hidden = true;
+      if (activeActions) activeActions.hidden = true;
+      if (pausedActions) pausedActions.hidden = false;
+    } else {
+      activeCard.hidden = true;
+      activeCard.classList.remove("is-paused");
+    }
+  }
+
+  // Queued Drives List
+  const qCountEl = document.getElementById("shadeQueueCount");
+  const qListEl = document.getElementById("shadeQueueList");
+  const emptyEl = document.getElementById("shadeEmptyState");
+  const clearBtn = document.getElementById("shadeClearBtn");
+
+  if (qCountEl) qCountEl.textContent = String(queue.length);
+  if (clearBtn) clearBtn.disabled = queue.length === 0;
+  if (emptyEl) emptyEl.hidden = queue.length > 0;
+
+  if (qListEl) {
+    const qSig = JSON.stringify({
+      lang: state.lang,
+      items: queue.map(q => [q.id, q.volume_serial, q.display_name, q.letter, q.estimated_sec, q.estimated_fmt]),
+    });
+    if (qSig !== state.lastQueueSig) {
+      state.lastQueueSig = qSig;
+      qListEl.innerHTML = queue.map((q, idx) => {
+        const name = q.display_name || serialDisplayName(q.volume_serial || "") || t("localDisk");
+        const rawL = String(q.letter || "").replace(/\\+$/, "").trim().toUpperCase();
+        const lFmt = rawL ? (rawL.endsWith(":") ? rawL : `${rawL}:`) : "";
+        const etaText = q.estimated_sec != null ? `~${fmtDuration(q.estimated_sec)}` : (q.estimated_fmt ? `~${q.estimated_fmt}` : "—");
+        const upDis = idx === 0 ? "disabled" : "";
+        const downDis = idx === queue.length - 1 ? "disabled" : "";
+        return `<div class="shade-queue-row" data-qid="${esc(q.id)}">
+          <span class="shade-queue-idx">${idx + 1}</span>
+          <div class="shade-queue-info">
+            <span class="shade-queue-name" title="${esc(name)}">${esc(name)}</span>
+            ${lFmt ? `<span class="drive-letter-pill ltr">${esc(lFmt)}</span>` : ""}
+          </div>
+          <span class="shade-queue-eta ltr">${esc(etaText)}</span>
+          <div class="shade-queue-actions">
+            <button type="button" class="shade-icon-btn" data-qaction="up" data-qid="${esc(q.id)}" title="${esc(t("queueMoveUp"))}" ${upDis}>▲</button>
+            <button type="button" class="shade-icon-btn" data-qaction="down" data-qid="${esc(q.id)}" title="${esc(t("queueMoveDown"))}" ${downDis}>▼</button>
+            <button type="button" class="shade-icon-btn danger" data-qaction="remove" data-qid="${esc(q.id)}" title="${esc(t("queueItemRemove"))}">✕</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+  }
+
+  if (state.shadeOpen) positionScanShade();
+}
+
 /* ---------------------------------------------------------------- busy */
 function applyBusy(status) {
   const busy = !!status.busy;
-  const chip = document.getElementById("busyChip");
   const gp = document.getElementById("globalProgress");
-  chip.hidden = !busy;
-  gp.hidden = !busy;
-  const shade = document.getElementById("scanQueueShade");
-  const shadeCard = document.getElementById("shadeActiveCard");
-  const shadeStage = document.getElementById("shadeStage");
-  const shadeDetail = document.getElementById("shadeDetail");
-  const shadePct = document.getElementById("shadePct");
-  const shadeFill = document.getElementById("shadeProgressFill");
-  if (busy) {
-    shade.hidden = false;
-    shadeCard.hidden = false;
-    document.getElementById("busyStage").textContent = status.stage || "…";
-    document.getElementById("busyPct").textContent = `${(safeNum(status.percent) || 0).toFixed(1)}%`;
-    const detailEl = document.getElementById("busyDetail");
-    if (detailEl) detailEl.textContent = status.detail ? `· ${esc(status.detail)}` : "";
-    if (shadeStage) shadeStage.textContent = status.stage || "…";
-    if (shadeDetail) shadeDetail.textContent = status.detail || "";
-    if (shadePct) shadePct.textContent = `${(safeNum(status.percent) || 0).toFixed(1)}%`;
-    if (shadeFill) shadeFill.style.width = `${Math.max(0, Math.min(100, status.percent || 0))}%`;
-    document.getElementById("globalProgressFill").style.width = `${Math.max(0, Math.min(100, status.percent || 0))}%`;
-  } else {
-    shade.hidden = true;
-    if (shadeCard) shadeCard.hidden = true;
+  if (gp) {
+    gp.hidden = !busy;
+    if (busy) {
+      const fill = document.getElementById("globalProgressFill");
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, safeNum(status.percent)))}%`;
+    }
   }
+  renderQueuePopover(status);
   if (state.wasBusy && !busy) {
     if (status.last_error) {
       toast(status.last_error, "error", 6500);
@@ -765,7 +1048,7 @@ function renderFleet() {
   const pill = document.getElementById("fleetProgressPill");
   pill.textContent = t("mappedPill", { mapped: fp.mapped, total: fp.total });
   const text = document.getElementById("fleetProgressText");
-  if (connectedLen > 0 && scannedCount === 0) {
+  if (connectedLen > 0 && (safeNum(fp.mapped) === 0 || scannedCount === 0)) {
     text.textContent = t("fleetConnectedNotScanned", { n: connectedLen });
   } else if (!fp.total) {
     text.textContent = t("fleetNoRegistered");
@@ -834,11 +1117,15 @@ function renderFleet() {
     else badges.push(`<span class="badge offline">○ ${esc(t("badgeOffline"))}</span>`);
     if (c.scanning) badges.push(`<span class="badge warn">${esc(t("badgeScanning"))}</span>`);
     else if (c.indexed && c.scan_state !== "paused") badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
-    if (c.scan_state === "paused") badges.push(`<span class="badge-paused">${esc(t("badgePaused", { pct: ltr(String(c.paused_pct || 0)) }))}</span>`);
+    if (c.scan_state === "paused") {
+      const pausedPctText = String(safeNum(c.paused_pct));
+      badges.push(`<span class="badge-paused">${esc(t("badgePaused", { pct: pausedPctText }))}</span>`);
+    }
     if (Number(c.skip_auto_sha || 0) === 1) badges.push(`<span class="badge sha-auto-off">${esc(t("shaAutoOff"))}</span>`);
 
     const serialShort = getDriveSerialShort(c);
-    const titleHtml = getDriveTitleHtml(c);
+    const baseName = getDriveBaseName(c);
+    const letterPill = (!isPending && c.online) ? formatDriveLetter(c) : "";
     const titleText = getDriveTitleText(c);
 
     let body = "";
@@ -877,7 +1164,8 @@ function renderFleet() {
     } else {
       if (c.online) {
         if (c.scan_state === "paused") {
-          actions.push(`<button class="btn resume small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">▶️ ${esc(t("btnResumeScan", { pct: ltr(String(c.paused_pct || 0)) }))}</button>`);
+          const pausedPctText = String(safeNum(c.paused_pct));
+          actions.push(`<button class="btn resume small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">▶ ${esc(t("btnResumeScan", { pct: pausedPctText }))}</button>`);
         } else {
           actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
         }
@@ -897,11 +1185,17 @@ function renderFleet() {
       : "";
     return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
       <div class="drive-card-head">
-        <div class="drive-head-info">
-          <div class="drive-title">${titleHtml}</div>
-          <div class="drive-serial">${serialMeta}</div>
+        <div class="drive-head-row1">
+          <div class="drive-title-group">
+            <span class="drive-title-text" title="${esc(titleText)}">${esc(baseName)}</span>
+            ${letterPill ? `<span class="drive-letter-pill ltr">${esc(letterPill)}</span>` : ""}
+          </div>
+          ${menuBtnHtml}
         </div>
-        <div class="drive-head-actions">${badges.join("")}${menuBtnHtml}</div>
+        <div class="drive-head-row2">
+          <div class="drive-serial">${serialMeta}</div>
+          <div class="drive-badges">${badges.join("")}</div>
+        </div>
       </div>
       ${body}
       <div class="drive-actions">${actions.join("")}</div>
@@ -1564,28 +1858,31 @@ async function runUndo(manifestPath) {
 
 function renderResumeBanner(status) {
   const job = status && status.paused_job;
+  const busy = !!(status && status.busy);
   const banner = document.getElementById("resumeBanner");
-  const shade = document.getElementById("shadeResumeCard");
+  const shadeNote = document.getElementById("shadeResumeCard");
   const hasJob = !!job;
   if (banner) banner.hidden = !hasJob;
-  if (shade) shade.hidden = !hasJob;
+  // Show the compact note inside the popover only when BOTH active and paused exist.
+  if (shadeNote) shadeNote.hidden = !(hasJob && busy);
   if (!hasJob) return;
   const pct = safeNum(job.percent);
   const queueLen = Number.isFinite(Number(status.scan_queue_length)) ? Number(status.scan_queue_length) : ((status.scan_queue || []).length);
-  const name = esc(job.display_name || job.volume_serial || "");
+  const rawName = String(job.display_name || job.volume_serial || "");
+  const nameEsc = esc(rawName);
   const pctHtml = ltr(`${pct}%`);
-  let msg = t("resumeBanner", { name, pct: pctHtml });
+  let msg = t("resumeBanner", { name: nameEsc, pct: pctHtml });
   if (queueLen > 0) msg += t("resumeBannerQueuedSuffix", { n: ltr(String(queueLen)) });
   const textEl = document.getElementById("resumeBannerText");
   if (textEl) textEl.innerHTML = msg;
   const sname = document.getElementById("shadeResumeName");
-  if (sname) sname.textContent = name;
+  if (sname) sname.textContent = rawName;
   const spct = document.getElementById("shadeResumePct");
-  if (spct) spct.textContent = pctHtml;
+  if (spct) spct.textContent = `${pct}%`;
   const sq = document.getElementById("shadeResumeQueue");
   const sqc = document.getElementById("shadeResumeQueueCount");
   if (sq && sqc) {
-    if (queueLen > 0) { sq.hidden = false; sqc.textContent = ltr(String(queueLen)); }
+    if (queueLen > 0) { sq.hidden = false; sqc.textContent = String(queueLen); }
     else { sq.hidden = true; }
   }
 }
@@ -1627,6 +1924,8 @@ function renderAll() {
   renderPlanResult();
   renderBriefMeta();
   applyStaticI18n();
+  renderQueuePopover(state.status || {});
+  renderResumeBanner(state.status || {});
   applyMainTab();
 }
 
@@ -1643,9 +1942,57 @@ function wireEvents() {
     await poll();
     await loadFindings();
   });
+  document.getElementById("queueBellBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleScanShade();
+  });
+  document.getElementById("shadeCloseBtn").addEventListener("click", () => closeScanShade());
+  document.getElementById("shadeQueueAllBtn").addEventListener("click", async () => {
+    const drives = ((state.drivesData && state.drivesData.drives) || [])
+      .filter(d => d.online && !d.pending_registration && d.volume_serial && !d.scanning);
+    if (!drives.length) {
+      toast(t("queueAllNone"), "info");
+      return;
+    }
+    let added = 0;
+    for (const d of drives) {
+      try {
+        await api("/api/scan/start", { body: { volume_serial: d.volume_serial } });
+        added += 1;
+      } catch (err) {
+        toast(t("toastRequestFailed", { msg: err.message }), "error");
+      }
+    }
+    if (added > 0) {
+      toast(t("queueAllQueued", { n: added }), "info");
+      await poll();
+    }
+  });
+  document.getElementById("shadeClearBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/scan-queue/clear", { method: "POST", body: { cancel_active: false } });
+      await poll();
+    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+  });
+  document.getElementById("shadeQueueList").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-qaction]");
+    if (!b || b.disabled) return;
+    const action = b.dataset.qaction;
+    const qid = Number(b.dataset.qid);
+    try {
+      if (action === "up" || action === "down") {
+        await api("/api/scan-queue/reorder", { method: "POST", body: { id: qid, direction: action } });
+      } else if (action === "remove") {
+        await api("/api/scan-queue/remove", { method: "POST", body: { id: qid } });
+      }
+      await poll();
+    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+  });
+
   document.getElementById("menuBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     closeCardContextMenu();
+    closeScanShade();
     const panel = document.getElementById("menuPanel");
     panel.hidden = !panel.hidden;
   });
@@ -1656,6 +2003,10 @@ function wireEvents() {
     const ctxMenu = document.getElementById("cardContextMenu");
     if (ctxMenu && !ctxMenu.hidden && !e.target.closest("#cardContextMenu") && !e.target.closest(".card-menu-btn")) {
       closeCardContextMenu();
+    }
+    const shade = document.getElementById("scanQueueShade");
+    if (shade && !shade.hidden && !e.target.closest("#scanQueueShade") && !e.target.closest("#queueBellBtn")) {
+      closeScanShade();
     }
   });
   document.getElementById("menuPanel").addEventListener("click", async (e) => {
@@ -1805,6 +2156,7 @@ function wireEvents() {
   }, { passive: true, capture: true });
   window.addEventListener("resize", () => {
     if (state.openMenuSerial !== null) closeCardContextMenu();
+    if (state.shadeOpen) positionScanShade();
   });
 
   document.getElementById("findingsTabs").addEventListener("click", (e) => {
@@ -1885,6 +2237,7 @@ function wireEvents() {
       closeAllModals();
       document.getElementById("menuPanel").hidden = true;
       closeCardContextMenu();
+      closeScanShade();
     }
   });
   document.getElementById("registerSerialSelect").addEventListener("change", (e) => {

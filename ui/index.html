@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.3.1</title>
+  <title>DriveRadar v3.3.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,21 +14,23 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.3.1</span>
+      <span class="brand-ver">v3.3.2</span>
     </div>
     <div class="top-actions">
-      <div class="busy-chip" id="busyChip" hidden>
-        <span class="spinner"></span>
-        <span id="busyStage">—</span>
-        <span id="busyPct">0%</span>
-        <span id="busyDetail" class="busy-detail"></span>
-        <button class="mini-btn warn" id="pauseBtn" data-i18n="btnPause">⏸️ Pause</button>
-        <button class="mini-btn danger" id="cancelBtn" data-i18n="cancel">✕ Cancel</button>
-      </div>
-      <button class="btn ghost" id="refreshBtn"><span class="ico">↻</span> <span data-i18n="refresh">Refresh</span></button>
-      <button class="btn ghost" id="themeToggleBtn" title="Toggle dark/light theme">☀</button>
+      <button type="button" class="icon-btn queue-bell-btn" id="queueBellBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="scanQueueShade" title="فعالیت و صف اسکن">
+        <svg class="queue-ring" viewBox="0 0 38 38" aria-hidden="true">
+          <circle class="queue-ring-track" cx="19" cy="19" r="16.5"></circle>
+          <circle class="queue-ring-fill" id="queueRingFill" cx="19" cy="19" r="16.5"></circle>
+        </svg>
+        <svg class="queue-bell-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
+        </svg>
+        <span class="queue-count-badge" id="queueCountBadge" hidden>0</span>
+      </button>
+      <button class="btn ghost refresh-btn" id="refreshBtn" title="بازخوانی" aria-label="بازخوانی"><span class="ico">↻</span> <span class="btn-label" data-i18n="refresh">Refresh</span></button>
+      <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle dark/light theme" aria-label="Toggle dark/light theme">☀</button>
       <div class="menu-wrap">
-        <button class="btn menu-btn" id="menuBtn">☰ <span data-i18n="menu">Menu</span></button>
+        <button class="btn menu-btn" id="menuBtn">☰ <span class="btn-label" data-i18n="menu">Menu</span></button>
         <div class="menu-panel" id="menuPanel" hidden>
           <div class="menu-section">
             <div class="menu-label" data-i18n="language">Language</div>
@@ -58,103 +60,112 @@
         </div>
       </div>
     </div>
-
-    <!-- Android-style topbar activity & queue shade -->
-    <div class="scan-shade" id="scanQueueShade" hidden>
-      <div class="shade-header">
-        <span class="shade-title" data-i18n="shadeActive">در حال انجام</span>
-        <button class="shade-close" id="shadeCloseBtn" data-i18n="close">بستن</button>
-      </div>
-      <div class="shade-body">
-        <div class="shade-card active-scan-card" id="shadeActiveCard" hidden>
-          <div class="shade-row">
-            <span class="shade-label" data-i18n="shadeDrive">هارد:</span>
-            <span class="shade-value" id="shadeDriveName">—</span>
-            <span class="shade-mono" id="shadeDriveSerial">—</span>
-          </div>
-          <div class="shade-row">
-            <span class="shade-label" data-i18n="shadeStage">مرحله:</span>
-            <span id="shadeStage">—</span>
-          </div>
-          <div class="shade-row">
-            <span class="shade-label" data-i18n="shadeCurrentFile">فایل فعلی:</span>
-            <span class="shade-mono" id="shadeDetail">—</span>
-          </div>
-          <div class="shade-row">
-            <span class="shade-label" data-i18n="shadeProgress">پیشرفت:</span>
-            <span id="shadePct">0%</span>
-          </div>
-          <div class="bar"><div class="bar-fill teal" id="shadeProgressFill" style="width:0%"></div></div>
-          <div class="shade-row" style="font-size:12px">
-            <span class="shade-label" data-i18n="shadeElapsed">زمان گذشته:</span>
-            <span id="shadeElapsed">00:00</span>
-            <span class="shade-label" data-i18n="shadeRemaining">زمان باقیمانده تخمینی:</span>
-            <span id="shadeRemaining" class="shade-mono">—</span>
-          </div>
-          <div class="shade-row" style="font-size:12px">
-            <span class="shade-label" data-i18n="shadeTimeout">سقف تایم‌وت المستمر:</span>
-            <span id="shadeTimeout" class="shade-mono">—</span>
-          </div>
-          <button class="btn danger small" id="shadeCancelBtn" data-i18n="shadeCancelScan">توقف اسکن فعلی</button>
-        </div>
-
-        <div class="shade-card queue-summary-card" id="shadeQueueSummary" hidden>
-          <div class="shade-row" style="align-items:center">
-            <span class="shade-label" data-i18n="shadeQueueTotal">مجموع زمان تخمینی تا پایان صف:</span>
-            <span id="shadeQueueTotal" class="shade-mono">—</span>
-            <span id="shadeQueueSource" class="shade-pill">—</span>
-          </div>
-        </div>
-
-        <div class="shade-card" id="shadeQueueListCard" hidden>
-          <div class="shade-row" style="justify-content:space-between;align-items:center">
-            <span class="shade-label" data-i18n="shadeQueueTitle">در صف اسکن — به ترتیب اجرا</span>
-            <span class="shade-pill" id="shadeQueueCount">0</span>
-          </div>
-          <div id="shadeQueueList"></div>
-        </div>
-
-        <div class="shade-card resume-shade-card" id="shadeResumeCard" hidden>
-          <div class="shade-row">
-            <span class="shade-label" data-i18n="resumeBannerLabel">عملیات ناشده ذخیره‌شده:</span>
-            <span class="shade-mono" id="shadeResumeName">—</span>
-            <span class="ltr" id="shadeResumePct">—</span>
-          </div>
-          <div class="shade-row" id="shadeResumeQueue" hidden>
-            <span class="shade-label" data-i18n="resumeBannerQueued">هم‌زمان در صف:</span>
-            <span class="shade-mono" id="shadeResumeQueueCount">—</span>
-          </div>
-          <div class="row wrap" style="margin-top:8px">
-            <button class="btn accent small" id="shadeResumeBtn" data-i18n="btnResume">▶️ ادامه از همین مرحله</button>
-            <button class="btn ghost small" id="shadeResumeDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
-          </div>
-        </div>
-
-        <div class="shade-footer">
-          <button class="btn accent" id="shadeQueueAllBtn" data-i18n="shadeQueueAll">+ افزودن همه درایوهای متصل به صف</button>
-          <button class="btn ghost" id="shadeClearBtn" data-i18n="shadeClear">پاک کردن صف</button>
-        </div>
-      </div>
-    </div>
   </header>
 
-  <nav class="main-tabs" id="mainTabs" role="tablist">
-    <button type="button" class="main-tab active" data-main-tab="fleet" role="tab" aria-selected="true">
-      <span data-i18n="navDrives">Drives</span>
-      <span class="nav-badge" id="navFleetBadge">0</span>
-    </button>
-    <button type="button" class="main-tab" data-main-tab="findings" role="tab" aria-selected="false">
-      <span data-i18n="navFindings">Radar Findings</span>
-      <span class="nav-badge" id="navFindingsBadge">0</span>
-    </button>
-    <button type="button" class="main-tab" data-main-tab="ai" role="tab" aria-selected="false">
-      <span data-i18n="navAi">AI Assistant</span>
-    </button>
-    <button type="button" class="main-tab" data-main-tab="queue" role="tab" aria-selected="false">
-      <span data-i18n="navQueue">Execution Queue</span>
-      <span class="nav-badge" id="navQueueBadge">0</span>
-    </button>
-  </nav>
+  <!-- Solid-glass Activity & Scan Queue Popover (anchored beneath #queueBellBtn) -->
+  <div class="scan-shade" id="scanQueueShade" role="dialog" aria-labelledby="shadeTitleText" hidden>
+    <div class="shade-header">
+      <div class="shade-header-main">
+        <span class="shade-title" id="shadeTitleText" data-i18n="shadeTitle">فعالیت و صف اسکن</span>
+        <span class="shade-eta-badge" id="shadeQueueTotalBadge" hidden></span>
+      </div>
+      <button type="button" class="shade-close" id="shadeCloseBtn" aria-label="Close">✕</button>
+    </div>
+
+    <div class="shade-body">
+      <!-- Active / Paused Task Card -->
+      <div class="shade-card active-scan-card" id="shadeActiveCard" hidden>
+        <div class="shade-active-top">
+          <div class="shade-drive-group">
+            <span class="shade-value shade-drive-name" id="shadeDriveName">—</span>
+            <span class="drive-letter-pill ltr" id="shadeDriveLetter" hidden></span>
+          </div>
+          <span class="shade-pct ltr" id="shadePct">0.0%</span>
+        </div>
+
+        <div class="shade-stage-wrap">
+          <div class="shade-stage" id="shadeStage">—</div>
+          <div class="shade-file-detail" id="shadeDetail" hidden></div>
+        </div>
+
+        <div class="bar"><div class="bar-fill" id="shadeProgressFill" style="width:0%"></div></div>
+
+        <div class="shade-metrics-grid" id="shadeMetricsRow">
+          <div class="shade-metric">
+            <span class="shade-label" data-i18n="shadeElapsed">زمان سپری‌شده</span>
+            <span class="shade-metric-val ltr" id="shadeElapsed">00:00</span>
+          </div>
+          <div class="shade-metric">
+            <span class="shade-label" data-i18n="shadeRemaining">مانده تخمینی</span>
+            <span class="shade-metric-val ltr" id="shadeRemaining">—</span>
+          </div>
+        </div>
+
+        <div class="shade-timeout-line" id="shadeTimeoutRow">
+          <span class="shade-label" data-i18n="shadeTimeout">حداکثر زمان ایمنی اسکن:</span>
+          <span class="shade-mono" id="shadeTimeout">—</span>
+        </div>
+
+        <div class="shade-card-actions" id="shadeActiveActions">
+          <button type="button" class="btn soft-warn small" id="pauseBtn" data-i18n="shadePauseBtn">⏸ توقف موقت</button>
+          <button type="button" class="btn danger small" id="cancelBtn" data-i18n="shadeCancelBtn">✕ لغو</button>
+        </div>
+
+        <div class="shade-card-actions" id="shadePausedActions" hidden>
+          <button type="button" class="btn accent small" id="shadeResumeBtn" data-i18n="shadeResumeBtn">▶ ادامه از همین مرحله</button>
+          <button type="button" class="btn danger small" id="shadeResumeDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
+        </div>
+      </div>
+
+      <!-- Compact note when a paused job also exists while another scan is active -->
+      <div class="shade-card resume-shade-card" id="shadeResumeCard" hidden>
+        <div class="shade-row">
+          <span class="shade-label" data-i18n="resumeBannerLabel">عملیات ناتمام ذخیره‌شده:</span>
+          <span class="shade-mono" id="shadeResumeName">—</span>
+          <span class="shade-mono ltr" id="shadeResumePct">—</span>
+        </div>
+        <div class="shade-row" id="shadeResumeQueue" hidden>
+          <span class="shade-label" data-i18n="resumeBannerQueued">مورد دیگر در صف اسکن:</span>
+          <span class="shade-mono ltr" id="shadeResumeQueueCount">—</span>
+        </div>
+      </div>
+
+      <!-- Queued Drives List -->
+      <div class="shade-card shade-queue-card" id="shadeQueueListCard">
+        <div class="shade-queue-head">
+          <span class="shade-label" data-i18n="shadeQueueTitle">در صف انتظار</span>
+          <span class="shade-pill ltr" id="shadeQueueCount">0</span>
+        </div>
+        <div class="shade-queue-list" id="shadeQueueList"></div>
+        <div class="shade-empty" id="shadeEmptyState" data-i18n="shadeEmptyQueue">صف اسکن خالی است.</div>
+      </div>
+    </div>
+
+    <div class="shade-footer">
+      <button type="button" class="btn accent small shade-footer-main" id="shadeQueueAllBtn" data-i18n="shadeQueueAll">＋ افزودن همه هاردها به صف</button>
+      <button type="button" class="btn ghost small" id="shadeClearBtn" data-i18n="shadeClear" disabled>پاک کردن صف</button>
+    </div>
+  </div>
+
+  <div class="main-tabs-bar">
+    <nav class="main-tabs" id="mainTabs" role="tablist">
+      <button type="button" class="main-tab active" data-main-tab="fleet" role="tab" aria-selected="true">
+        <span data-i18n="navDrives">Drives</span>
+        <span class="nav-badge" id="navFleetBadge">0</span>
+      </button>
+      <button type="button" class="main-tab" data-main-tab="findings" role="tab" aria-selected="false">
+        <span data-i18n="navFindings">Radar Findings</span>
+        <span class="nav-badge" id="navFindingsBadge">0</span>
+      </button>
+      <button type="button" class="main-tab" data-main-tab="ai" role="tab" aria-selected="false">
+        <span data-i18n="navAi">AI Assistant</span>
+      </button>
+      <button type="button" class="main-tab" data-main-tab="queue" role="tab" aria-selected="false">
+        <span data-i18n="navQueue">Execution Queue</span>
+        <span class="nav-badge" id="navQueueBadge">0</span>
+      </button>
+    </nav>
+  </div>
 
   <div class="global-progress" id="globalProgress" hidden>
     <div class="global-progress-fill" id="globalProgressFill"></div>
@@ -260,7 +271,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.3.1</span>
+    <span>DriveRadar v3.3.2</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -401,7 +412,7 @@
     <div class="modal">
       <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.1</span></p>
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.2</span></p>
         <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>
