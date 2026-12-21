@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.2.1</title>
+  <title>DriveRadar v3.3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.2.1</span>
+      <span class="brand-ver">v3.3.0</span>
     </div>
     <div class="top-actions">
       <div class="busy-chip" id="busyChip" hidden>
@@ -26,6 +26,7 @@
         <button class="mini-btn danger" id="cancelBtn" data-i18n="cancel">✕ Cancel</button>
       </div>
       <button class="btn ghost" id="refreshBtn"><span class="ico">↻</span> <span data-i18n="refresh">Refresh</span></button>
+      <button class="btn ghost" id="themeToggleBtn" title="Toggle dark/light theme">☀</button>
       <div class="menu-wrap">
         <button class="btn menu-btn" id="menuBtn">☰ <span data-i18n="menu">Menu</span></button>
         <div class="menu-panel" id="menuPanel" hidden>
@@ -259,7 +260,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.2.1</span>
+    <span>DriveRadar v3.3.0</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -297,6 +298,13 @@
           </div>
         </div>
         <p class="hint" data-i18n="settingsHint">Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.</p>
+        <div class="field">
+          <span data-i18n="theme">Theme</span>
+          <div class="seg" id="settingsThemeSeg">
+            <button type="button" data-theme="dark">Dark</button>
+            <button type="button" data-theme="light">Light</button>
+          </div>
+        </div>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" data-close-modal="settingsModal" data-i18n="cancel">Cancel</button>
@@ -393,7 +401,7 @@
     <div class="modal">
       <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.2.1</span></p>
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.0</span></p>
         <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>

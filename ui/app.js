@@ -6,7 +6,7 @@ const I18N = {
     calendarShamsi: "Shamsi", calendarGregorian: "Gregorian", settings: "Settings",
     undoHistory: "Undo History", csvExport: "Excel Output (CSV)", ffprobeTool: "Video Durations (FFprobe)",
     scanFolder: "Scan a Specific Folder…", registerDrive: "Register Offline Drive", about: "About DriveRadar",
-    close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo",
+    close: "Close", save: "Save", clear: "Clear", register: "Register", undo: "Undo", theme: "Theme",
     navDrives: "Drives", navFindings: "Radar Findings", navAi: "AI Assistant", navQueue: "Execution Queue",
     driveCount: "{n} drives", filesWord: "files", opsWord: "operations", bytesWord: "bytes",
     reclaimableLabel: "reclaimable",
@@ -180,7 +180,7 @@ const I18N = {
     calendarShamsi: "شمسی", calendarGregorian: "میلادی", settings: "تنظیمات",
     undoHistory: "تاریخچه بازگردانی", csvExport: "خروجی اکسل (CSV)", ffprobeTool: "محاسبه زمان ویدیوها (FFprobe)",
     scanFolder: "اسکن یک پوشه خاص…", registerDrive: "ثبت نام هارد آفلاین", about: "درباره DriveRadar",
-    close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی",
+    close: "بستن", save: "ذخیره", clear: "پاک کردن", register: "ثبت", undo: "بازگردانی", theme: "موضوع",
     navDrives: "هاردها و درایوها", navFindings: "یافته‌های رادار",
     navAi: "مشاوره با هوش مصنوعی", navQueue: "صف اجرا",
     driveCount: "{n} درایو", filesWord: "فایل", opsWord: "عملیات", bytesWord: "بایت",
@@ -515,6 +515,23 @@ function renderActiveSegs() {
   document.querySelectorAll("#calSeg button, #settingsCalSeg button").forEach(b => {
     b.classList.toggle("active", b.dataset.cal === state.calendar);
   });
+}
+
+function applyTheme() {
+  const theme = document.documentElement.dataset.theme || "dark";
+  const btn = document.getElementById("themeToggleBtn");
+  if (btn) btn.textContent = theme === "light" ? "☾" : "☀";
+  document.querySelectorAll("#settingsThemeSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.theme === theme);
+  });
+}
+function persistTheme(theme) {
+  localStorage.setItem("driveradar_theme", theme);
+  document.documentElement.dataset.theme = theme;
+  applyTheme();
+}
+function toggleTheme() {
+  persistTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 }
 
 async function setLanguage(lang) {
@@ -1531,6 +1548,12 @@ function wireEvents() {
     if (b) { await setCalendar(b.dataset.cal); renderActiveSegs(); }
   });
 
+  document.getElementById("themeToggleBtn").addEventListener("click", toggleTheme);
+  document.getElementById("settingsThemeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-theme]");
+    if (b) persistTheme(b.dataset.theme);
+  });
+
   document.getElementById("pauseBtn").addEventListener("click", async () => {
     try {
       const res = await api("/api/pause", { method: "POST", body: {} });
@@ -1700,6 +1723,9 @@ async function init() {
     state.calendar = settings.calendar || "shamsi";
   } catch (e) { }
   applyStaticI18n();
+  const savedTheme = localStorage.getItem("driveradar_theme");
+  document.documentElement.dataset.theme = savedTheme || "dark";
+  applyTheme();
   applyMainTab();
   await poll();
   await loadFindings();

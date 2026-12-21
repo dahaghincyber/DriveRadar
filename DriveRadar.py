@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.0 - Entry Point.
+"""DriveRadar v3.3.0 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.2.1"
+APP_VERSION = "3.3.0"
 
 
 def _code_dir() -> str:

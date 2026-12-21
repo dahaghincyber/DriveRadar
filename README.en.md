@@ -1,4 +1,4 @@
-# DriveRadar v3.2.1
+# DriveRadar v3.3.0
 
 **Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
 
@@ -12,7 +12,7 @@ DriveRadar identifies drives by hardware volume serial, builds compact ASCII tre
 
 ## Quick Download (Windows)
 
-[![Download DriveRadar.exe](https://img.shields.io/badge/Download-DriveRadar.exe-FFE200?style=for-the-badge&logo=windows&logoColor=black)](https://github.com/dahaghincyber/DriveRadar/releases/latest)
+[![Download DriveRadar.exe](https://img.shields.io/badge/Download-DriveRadar.exe-A855F7?style=for-the-badge&logo=windows&logoColor=black)](https://github.com/dahaghincyber/DriveRadar/releases/latest)
 
 Download the standalone `DriveRadar.exe` from the [latest release](https://github.com/dahaghincyber/DriveRadar/releases/latest). No Python installation or other dependencies are required for end users — just run the EXE and the app opens in a clean desktop window.
 

@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# DriveRadar v3.2.1
+# DriveRadar v3.3.0
 
 **رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیوهای ویدیو و رسانه.**
 
@@ -14,7 +14,7 @@ DriveRadar هاردها را با شماره سریال سخت‌افزاری و
 
 ## دانلود مستقیم (ویندوز)
 
-[![دانلود DriveRadar.exe](https://img.shields.io/badge/Download-DriveRadar.exe-FFE200?style=for-the-badge&logo=windows&logoColor=black)](https://github.com/dahaghincyber/DriveRadar/releases/latest)
+[![دانلود DriveRadar.exe](https://img.shields.io/badge/Download-DriveRadar.exe-A855F7?style=for-the-badge&logo=windows&logoColor=black)](https://github.com/dahaghincyber/DriveRadar/releases/latest)
 
 فایل مستقل `DriveRadar.exe` را از [آخرین نسخه (Latest Release)](https://github.com/dahaghincyber/DriveRadar/releases/latest) دانلود کنید. برای کاربران نهایی نیازی به نصب Python یا هیچ وابستگی دیگری نیست؛ کافی است فایل EXE را اجرا کنید و برنامه در پنجره دسکتاپ باز می‌شود.
 

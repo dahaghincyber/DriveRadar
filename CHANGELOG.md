@@ -3,6 +3,18 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] - 2026-12-21
+
+### Added
+- Nocturnal Amethyst & Glass Studio visual identity: `#0B0A12` canvas, ambient violet/cyan radial halos, translucent `backdrop-filter: blur(14px)` glass panels, `14px` card radii, `9px` control radii, `9999px` pill badges, luminous `#A855F7` primary buttons with outer glow, and smooth `180ms` hover elevation/border-glow transitions.
+- Light theme: crisp lavender-white `html[data-theme="light"]` variables, persisted in `localStorage` under `driveradar_theme` (default `"dark"`), with `#themeToggleBtn` in the topbar and a matching theme segment in the Settings modal.
+- Luminous violet squircle brand badge (`.brand-dot`, `28px × 28px`, `border-radius: 8px`, gradient fill).
+- Dark terminal surface (`#090811`, violet border) for `#mapModalBody` and `#briefPreview`.
+
+### Changed
+- Replaced the flat yellow/teal brutalist palette in `ui/style.css` with nocturnal amethyst-violet accents; all four `docs/screenshots/*.svg` previews re-rendered to match.
+- Version bumped to `v3.3.0`.
+
 ## [3.2.1] - 2026-12-21
 
 ### Added
