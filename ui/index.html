@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.3.0</title>
+  <title>DriveRadar v3.3.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.3.0</span>
+      <span class="brand-ver">v3.3.1</span>
     </div>
     <div class="top-actions">
       <div class="busy-chip" id="busyChip" hidden>
@@ -45,16 +45,16 @@
             </div>
           </div>
           <div class="menu-divider"></div>
-          <button class="menu-item" id="menuSettings">⚙ <span data-i18n="settings">Settings</span></button>
-          <button class="menu-item" id="menuUndo">↩ <span data-i18n="undoHistory">Undo History</span></button>
-          <button class="menu-item" id="menuCsv">⬇ <span data-i18n="csvExport">خروجی اکسل (CSV)</span></button>
-          <button class="menu-item" id="menuFfprobe">⏱ <span data-i18n="ffprobeTool">محاسبه زمان ویدیوها (FFprobe)</span></button>
-          <button class="menu-item" id="menuFolder">📁 <span data-i18n="scanFolder">اسکن یک پوشه خاص…</span></button>
-          <button class="menu-item" id="menuRegister">＋ <span data-i18n="registerDrive">ثبت نام هارد آفلاین</span></button>
-          <button class="menu-item" id="menuMaps">🗺 <span id="menuMapsLabel" data-i18n="treeMapsFolder">باز کردن پوشه نقشه‌های درختی</span></button>
-          <button class="menu-item" id="menuScanHistory">📜 <span data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</span></button>
+          <button class="menu-item" id="menuSettings"><span class="menu-ico">⚙</span><span data-i18n="settings">Settings</span></button>
+          <button class="menu-item" id="menuUndo"><span class="menu-ico">↩</span><span data-i18n="undoHistory">Undo History</span></button>
+          <button class="menu-item" id="menuCsv"><span class="menu-ico">⬇</span><span data-i18n="csvExport">خروجی اکسل (CSV)</span></button>
+          <button class="menu-item" id="menuFfprobe"><span class="menu-ico">⏱</span><span data-i18n="ffprobeTool">محاسبه زمان ویدیوها (FFprobe)</span></button>
+          <button class="menu-item" id="menuFolder"><span class="menu-ico">📁</span><span data-i18n="scanFolder">اسکن یک پوشه خاص…</span></button>
+          <button class="menu-item" id="menuRegister"><span class="menu-ico">＋</span><span data-i18n="registerDrive">ثبت نام هارد آفلاین</span></button>
+          <button class="menu-item" id="menuMaps"><span class="menu-ico">📂</span><span id="menuMapsLabel" data-i18n="treeMapsFolder">باز کردن پوشه نقشه‌های درختی</span></button>
+          <button class="menu-item" id="menuScanHistory"><span class="menu-ico">📜</span><span data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</span></button>
           <div class="menu-divider"></div>
-          <button class="menu-item" id="menuAbout">ⓘ <span data-i18n="about">About DriveRadar</span></button>
+          <button class="menu-item" id="menuAbout"><span class="menu-ico">ⓘ</span><span data-i18n="about">About DriveRadar</span></button>
         </div>
       </div>
     </div>
@@ -237,7 +237,7 @@
             <button class="btn accent" id="importPlanBtn">✓ <span data-i18n="validatePlan">Validate Plan</span></button>
             <button class="btn ghost" id="clearPlanBtn">✕ <span data-i18n="clear">Clear</span></button>
           </div>
-          <textarea id="planText" class="plan-textarea" spellcheck="false" placeholder=""></textarea>
+          <textarea id="planText" class="plan-textarea" dir="auto" spellcheck="false" placeholder=""></textarea>
           <div id="planResult"></div>
         </div>
       </div>
@@ -260,7 +260,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.3.0</span>
+    <span>DriveRadar v3.3.1</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -401,7 +401,7 @@
     <div class="modal">
       <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.0</span></p>
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.3.1</span></p>
         <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>
@@ -415,6 +415,8 @@
       </div>
     </div>
   </div>
+
+  <div id="cardContextMenu" class="card-menu-panel" role="menu" hidden></div>
 
   <script src="/static/app.js"></script>
 </body>

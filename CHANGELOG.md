@@ -3,6 +3,20 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.3.1] - 2026-12-21
+
+### Fixed
+- **Persistent floating card `⋮` menu:** Replaced per-card nested dropdown menus inside `#driveCards` with one shared floating `#cardContextMenu` popover inside `<body>`, positioned via `getBoundingClientRect()` with RTL/LTR edge clamping. Background 2-second `poll()` refreshes no longer close open menus; menus close cleanly on outside click, `Escape`, scroll/resize, or item selection.
+- **No card header overlap:** Removed `position: absolute` from `.card-menu-btn` and moved it inline inside `.drive-head-actions` alongside the status badge with theme-aware styling. Aligned icons and consistent hover color across all menu items (`Verify SHA-256 Only`, `Disable/Enable Auto SHA-256`, `Rename Drive`, `View Tree Map`).
+- **Windows-style drive card titles:** Stopped using raw hex volume serials as card primary titles when a volume has no label. Titles now show `<BaseName> (<Letter>)` (or `Local Disk` / `درایو محلی` fallback), wrapped in `.ltr` for clean RTL rendering; hardware serial (`SN: XXXX-XXXX`) stays neatly in the subtitle row.
+- **Light Mode & focus-ring polish:** Added `--topbar-bg` for `.topbar` in Dark and Light modes, improved Light Mode contrast for `.brand-name`, `.btn.ghost`, `.top-actions`, hover items, and progress tracks; switched `.seg button.active` text to `#FFFFFF` on `var(--accent-gradient)`; replaced harsh black click outlines on tabs/buttons with soft `:focus-visible` violet rings.
+- **Top menu icon & RTL polish:** Replaced the `🗺` map icon on the Tree Maps Folder menu item with `📂` and aligned all menu icons evenly; set `dir="auto"` and RTL placeholder styling on `#planText` so Persian placeholders read right-to-left while pasted JSON switches to monospace LTR.
+- **Persian copy polish:** Updated `ایندکس‌شده` → `بررسی‌شده`, `فایل‌های ایندکس‌شده` → `فایل‌های بررسی‌شده`, updated queue empty description to reference the AI Assistant tab, added a connected-but-unscanned fleet banner (`تعداد {n} هارد متصل است — برای شروع، روی «اسکن هارد» بزنید.`), and removed redundant `(Eject)` from Persian guides.
+- **Render optimization:** `renderFleet()` now skips rewriting `#driveCards.innerHTML` when the serialized card signature has not changed.
+
+### Changed
+- Version bumped to `v3.3.1`.
+
 ## [3.3.0] - 2026-12-21
 
 ### Added

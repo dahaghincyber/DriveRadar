@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.3.0 - Entry Point.
+"""DriveRadar v3.3.1 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.3.0"
+APP_VERSION = "3.3.1"
 
 
 def _code_dir() -> str:
@@ -1035,7 +1035,7 @@ class AppController:
             conn = connected_map.get(serial)
             online = conn is not None
             label = (conn.label if conn else "") or (fleet_row.get("label") if fleet_row else "") or (cat.get("label") if cat else "") or ""
-            display_name = (fleet_row.get("display_name") if fleet_row else "") or label or serial
+            display_name = (fleet_row.get("display_name") if fleet_row else "") or label or ""
             total = int(conn.total_bytes) if online and conn else int((cat or {}).get("total_bytes", 0) or (fleet_row or {}).get("total_bytes", 0) or 0)
             free = int(conn.free_bytes) if online and conn else int((cat or {}).get("free_bytes", 0) or (fleet_row or {}).get("free_bytes", 0) or 0)
             used = max(0, total - free)
@@ -1146,7 +1146,7 @@ class AppController:
                 cards.append(make_full_card(serial, None, cat))
 
         # Online first, then fleet order.
-        cards.sort(key=lambda c: (0 if c.get("online") else 1, 0 if c.get("indexed") else 1, c.get("display_name", "").lower()))
+        cards.sort(key=lambda c: (0 if c.get("online") else 1, 0 if c.get("indexed") else 1, (c.get("display_name") or c.get("letter") or c.get("volume_serial") or "").lower()))
         progress = self.orchestrator.get_fleet_progress(live)
         return {
             "drives": cards,

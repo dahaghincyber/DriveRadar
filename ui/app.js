@@ -1,4 +1,4 @@
-/* DriveRadar v3.0.3 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.3.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const I18N = {
   en: {
@@ -21,7 +21,9 @@ const I18N = {
     fleetPendingNames: "Registered, waiting for drive: {names}",
     fleetOfflineNames: "Mapped but unplugged: {names}",
     fleetNoRegistered: "No drives registered yet. Plug in a drive or register a drive name to start the fleet.",
+    fleetConnectedNotScanned: "{n} drive(s) connected — click «Scan Drive» to begin.",
     fleetAllMapped: "All registered drives are mapped. Safely plug the next drive when ready.",
+    localDisk: "Local Disk",
     badgeOnline: "ONLINE", badgeOffline: "OFFLINE", badgePending: "WAITING",
     badgeIndexed: "INDEXED", badgeScanning: "SCANNING", badgeUnindexed: "NOT SCANNED",
     scanDrive: "Scan Drive", rescanDrive: "Rescan", scanning: "Scanning…",
@@ -43,7 +45,7 @@ const I18N = {
     menuScanHistory: "Scan History & Timings",
     viewMap: "View Tree Map", bindDrive: "Bind Drive",
     cardMenu: "More actions", menuVerifySha: "Verify SHA-256 Only",
-    menuToggleAutoSha: "Toggle Auto SHA-256", menuRename: "Rename Drive",
+    menuToggleAutoSha: "Toggle Auto SHA-256", menuRename: "Rename Drive", menuViewMap: "View Tree Map",
     pendingBindHint: "Waiting for this drive to be plugged in. Open Bind to attach a connected drive.",
     neverScanned: "Never", lastScan: "Last scan", files: "Files", indexed: "Indexed",
     serial: "Serial", total: "Total", free: "Free", used: "Used",
@@ -192,13 +194,15 @@ const I18N = {
     mappedDrives: "{mapped}/{total} درایو نقشه‌برداری شد",
     mappedPill: "{mapped}/{total} نقشه‌برداری‌شده",
     connectedCount: "{n} متصل",
-    fleetGuide: "هارد بعدی را وصل کنید → اسکن → تمام! سپس به‌صورت ایمن جدا کنید (Eject) و هارد بعدی را وصل کنید.",
+    fleetGuide: "هارد بعدی را وصل کنید → اسکن → تمام! سپس به صورت ایمن جدا کنید و هارد بعدی را وصل کنید.",
     fleetPendingNames: "ثبت‌شده و منتظر اتصال: {names}",
     fleetOfflineNames: "نقشه‌برداری‌شده ولی جدا شده: {names}",
     fleetNoRegistered: "هنوز هاردی ثبت نشده است. یک هارد وصل کنید یا نام هارد را ثبت کنید.",
+    fleetConnectedNotScanned: "تعداد {n} هارد متصل است — برای شروع، روی «اسکن هارد» بزنید.",
     fleetAllMapped: "همه هاردهای ثبت‌شده نقشه‌برداری شدند. هر وقت آماده بودید هارد بعدی را وصل کنید.",
+    localDisk: "درایو محلی",
     badgeOnline: "متصل", badgeOffline: "آفلاین", badgePending: "در انتظار",
-    badgeIndexed: "ایندکس‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
+    badgeIndexed: "بررسی‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
     scanDrive: "اسکن هارد", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
     etaEstimate: "تخمین زمان اسکن: ~{eta}", prevScanDuration: "مدت اسکن قبلی: {d}",
     scanningBtn: "◎ در حال اسکن…",
@@ -217,10 +221,10 @@ const I18N = {
     shHistorySpeed: "MB/s", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
     menuScanHistory: "تاریخچه و زمان اسکن‌ها",
     viewMap: "نمایش نقشه درختی", bindDrive: "اتصال هارد",
-    cardMenu: "عملیات بیشتر", menuVerifySha: "تایید فقط SHA-256 این هارد",
-    menuToggleAutoSha: "تغییر SHA خودکار", menuRename: "تغییر نام نمایشی",
+    cardMenu: "عملیات بیشتر", menuVerifySha: "تایید SHA-256 این هارد",
+    menuToggleAutoSha: "تغییر SHA خودکار", menuRename: "تغییر نام نمایشی", menuViewMap: "نمایش نقشه درختی",
     pendingBindHint: "منتظر اتصال این هارد. برای اتصال به هارد متصل فعلی، دکمه اتصال را بزنید.",
-    neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "ایندکس‌شده",
+    neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "بررسی‌شده",
     serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
     quickHashes: "هش‌های سریع", fullHashes: "SHA-256 کامل",
     plugInToScan: "برای اسکن وصل کنید", discoveredDrive: "کشف‌شده",
@@ -229,7 +233,7 @@ const I18N = {
     refreshFindings: "بازخوانی یافته‌ها",
     statClusters: "خوشه‌های تکراری", statReclaimable: "فضای قابل آزادسازی", statUniqueCollect: "دارایی‌های محافظت‌شده Collect",
     statCollisions: "تریم / برخورد نام", statSingleCopy: "پوشه‌های تک‌نسخه پرخطر", statUnverified: "موارد در انتظار تایید",
-    statFiles: "فایل‌های ایندکس‌شده", statIndexedSize: "حجم ایندکس‌شده", statVerified: "{n} مورد تایید کامل SHA-256",
+    statFiles: "فایل‌های بررسی‌شده", statIndexedSize: "حجم بررسی‌شده", statVerified: "{n} مورد تایید کامل SHA-256",
     statReadOnly: "هشدار فقط‌خواندنی", statZeroBackup: "بدون پشتیبان جای دیگر", statNeedOnline: "نیازمند SHA-256 کامل",
     tabClusters: "خوشه‌های تکراری", tabUnique: "دارایی‌های یکتای Collect (محافظت‌شده)", tabCollisions: "تریم‌ها و برخوردها (فقط‌خواندنی)",
     tabSingleCopy: "ریسک تک‌نسخه", tabUnverified: "در انتظار تایید",
@@ -277,11 +281,11 @@ const I18N = {
     queueSubtitle: "مرحله اول عملیات تک‌هارد را اجرا می‌کند، سپس مرحله دوم کپی‌های بین دو هارد. هارد(های) لازم را وصل کنید تا دکمه شروع خودکار روشن شود.",
     refreshQueue: "بازخوانی صف", drivesConnected: "{n} متصل",
     queueSummaryTitle: "راهنمای هوشمند کمترین تعویض هارد",
-    guide1: "۱ · هارد بعدی را وصل کنید → اسکن → تمام! سپس به‌صورت ایمن جدا کنید (Eject) و هارد بعدی را وصل کنید.",
+    guide1: "۱ · هارد بعدی را وصل کنید → اسکن → تمام! سپس به صورت ایمن جدا کنید و هارد بعدی را وصل کنید.",
     guide2: "۲ · مرحله اول (تک‌هارد): ابتدا عملیات تک‌هارد (انتقال آنی به قرنطینه همان هارد + مانیفست Undo).",
     guide3: "۳ · مرحله دوم (انتقال بین دو هارد): کپی بین دو هارد + تایید دقیق SHA-256؛ MOVE_PROJECT فقط بعد از تایید، مبدأ را قرنطینه می‌کند.",
     queueEmpty: "هنوز مرحله‌ای در صف نیست.",
-    queueEmptyDesc: "نقشه هوش مصنوعی را بالا وارد کنید و اقدامات امن آن را به صف بفرستید. DriveRadar عملیات تک‌هارد را اول و سپس عملیات بین دو هارد را گروه‌بندی می‌کند.",
+    queueEmptyDesc: "نقشه هوش مصنوعی را در تب «مشاوره با هوش مصنوعی» وارد کنید و اقدامات امن آن را به صف بفرستید.",
     batchLabel: "{phase} #{id}", singleDrive: "تک‌هارد", twoDrive: "انتقال بین دو هارد",
     statusPending: "در انتظار", statusReady: "آماده", statusWaiting: "منتظر هارد", statusInProgress: "در حال اجرا",
     statusPaused: "متوقف — قابل ادامه", statusCompleted: "تکمیل‌شده", statusFailed: "ناموفق",
@@ -369,6 +373,8 @@ const state = {
   pollTimer: null,
   connectedLost: false,
   initialized: false,
+  lastFleetSig: "",
+  openMenuSerial: null,
 };
 
 function t(key, params = {}) {
@@ -536,6 +542,7 @@ function toggleTheme() {
 
 async function setLanguage(lang) {
   if (state.lang === lang) return;
+  closeCardContextMenu();
   state.lang = lang;
   applyStaticI18n();
   try {
@@ -615,20 +622,157 @@ async function refreshAfterJob(status) {
   if (!document.getElementById("undoModal").hidden) loadUndoList();
 }
 
+/* ---------------------------------------------------------------- drive naming & floating card menu */
+function getDriveSerialShort(c) {
+  return c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
+}
+
+function isRawSerialValue(name, serial, serialShort) {
+  const n = String(name || "").trim();
+  if (!n) return true;
+  const nu = n.toUpperCase();
+  const su = String(serial || "").trim().toUpperCase();
+  const ssu = String(serialShort || "").trim().toUpperCase();
+  if (su && nu === su) return true;
+  if (ssu && ssu !== "—" && nu === ssu) return true;
+  if (su && nu.replace(/-/g, "") === su.replace(/-/g, "")) return true;
+  return false;
+}
+
+function getDriveCustomName(c) {
+  const serialShort = getDriveSerialShort(c);
+  const dn = String(c.display_name || "").trim();
+  if (dn && !isRawSerialValue(dn, c.volume_serial, serialShort)) return dn;
+  const lbl = String(c.label || "").trim();
+  if (lbl && !isRawSerialValue(lbl, c.volume_serial, serialShort)) return lbl;
+  return "";
+}
+
+function getDriveBaseName(c) {
+  return getDriveCustomName(c) || t("localDisk");
+}
+
+function formatDriveLetter(c) {
+  const raw = String(c.letter || "").replace(/\\+$/, "").trim().toUpperCase();
+  if (!raw) return "";
+  return raw.endsWith(":") ? raw : `${raw}:`;
+}
+
+function getDriveTitleHtml(c) {
+  const baseName = getDriveBaseName(c);
+  if (c.online && !c.pending_registration) {
+    const letter = formatDriveLetter(c);
+    if (letter) return `${esc(baseName)} ${ltr(`(${letter})`)}`;
+  }
+  return esc(baseName);
+}
+
+function getDriveTitleText(c) {
+  const baseName = getDriveBaseName(c);
+  if (c.online && !c.pending_registration) {
+    const letter = formatDriveLetter(c);
+    if (letter) return `${baseName} (${letter})`;
+  }
+  return baseName;
+}
+
+function closeCardContextMenu() {
+  const menu = document.getElementById("cardContextMenu");
+  if (menu) {
+    menu.hidden = true;
+    menu.innerHTML = "";
+  }
+  document.querySelectorAll('.card-menu-btn[aria-expanded="true"]').forEach(b => {
+    b.setAttribute("aria-expanded", "false");
+  });
+  state.openMenuSerial = null;
+}
+
+function positionCardContextMenu(menu, btn) {
+  const rect = btn.getBoundingClientRect();
+  const isRtl = document.documentElement.dir === "rtl";
+  const margin = 8;
+  const menuW = menu.offsetWidth || 224;
+  const menuH = menu.offsetHeight || 160;
+
+  let left = isRtl ? rect.left : (rect.right - menuW);
+  if (left + menuW > window.innerWidth - margin) left = window.innerWidth - menuW - margin;
+  if (left < margin) left = margin;
+
+  let top = rect.bottom + 6;
+  if (top + menuH > window.innerHeight - margin) {
+    const above = rect.top - menuH - 6;
+    top = above >= margin ? above : Math.max(margin, window.innerHeight - menuH - margin);
+  }
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
+function openCardContextMenu(btn, serial) {
+  const menu = document.getElementById("cardContextMenu");
+  if (!menu) return;
+  const key = String(serial || "");
+  if (!menu.hidden && state.openMenuSerial === key) {
+    closeCardContextMenu();
+    return;
+  }
+  closeCardContextMenu();
+  const topMenu = document.getElementById("menuPanel");
+  if (topMenu) topMenu.hidden = true;
+
+  const cards = (state.drivesData && state.drivesData.drives) || [];
+  const c = cards.find(d => String(d.volume_serial || "") === key);
+  if (!c) return;
+
+  const isPending = !!c.pending_registration;
+  const skipAuto = Number(c.skip_auto_sha || 0) === 1;
+  const customName = getDriveCustomName(c);
+  const titleText = getDriveTitleText(c);
+  const items = [];
+
+  if (!isPending) {
+    items.push(
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="verify-sha" data-serial="${esc(c.volume_serial)}"><span class="menu-ico">🔐</span><span>${esc(t("menuVerifySha"))}</span></button>`,
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${skipAuto ? 1 : 0}"><span class="menu-ico">${skipAuto ? "▶" : "⏸"}</span><span>${esc(skipAuto ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</span></button>`,
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(customName)}"><span class="menu-ico">✏️</span><span>${esc(t("menuRename"))}</span></button>`
+    );
+    if (c.has_tree_map) {
+      items.push(
+        `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">📂</span><span>${esc(t("menuViewMap"))}</span></button>`
+      );
+    }
+  } else {
+    items.push(
+      `<button type="button" class="card-menu-item" role="menuitem" data-action="bind-pending" data-name="${esc(c.display_name || "")}"><span class="menu-ico">✏️</span><span>${esc(t("bindDrive"))}</span></button>`
+    );
+  }
+
+  menu.innerHTML = items.join("");
+  menu.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+  state.openMenuSerial = key;
+  positionCardContextMenu(menu, btn);
+}
+
 /* ---------------------------------------------------------------- fleet */
 function renderFleet() {
   const data = state.drivesData;
   if (!data) return;
   const fp = data.fleet_progress || { total: 0, mapped: 0, scanned: 0, mapped_label: "0/0", mapped_pct: 0 };
+  const connectedLen = (data.connected_serials || []).length;
+  const cards = data.drives || [];
+  const scannedCount = safeNum(fp.scanned) || cards.filter(d => d.indexed).length;
   const pill = document.getElementById("fleetProgressPill");
   pill.textContent = t("mappedPill", { mapped: fp.mapped, total: fp.total });
   const text = document.getElementById("fleetProgressText");
-  if (!fp.total) {
+  if (connectedLen > 0 && scannedCount === 0) {
+    text.textContent = t("fleetConnectedNotScanned", { n: connectedLen });
+  } else if (!fp.total) {
     text.textContent = t("fleetNoRegistered");
   } else {
     text.textContent = t("mappedDrives", { mapped: fp.mapped, total: fp.total });
   }
-  document.getElementById("connectedCount").textContent = t("connectedCount", { n: (data.connected_serials || []).length });
+  document.getElementById("connectedCount").textContent = t("connectedCount", { n: connectedLen });
   document.getElementById("fleetProgressBar").style.width = `${Math.max(0, Math.min(100, fp.mapped_pct || 0))}%`;
   const pendingNames = fp.pending_names || [];
   const offlineNames = fp.offline_mapped_names || [];
@@ -639,10 +783,40 @@ function renderFleet() {
   if (fp.total) hints.push(t("fleetGuide"));
   document.getElementById("fleetPendingNames").textContent = hints.join("  ·  ");
 
-  const cards = data.drives || [];
   const container = document.getElementById("driveCards");
   const navBadge = document.getElementById("navFleetBadge");
   if (navBadge) navBadge.textContent = String(cards.filter(c => c.online && !c.pending_registration).length);
+
+  const fleetSig = JSON.stringify({
+    lang: state.lang,
+    cal: state.calendar,
+    cards: cards.map(c => [
+      c.volume_serial || "",
+      c.display_name || "",
+      c.label || "",
+      c.letter || "",
+      !!c.online,
+      !!c.pending_registration,
+      !!c.indexed,
+      !!c.scanning,
+      c.scan_state || "",
+      c.paused_pct || 0,
+      Number(c.skip_auto_sha || 0),
+      c.used_bytes || 0,
+      c.free_bytes || 0,
+      c.total_bytes || 0,
+      c.used_pct || 0,
+      c.last_scan_at || "",
+      c.file_count || 0,
+      c.total_indexed_bytes || 0,
+      c.quick_hashed_count || 0,
+      c.full_sha_count || 0,
+      !!c.has_tree_map,
+    ]),
+  });
+  if (fleetSig === state.lastFleetSig) return;
+  state.lastFleetSig = fleetSig;
+
   if (!cards.length) {
     container.innerHTML = `<div class="empty-state">${esc(t("fleetNoRegistered"))}</div>`;
     return;
@@ -663,9 +837,9 @@ function renderFleet() {
     if (c.scan_state === "paused") badges.push(`<span class="badge-paused">${esc(t("badgePaused", { pct: ltr(String(c.paused_pct || 0)) }))}</span>`);
     if (Number(c.skip_auto_sha || 0) === 1) badges.push(`<span class="badge sha-auto-off">${esc(t("shaAutoOff"))}</span>`);
 
-    const serialShort = c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
-    const displayName = c.display_name || c.label || "";
-    const menuName = c.display_name || c.label || c.volume_serial || "";
+    const serialShort = getDriveSerialShort(c);
+    const titleHtml = getDriveTitleHtml(c);
+    const titleText = getDriveTitleText(c);
 
     let body = "";
     if (isPending) {
@@ -711,30 +885,23 @@ function renderFleet() {
         actions.push(`<button class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
       }
       if (c.has_tree_map) {
-        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(menuName)}">▤ ${esc(t("viewMap"))}</button>`);
+        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}">▤ ${esc(t("viewMap"))}</button>`);
       }
     }
-    const drivePath = c.mount_point || (c.letter ? `${c.letter}\\` : "");
     const serialMeta = isPending
       ? esc(t("badgePending"))
-      : [
-          drivePath ? ltr(drivePath) : "",
-          ltr(`SN: ${serialShort}`),
-        ].filter(Boolean).join(" · ");
+      : ltr(`SN: ${serialShort}`);
+    const isMenuOpen = state.openMenuSerial !== null && state.openMenuSerial === String(c.volume_serial || "");
+    const menuBtnHtml = !isPending
+      ? `<button type="button" class="card-menu-btn" data-menu-serial="${esc(c.volume_serial)}" aria-label="${esc(t("cardMenu"))}" aria-haspopup="menu" aria-expanded="${isMenuOpen ? "true" : "false"}">⋮</button>`
+      : "";
     return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
-      <div class="drive-card-head" style="position:relative">
-        <button class="card-menu-btn" aria-label="${esc(t("cardMenu"))}">⋮</button>
-        <div class="card-menu-panel" hidden>
-          <button class="card-menu-item" data-action="verify-sha" data-serial="${esc(c.volume_serial)}">🔐 ${esc(t("menuVerifySha"))}</button>
-          <button class="card-menu-item" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${Number(c.skip_auto_sha || 0)}">${esc(Number(c.skip_auto_sha || 0) === 1 ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</button>
-          <button class="card-menu-item" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(displayName)}">✏️ ${esc(t("menuRename"))}</button>
-          ${c.has_tree_map ? `<button class="card-menu-item" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(menuName)}">▤ ${esc(t("menuViewMap"))}</button>` : ""}
-        </div>
-        <div>
-          <div class="drive-title">${esc(displayName || serialShort)}</div>
+      <div class="drive-card-head">
+        <div class="drive-head-info">
+          <div class="drive-title">${titleHtml}</div>
           <div class="drive-serial">${serialMeta}</div>
         </div>
-        <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div>
+        <div class="drive-head-actions">${badges.join("")}${menuBtnHtml}</div>
       </div>
       ${body}
       <div class="drive-actions">${actions.join("")}</div>
@@ -1108,7 +1275,7 @@ async function sendToQueue() {
 function serialDisplayName(serial) {
   const drives = (state.drivesData && state.drivesData.drives) || [];
   const found = drives.find(d => (d.volume_serial || "").toUpperCase() === String(serial || "").toUpperCase());
-  if (found) return found.display_name || found.label || serial;
+  if (found) return getDriveBaseName(found);
   const fleet = (state.drivesData && state.drivesData.fleet) || [];
   const f = fleet.find(r => (r.volume_serial || "").toUpperCase() === String(serial || "").toUpperCase());
   return f ? f.display_name : serial;
@@ -1314,7 +1481,9 @@ function openRegisterModal(prefillName = "", prefillSerial = "") {
   const options = [`<option value="">${esc(t("bindLater"))}</option>`];
   connected.filter(d => d.volume_serial).forEach(d => {
     const selected = prefillSerial && d.volume_serial.toUpperCase() === prefillSerial.toUpperCase() ? "selected" : "";
-    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(d.display_name || d.label || "")}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(d.display_name || d.label || "Drive")} · ${lri(d.serial_short || d.volume_serial)} · ${lri(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
+    const baseName = getDriveBaseName(d);
+    const customName = getDriveCustomName(d);
+    options.push(`<option value="${esc(d.volume_serial)}" data-name="${esc(customName)}" data-total="${d.total_bytes || 0}" data-free="${d.free_bytes || 0}" ${selected}>${esc(baseName)} · ${lri(d.serial_short || d.volume_serial)} · ${lri(d.letter || "")} ${d.online ? "●" : "○"}</option>`);
   });
   select.innerHTML = options.join("");
   openModal("registerModal");
@@ -1476,6 +1645,7 @@ function wireEvents() {
   });
   document.getElementById("menuBtn").addEventListener("click", (e) => {
     e.stopPropagation();
+    closeCardContextMenu();
     const panel = document.getElementById("menuPanel");
     panel.hidden = !panel.hidden;
   });
@@ -1483,6 +1653,10 @@ function wireEvents() {
     const panel = document.getElementById("menuPanel");
     const wrap = e.target.closest(".menu-wrap");
     if (!wrap && !panel.hidden) panel.hidden = true;
+    const ctxMenu = document.getElementById("cardContextMenu");
+    if (ctxMenu && !ctxMenu.hidden && !e.target.closest("#cardContextMenu") && !e.target.closest(".card-menu-btn")) {
+      closeCardContextMenu();
+    }
   });
   document.getElementById("menuPanel").addEventListener("click", async (e) => {
     const b = e.target.closest("button");
@@ -1603,27 +1777,34 @@ function wireEvents() {
   document.getElementById("refreshQueueBtn").addEventListener("click", poll);
 
   document.getElementById("driveCards").addEventListener("click", async (e) => {
-    const btn = e.target.closest("button[data-action]");
-    if (btn) {
-      await handleDriveAction(btn.dataset.action, btn);
-      const panel = btn.closest(".card-menu-panel");
-      if (panel) panel.hidden = true;
-      return;
-    }
     const menuBtn = e.target.closest(".card-menu-btn");
     if (menuBtn) {
       e.stopPropagation();
-      const card = menuBtn.closest(".drive-card");
-      document.querySelectorAll(".card-menu-panel").forEach(p => {
-        if (p !== menuBtn.nextElementSibling) p.hidden = true;
-      });
-      const panel = menuBtn.nextElementSibling;
-      if (panel && panel.classList.contains("card-menu-panel")) panel.hidden = !panel.hidden;
+      openCardContextMenu(menuBtn, menuBtn.dataset.menuSerial || "");
       return;
     }
-    if (!e.target.closest(".card-menu-panel") && !e.target.closest(".card-menu-btn")) {
-      document.querySelectorAll(".card-menu-panel").forEach(p => p.hidden = true);
+    const btn = e.target.closest("button[data-action]");
+    if (btn) {
+      closeCardContextMenu();
+      await handleDriveAction(btn.dataset.action, btn);
+      return;
     }
+  });
+
+  const ctxMenu = document.getElementById("cardContextMenu");
+  if (ctxMenu) {
+    ctxMenu.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      closeCardContextMenu();
+      await handleDriveAction(btn.dataset.action, btn);
+    });
+  }
+  window.addEventListener("scroll", () => {
+    if (state.openMenuSerial !== null) closeCardContextMenu();
+  }, { passive: true, capture: true });
+  window.addEventListener("resize", () => {
+    if (state.openMenuSerial !== null) closeCardContextMenu();
   });
 
   document.getElementById("findingsTabs").addEventListener("click", (e) => {
@@ -1703,7 +1884,7 @@ function wireEvents() {
     if (e.key === "Escape") {
       closeAllModals();
       document.getElementById("menuPanel").hidden = true;
-      document.querySelectorAll(".card-menu-panel").forEach(p => p.hidden = true);
+      closeCardContextMenu();
     }
   });
   document.getElementById("registerSerialSelect").addEventListener("change", (e) => {
