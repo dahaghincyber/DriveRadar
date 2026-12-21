@@ -504,9 +504,7 @@ class AppController:
                 with self.lock:
                     self.last_error = str(exc)
             finally:
-                with self.lock:
-                    self.busy = False
-                self._process_scan_queue()
+                self._process_scan_queue(release_if_empty=True)
 
         threading.Thread(target=wrapper, daemon=True).start()
 
@@ -630,27 +628,37 @@ class AppController:
             finally:
                 was_paused = isinstance(res, dict) and res.get("paused")
                 with self.lock:
-                    self.busy = False
                     self.scanning_serials.discard(serial)
                     if not was_paused:
                         self.active_scan = None
                     else:
                         self.active_scan = dict(self.active_scan or {})
                         self.active_scan["status"] = "paused"
+                        self.busy = False
                 if not was_paused:
-                    self._process_scan_queue()
+                    self._process_scan_queue(release_if_empty=True)
 
         threading.Thread(target=wrapped, daemon=True).start()
 
-    def _process_scan_queue(self) -> None:
+    def _process_scan_queue(self, *, release_if_empty: bool = False) -> None:
         """Pop the next online queued drive and start scanning it.
 
         Called whenever a scan finishes (or gracefully times out). Unplugged
         queued drives are skipped cleanly without touching their data.
+        When ``release_if_empty`` is True, the caller kept ``self.busy = True``
+        to prevent any race window between finishing one job and popping the next.
         """
         with self.lock:
-            if self.busy or not self.scan_queue:
+            if not release_if_empty and self.busy:
                 return
+            if not self.scan_queue:
+                if release_if_empty:
+                    self.busy = False
+                    self.current_job = None
+                return
+            # Hold busy=True across queue pop + persist so waiters never observe
+            # busy=False with an empty queue before the next job starts.
+            self.busy = True
             live_serials: Set[str] = set()
             try:
                 live_serials = {d.volume_serial.upper() for d in drive_identity.list_drives()}
@@ -666,6 +674,8 @@ class AppController:
                 self.scan_queue.pop(0)
             if target is None:
                 self._persist_scan_queue()
+                self.busy = False
+                self.current_job = None
                 return
             self.scan_queue.pop(0)
             self._persist_scan_queue()
@@ -687,9 +697,8 @@ class AppController:
                         )
                     finally:
                         with self.lock:
-                            self.busy = False
                             self.current_job = None
-                        self._process_scan_queue()
+                        self._process_scan_queue(release_if_empty=True)
 
                 threading.Thread(target=run_verify, daemon=True).start()
                 return
@@ -717,7 +726,14 @@ class AppController:
             self.active_scan["started_at"] = time.time()
             path = target.get("path") or ""
 
-        drive_info, scan_path, serial = self._resolve_drive(serial, path)
+        try:
+            drive_info, scan_path, serial = self._resolve_drive(serial, path)
+        except Exception as exc:
+            with self.lock:
+                self.last_error = str(exc)
+                self.active_scan = None
+            self._process_scan_queue(release_if_empty=True)
+            return
         used_bytes = int(drive_info.used_bytes)
         display_name = drive_info.label or serial
         with self.lock:
@@ -894,9 +910,8 @@ class AppController:
                 run_verify()
             finally:
                 with self.lock:
-                    self.busy = False
                     self.current_job = None
-                self._process_scan_queue()
+                self._process_scan_queue(release_if_empty=True)
 
         threading.Thread(target=job, daemon=True).start()
         return {"ok": True, "queued": False, "volume_serial": serial}
