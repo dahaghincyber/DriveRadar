@@ -3,6 +3,13 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.0.2] - 2026-12-21
+
+### Fixed
+- Windows multi-drive enumeration: `GetLogicalDriveStringsW` now re-allocates when the buffer is too small and slices the raw NUL-separated buffer instead of `buf.value`, so all logical drives are detected instead of only the first (`C:\`).
+- Backend watchdog premature shutdown: every HTTP request (`/api/poll`, `/api/status`, `/api/drives`, `/api/analyze/start`, ...) now refreshes `ctrl.last_ping` at the start of `do_GET`/`do_POST`, and the idle watchdog timeout is raised from 40s to 90s so the local server stays alive while the UI polls.
+- UI: a single localized disconnect notice instead of repeated `Failed to fetch` toasts while the server is unreachable, plus `navigator.sendBeacon("/api/shutdown")` on `beforeunload` for a clean shutdown.
+
 ## [3.0.1] - 2026-12-20
 
 ### Added

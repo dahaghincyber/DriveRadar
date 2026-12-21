@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# DriveRadar v3.0.1
+# DriveRadar v3.0.2
 
 **رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیوهای ویدیو و رسانه.**
 
@@ -257,7 +257,7 @@ DriveRadar/
 برای انتشار:
 
 ```powershell
-git tag -a v3.0.1 -m "DriveRadar v3.0.1 - UX, Persian localization, Vazirmatn fallback and 4-tab layout"
+git tag -a v3.0.2 -m "DriveRadar v3.0.2 - Multi-drive detection and watchdog fix"
 git push origin main --tags
 ```
 

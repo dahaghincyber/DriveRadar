@@ -263,8 +263,19 @@ def _list_windows_drives(include_network: bool = False, include_cdrom: bool = Fa
     if not result_len:
         return []
 
+    # GetLogicalDriveStringsW fills a NUL-separated multi-string buffer and
+    # returns the character count. buf.value truncates at the first NUL, which
+    # hides every drive after the first one. When the buffer was too small,
+    # re-allocate with the reported length, then slice the raw buffer (which
+    # keeps embedded NULs) and split on NUL instead of using buf.value.
+    if result_len >= buf_len:
+        buf = ctypes.create_unicode_buffer(result_len + 2)
+        result_len = k32.GetLogicalDriveStringsW(len(buf), buf)
+        if not result_len:
+            return []
+
     drives: List[DriveInfo] = []
-    raw = buf.value
+    raw = buf[:result_len]
     roots = [p for p in raw.split("\x00") if p.strip()]
     for root in roots:
         root = root.strip()

@@ -1,4 +1,4 @@
-# DriveRadar v3.0.1
+# DriveRadar v3.0.2
 
 **Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
 
@@ -255,7 +255,7 @@ Runtime files created beside the app / executable: `driveradar_catalog.db`, `man
 To release:
 
 ```powershell
-git tag -a v3.0.1 -m "DriveRadar v3.0.1 - UX, Persian localization, Vazirmatn fallback and 4-tab layout"
+git tag -a v3.0.2 -m "DriveRadar v3.0.2 - Multi-drive detection and watchdog fix"
 git push origin main --tags
 ```
 

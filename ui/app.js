@@ -1,4 +1,4 @@
-/* DriveRadar v3.0.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.0.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const I18N = {
   en: {
@@ -1460,3 +1460,9 @@ async function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+window.addEventListener("beforeunload", () => {
+  try {
+    navigator.sendBeacon("/api/shutdown");
+  } catch (e) { /* best-effort clean shutdown */ }
+});

@@ -40,7 +40,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.0.1"
+APP_VERSION = "3.0.2"
 
 
 def get_app_dir() -> str:
@@ -682,6 +682,7 @@ def make_handler(ctrl: AppController):
                 return
 
             try:
+                ctrl.last_ping = time.time()
                 if path == "/api/ping":
                     ctrl.last_ping = time.time()
                     return self._send_json({"ok": True, "version": APP_VERSION})
@@ -725,6 +726,7 @@ def make_handler(ctrl: AppController):
         def do_POST(self):
             path = urllib.parse.urlparse(self.path).path
             try:
+                ctrl.last_ping = time.time()
                 data = self._read_json()
                 if path == "/api/browse-folder":
                     if not ctrl.dialog_dispatcher:
@@ -904,7 +906,7 @@ def main():
         time.sleep(20)
         while not ctrl.shutdown_requested.is_set():
             time.sleep(5)
-            if not ctrl.busy and (time.time() - ctrl.last_ping) > 40.0:
+            if not ctrl.busy and (time.time() - ctrl.last_ping) > 90.0:
                 ctrl.shutdown_requested.set()
                 dispatcher.shutdown_event.set()
                 break
