@@ -1,4 +1,4 @@
-/* DriveRadar v3.0.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.0.3 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const I18N = {
   en: {
@@ -25,7 +25,7 @@ const I18N = {
     badgeOnline: "ONLINE", badgeOffline: "OFFLINE", badgePending: "WAITING",
     badgeIndexed: "INDEXED", badgeScanning: "SCANNING", badgeUnindexed: "NOT SCANNED",
     scanDrive: "Scan Drive", rescanDrive: "Rescan", scanning: "Scanning…",
-    viewMap: "View Tree Map", registerAndScan: "Register & Scan", bindDrive: "Bind Drive",
+    viewMap: "View Tree Map", bindDrive: "Bind Drive",
     pendingBindHint: "Waiting for this drive to be plugged in. Open Bind to attach a connected drive.",
     neverScanned: "Never", lastScan: "Last scan", files: "Files", indexed: "Indexed",
     serial: "Serial", total: "Total", free: "Free", used: "Used",
@@ -139,6 +139,14 @@ const I18N = {
     actionMoveProject: "MOVE_PROJECT", actionRescueUnique: "RESCUE_UNIQUE",
     ruleNoHardDelete: "no_hard_delete", guardRejected: "Rejected by hard safety guardrail.",
     applyAutoRefresh: "Live — auto-refresh every 2s",
+    dataFolder: "Data Folder",
+    openDataFolder: "Open Data Folder",
+    treeMapsFolder: "Tree Maps Folder",
+    mapSavedTo: "Saved to:",
+    mapReveal: "Reveal in Folder",
+    mapCopy: "Copy Map",
+    mapSaveAs: "Save As…",
+    rename: "Rename",
   },
   fa: {
     menu: "منو", refresh: "بازخوانی", cancel: "لغو", language: "زبان", calendar: "تقویم",
@@ -165,7 +173,7 @@ const I18N = {
     badgeOnline: "متصل", badgeOffline: "آفلاین", badgePending: "در انتظار",
     badgeIndexed: "ایندکس‌شده", badgeScanning: "در حال اسکن", badgeUnindexed: "اسکن‌نشده",
     scanDrive: "اسکن هارد", rescanDrive: "اسکن مجدد", scanning: "در حال اسکن…",
-    viewMap: "نمایش نقشه درختی", registerAndScan: "ثبت و اسکن", bindDrive: "اتصال هارد",
+    viewMap: "نمایش نقشه درختی", bindDrive: "اتصال هارد",
     pendingBindHint: "منتظر اتصال این هارد. برای اتصال به هارد متصل فعلی، دکمه اتصال را بزنید.",
     neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "ایندکس‌شده",
     serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
@@ -279,6 +287,14 @@ const I18N = {
     actionMoveProject: "MOVE_PROJECT", actionRescueUnique: "RESCUE_UNIQUE",
     ruleNoHardDelete: "no_hard_delete", guardRejected: "توسط قوانین ایمنی سخت‌گیرانه رد شد.",
     applyAutoRefresh: "زنده — بازخوانی خودکار هر ۲ ثانیه",
+    dataFolder: "پوشه داده‌ها",
+    openDataFolder: "باز کردن پوشه داده‌ها",
+    treeMapsFolder: "پوشه نقشه‌های درختی",
+    mapSavedTo: "ذخیره شد در:",
+    mapReveal: "نمایش در پوشه",
+    mapCopy: "کپی نقشه",
+    mapSaveAs: "ذخیره در مسیر دلخواه…",
+    rename: "تغییر نام",
   }
 };
 
@@ -593,9 +609,7 @@ function renderFleet() {
     } else {
       if (c.online) {
         actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
-        if (!c.in_fleet) {
-          actions.push(`<button class="btn ghost small" data-action="register-discovered" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.label || c.display_name || "")}">＋ ${esc(t("registerAndScan"))}</button>`);
-        }
+        actions.push(`<button class="btn ghost small" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.display_name || c.label || "")}">✏️ ${esc(t("rename"))}</button>`);
       } else if (c.indexed) {
         actions.push(`<button class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
       }
@@ -634,7 +648,7 @@ async function handleDriveAction(action, el) {
     } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
   } else if (action === "map") {
     await openMapModal(serial, el.dataset.name || serial);
-  } else if (action === "register-discovered") {
+  } else if (action === "rename") {
     openRegisterModal(el.dataset.name || "", serial);
   } else if (action === "bind-pending") {
     openRegisterModal(el.dataset.name || "", "");
@@ -1127,14 +1141,45 @@ function closeAllModals() { document.querySelectorAll(".modal-backdrop").forEach
 async function openMapModal(serial, name) {
   document.getElementById("mapModalTitle").textContent = t("mapTitle", { name: name || serial });
   const body = document.getElementById("mapModalBody");
+  const info = document.getElementById("mapModalInfo");
+  const actions = document.getElementById("mapModalActions");
   body.textContent = t("mapLoading");
+  info.textContent = "";
+  actions.hidden = true;
   openModal("mapModal");
+  let mapFilePath = "";
+  let mapText = "";
   try {
     const res = await api(`/api/drive-map?serial=${encodeURIComponent(serial)}&calendar=${encodeURIComponent(state.calendar)}`);
-    body.textContent = res.tree_map || t("mapEmpty");
+    mapText = res.tree_map || t("mapEmpty");
+    mapFilePath = res.file_path || "";
+    body.textContent = mapText;
+    if (mapFilePath) {
+      info.innerHTML = `${esc(t("mapSavedTo"))} <span class="ltr">${esc(mapFilePath)}</span>`;
+      actions.hidden = false;
+    }
   } catch (e) {
     body.textContent = e.message;
   }
+  document.getElementById("mapRevealBtn").onclick = async () => {
+    if (!mapFilePath) return;
+    try {
+      await api("/api/open-explorer", { body: { path: mapFilePath } });
+    } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+  };
+  document.getElementById("mapCopyBtn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(mapText);
+      toast(t("mapCopy"), "info");
+    } catch (e) { toast(t("briefCopyFailed"), "warn"); }
+  };
+  document.getElementById("mapSaveAsBtn").onclick = async () => {
+    try {
+      const res = await api("/api/save-text", { body: { text: mapText, title: t("mapSaveAs"), initialfile: (mapFilePath.split(/[\\/]/).pop() || "Map.txt") } });
+      if (res.cancelled) return;
+      toast(t("briefExported", { path: lri(res.path) }), "info", 6000);
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  };
 }
 
 function openRegisterModal(prefillName = "", prefillSerial = "") {
@@ -1175,6 +1220,7 @@ async function saveRegister() {
 
 function openSettingsModal() {
   document.getElementById("settingLargeFolder").value = (state.settings && state.settings.large_folder_gb) || 50;
+  document.getElementById("settingDataFolderPath").textContent = (state.settings && state.settings.app_dir) || "";
   renderActiveSegs();
   openModal("settingsModal");
 }
@@ -1322,6 +1368,13 @@ function wireEvents() {
         await poll();
       } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
     } else if (id === "menuRegister") openRegisterModal("", "");
+    else if (id === "menuMaps") {
+      document.getElementById("menuPanel").hidden = true;
+      const dir = (state.settings && state.settings.maps_dir) || "";
+      if (dir) {
+        try { await api("/api/open-explorer", { body: { path: dir } }); } catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+      }
+    }
     else if (id === "menuAbout") openModal("aboutModal");
   });
 
@@ -1402,6 +1455,12 @@ function wireEvents() {
     await startBatch(b.dataset.batch);
   });
 
+  document.getElementById("openDataFolderBtn").addEventListener("click", async () => {
+    const dir = (state.settings && state.settings.app_dir) || "";
+    if (!dir) return;
+    try { await api("/api/open-explorer", { body: { path: dir } }); }
+    catch (err) { toast(t("toastRequestFailed", { msg: err.message }), "error"); }
+  });
   document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
   document.getElementById("saveRegisterBtn").addEventListener("click", saveRegister);
   document.getElementById("browseManifestBtn").addEventListener("click", async () => {

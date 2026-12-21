@@ -3,6 +3,20 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.0.3] - 2026-12-21
+
+### Added
+- Persistent data directory: the SQLite catalog (`driveradar_catalog.db`), undo manifests and tree maps now live in `%LOCALAPPDATA%\DriveRadar` on Windows (`~/.driveradar` on Linux/macOS) instead of next to the executable, with a `DRIVERADAR_DATA_DIR` override for tests/portable mode and automatic one-time migration of an existing catalog. The Settings modal shows the active data folder with an **Open Data Folder** button.
+- Automatic `.txt` tree map export on every drive scan and `/api/drive-map` request, saved as UTF-8 with BOM (`utf-8-sig`) to `<app_dir>/maps/Map_<Label>_<Serial>.txt` for Windows Notepad and browser uploads.
+- Drive Map modal now shows the saved file path and adds **Reveal in Folder** (opens Explorer with the map file selected), **Copy Map**, and **Save As...** actions. The main menu gains a **Tree Maps Folder** shortcut.
+- Findings are restored automatically from the existing catalog on startup, so reopening the app immediately shows previous analysis results.
+
+### Changed
+- Drives are auto-registered on scan: the redundant **Register & Scan** button was removed from drive cards, leaving one primary **Scan Drive / Rescan** button plus a subtle **Rename** action for custom nicknames. The toolbar **Register Drive Name** button remains for pre-registering offline drives.
+
+### Fixed
+- Opening a folder via `/api/open-explorer` now opens that folder itself in Explorer instead of selecting it inside its parent directory.
+
 ## [3.0.2] - 2026-12-21
 
 ### Fixed

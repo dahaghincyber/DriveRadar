@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.0.2</title>
+  <title>DriveRadar v3.0.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.0.2</span>
+      <span class="brand-ver">v3.0.3</span>
     </div>
     <div class="top-actions">
       <div class="busy-chip" id="busyChip" hidden>
@@ -48,6 +48,7 @@
           <button class="menu-item" id="menuFfprobe">⏱ <span data-i18n="ffprobeTool">FFprobe Durations</span></button>
           <button class="menu-item" id="menuFolder">📁 <span data-i18n="scanFolder">Scan Folder…</span></button>
           <button class="menu-item" id="menuRegister">＋ <span data-i18n="registerDrive">Register Drive Name</span></button>
+          <button class="menu-item" id="menuMaps">🗺 <span id="menuMapsLabel" data-i18n="treeMapsFolder">Tree Maps Folder</span></button>
           <div class="menu-divider"></div>
           <button class="menu-item" id="menuAbout">ⓘ <span data-i18n="about">About DriveRadar</span></button>
         </div>
@@ -170,7 +171,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.0.2</span>
+    <span>DriveRadar v3.0.3</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -198,6 +199,13 @@
           <div class="seg" id="settingsCalSeg">
             <button type="button" data-cal="shamsi" data-i18n="calendarShamsi">Shamsi</button>
             <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">Gregorian</button>
+          </div>
+        </div>
+        <div class="field">
+          <span id="settingDataFolderLabel" data-i18n="dataFolder">Data Folder</span>
+          <div class="row wrap">
+            <span id="settingDataFolderPath" class="ltr"></span>
+            <button class="btn ghost" id="openDataFolderBtn" data-i18n="openDataFolder">Open Data Folder</button>
           </div>
         </div>
         <p class="hint" data-i18n="settingsHint">Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.</p>
@@ -251,7 +259,13 @@
     <div class="modal wide">
       <div class="modal-head"><h2 id="mapModalTitle">Drive Map</h2><button class="close-btn" data-close-modal="mapModal">✕</button></div>
       <div class="modal-body">
+        <div id="mapModalInfo" class="meta-line"></div>
         <pre id="mapModalBody" class="code-box tree-box"></pre>
+        <div class="row wrap" id="mapModalActions" style="margin-top:10px">
+          <button class="btn ghost" id="mapRevealBtn">📂 <span id="mapRevealLabel" data-i18n="mapReveal">Reveal in Folder</span></button>
+          <button class="btn ghost" id="mapCopyBtn">📋 <span id="mapCopyLabel" data-i18n="mapCopy">Copy Map</span></button>
+          <button class="btn ghost" id="mapSaveAsBtn">💾 <span id="mapSaveAsLabel" data-i18n="mapSaveAs">Save As…</span></button>
+        </div>
       </div>
     </div>
   </div>
@@ -261,7 +275,7 @@
     <div class="modal">
       <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.0.2</span></p>
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.0.3</span></p>
         <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>

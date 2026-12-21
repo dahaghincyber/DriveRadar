@@ -40,13 +40,40 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.0.2"
+APP_VERSION = "3.0.3"
 
 
-def get_app_dir() -> str:
+def _code_dir() -> str:
+    """Directory holding DriveRadar.py / the frozen executable (legacy data location)."""
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
+
+
+def get_app_dir() -> str:
+    """Persistent application data directory.
+
+    Honors ``DRIVERADAR_DATA_DIR`` for tests/portable mode, otherwise defaults to
+    ``%LOCALAPPDATA%\\DriveRadar`` on Windows and ``~/.driveradar`` elsewhere.
+    Automatically migrates an existing catalog next to the executable/script.
+    """
+    env_dir = os.environ.get("DRIVERADAR_DATA_DIR")
+    if env_dir:
+        data_dir = env_dir
+    elif os.name == "nt":
+        data_dir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "DriveRadar")
+    else:
+        data_dir = os.path.join(os.path.expanduser("~"), ".driveradar")
+    os.makedirs(data_dir, exist_ok=True)
+
+    old_db = os.path.join(_code_dir(), "driveradar_catalog.db")
+    new_db = os.path.join(data_dir, "driveradar_catalog.db")
+    if os.path.isfile(old_db) and not os.path.isfile(new_db):
+        try:
+            shutil.copy2(old_db, new_db)
+        except OSError:
+            pass
+    return data_dir
 
 
 def get_bundle_dir() -> str:
@@ -158,6 +185,8 @@ class AppController:
         self.engine = RadarEngine(self.app_dir)
         self.catalog = self.engine.catalog
         self.manifests_dir = os.path.join(self.app_dir, "manifests")
+        self.maps_dir = os.path.join(self.app_dir, "maps")
+        os.makedirs(self.maps_dir, exist_ok=True)
         self.orchestrator = Orchestrator(
             self.engine.db_path,
             app_dir=self.app_dir,
@@ -183,6 +212,14 @@ class AppController:
 
         self._load_settings()
 
+        # Auto-restore radar findings from the existing catalog on startup so
+        # reopening the app shows the previous analysis without a manual click.
+        try:
+            if self.catalog.list_drives():
+                self._analyze_now()
+        except Exception:
+            self.findings = None
+
     # -- settings ---------------------------------------------------------
     def _load_settings(self) -> None:
         self.settings = {
@@ -201,6 +238,8 @@ class AppController:
             "calendar": self.settings.get("calendar", "shamsi"),
             "large_folder_gb": float(self.settings.get("large_folder_gb", 50.0)),
             "version": APP_VERSION,
+            "app_dir": self.app_dir,
+            "maps_dir": self.maps_dir,
         }
 
     def update_settings(self, data: Dict[str, Any]) -> Dict:
@@ -336,6 +375,10 @@ class AppController:
                 total_indexed_bytes=res.get("total_bytes", 0),
             )
             findings = self._analyze_now(progress_cb=self.set_progress)
+            try:
+                self.save_drive_map_file(serial, calendar=calendar)
+            except Exception:
+                pass
             out = dict(res)
             out["findings_stats"] = findings.to_dict()["stats"]
             return out
@@ -437,6 +480,26 @@ class AppController:
         return {"path": out}
 
     # -- live drive / queue payloads -------------------------------------
+    def save_drive_map_file(self, serial: str, calendar: str = "shamsi") -> str:
+        """Render a drive's ASCII tree map and persist it as a utf-8-sig .txt file.
+
+        Returns the absolute path of the saved map file.
+        """
+        serial = (serial or "").strip().upper()
+        tree_text = self.engine.render_drive_map(serial, calendar=calendar) or ""
+        drive = self.catalog.get_drive(serial) or {}
+        label = (drive.get("label") or drive.get("root_path") or serial).strip()
+        safe_label = "".join(ch for ch in label if ch.isalnum() or ch in (" ", "-", "_")).strip() or "Drive"
+        safe_label = safe_label.replace(" ", "_")
+        serial_short = serial[:4] + "-" + serial[4:8] if len(serial) == 8 else serial
+        maps_dir = self.maps_dir
+        os.makedirs(maps_dir, exist_ok=True)
+        file_name = f"Map_{safe_label}_{serial_short}.txt"
+        file_path = os.path.join(maps_dir, file_name)
+        with open(file_path, "w", encoding="utf-8-sig", newline="") as f:
+            f.write(tree_text)
+        return file_path
+
     def build_drives_payload(self, live: Optional[List[drive_identity.DriveInfo]] = None) -> Dict:
         if live is None:
             try:
@@ -712,7 +775,12 @@ def make_handler(ctrl: AppController):
                 if path == "/api/drive-map":
                     serial = (qs.get("serial") or [""])[0]
                     calendar = (qs.get("calendar") or [ctrl.settings.get("calendar", "shamsi")])[0]
-                    return self._send_json({"tree_map": ctrl.engine.render_drive_map(serial, calendar=calendar)})
+                    tree_text = ctrl.engine.render_drive_map(serial, calendar=calendar)
+                    try:
+                        map_path = ctrl.save_drive_map_file(serial, calendar=calendar)
+                    except Exception:
+                        map_path = ""
+                    return self._send_json({"tree_map": tree_text, "file_path": map_path})
                 if path == "/api/undo/list":
                     return self._send_json({"manifests": ctrl.orchestrator.list_manifests()})
                 if path == "/api/ai/brief-text":
@@ -819,10 +887,28 @@ def make_handler(ctrl: AppController):
                     if not fp or not os.path.exists(win_long_path(fp)):
                         raise RuntimeError("Path not found on this system.")
                     if os.name == "nt":
-                        subprocess.Popen(["explorer", "/select,", os.path.normpath(fp)])
+                        if os.path.isdir(fp):
+                            subprocess.Popen(["explorer", os.path.normpath(fp)])
+                        else:
+                            subprocess.Popen(["explorer", "/select,", os.path.normpath(fp)])
                     else:
-                        subprocess.Popen(["xdg-open", os.path.dirname(fp)])
+                        target = fp if os.path.isdir(fp) else os.path.dirname(fp)
+                        subprocess.Popen(["xdg-open", target])
                     return self._send_json({"ok": True})
+                if path == "/api/save-text":
+                    text = data.get("text", "")
+                    title = data.get("title", "Save tree map as…")
+                    initialfile = data.get("initialfile", "Map.txt")
+                    if not ctrl.dialog_dispatcher:
+                        raise RuntimeError("Native dialog dispatcher is not available.")
+                    p = ctrl.dialog_dispatcher.request_dialog(
+                        "save_brief", title=title, initialfile=initialfile
+                    )
+                    if not p:
+                        return self._send_json({"cancelled": True})
+                    with open(p, "w", encoding="utf-8-sig", newline="") as f:
+                        f.write(text)
+                    return self._send_json({"ok": True, "path": p})
                 if path == "/api/shutdown":
                     ctrl.shutdown_requested.set()
                     if ctrl.dialog_dispatcher:
