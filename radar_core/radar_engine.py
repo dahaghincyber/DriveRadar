@@ -14,6 +14,7 @@ Auto-Radar analysis detects, without any manual Master/Cleanup role split:
 from __future__ import annotations
 
 import csv
+import ctypes
 import hashlib
 import json
 import os
@@ -26,7 +27,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import drive_identity, mapper
 from .mapper import (
@@ -81,44 +82,292 @@ CAMERA_NAME_PATTERNS = [
 DEFAULT_LARGE_FOLDER_BYTES = 50 * 1024 ** 3  # 50 GB
 
 
+class FileStallTimeoutError(Exception):
+    """Raised by compute_full_sha256 / compute_quick_hash when a single file read
+    stalls past stall_timeout_sec.
+
+    The caller decides what to do with the stalled file (skip it, keep it
+    unverified, never quarantine it) without aborting the rest of the scan.
+    """
+
+    def __init__(self, filepath: str, stall_timeout_sec: float):
+        super().__init__(f"File read stalled for >{stall_timeout_sec}s: {filepath}")
+        self.filepath = filepath
+        self.stall_timeout_sec = stall_timeout_sec
+
+
+def _resolve_stall_timeout(drive_type: Optional[str], stall_timeout_sec: Optional[float]) -> float:
+    if stall_timeout_sec is not None:
+        return float(stall_timeout_sec)
+    if str(drive_type or "").lower() == "fixed":
+        return 25.0
+    return 45.0
+
+
 # ---------------------------------------------------------------------------
 # Hashing / probing utilities
 # ---------------------------------------------------------------------------
 
-def compute_quick_hash(filepath: str, chunk_size: int = 65536) -> str:
-    """3-point quick hash: file size + 64KB from head, middle and tail."""
+def compute_quick_hash(
+    filepath: str,
+    chunk_size: int = 65536,
+    stall_timeout_sec: Optional[float] = None,
+    drive_type: Optional[str] = None,
+) -> str:
+    """3-point quick hash: file size + 64KB from head, middle and tail.
+
+    ``stall_timeout_sec`` (default 15s) runs the same per-file stall watchdog as
+    :func:`compute_full_sha256` so a blocked read on a bad sector does not hang
+    the indexing pass.
+    """
     lp = win_long_path(filepath)
     size = os.path.getsize(lp)
+    resolved_timeout = (
+        float(stall_timeout_sec) if stall_timeout_sec is not None else 15.0
+    )
+
     h = hashlib.sha256()
     h.update(str(size).encode("utf-8"))
-    with open(lp, "rb") as f:
-        if size <= chunk_size * 3:
-            h.update(f.read())
-        else:
-            h.update(f.read(chunk_size))
-            f.seek(size // 2 - chunk_size // 2)
-            h.update(f.read(chunk_size))
-            f.seek(max(0, size - chunk_size))
-            h.update(f.read(chunk_size))
+    last_activity = [time.time()]
+    stall_event = threading.Event()
+    stall_reason: List[Optional[str]] = [None]
+    worker_thread = None
+    watchdog = None
+    k32 = None
+
+    if os.name == "nt" and resolved_timeout and resolved_timeout > 0:
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        THREAD_ALL_ACCESS = 0x001F0003
+        worker_thread = k32.OpenThread(
+            THREAD_ALL_ACCESS, False, wintypes.DWORD(ctypes.windll.kernel32.GetCurrentThreadId())
+        )
+
+        def watchdog_fn() -> None:
+            while not stall_event.wait(0.25):
+                if time.time() - last_activity[0] > resolved_timeout:
+                    stall_reason[0] = "stall"
+                    if worker_thread is not None and k32 is not None:
+                        try:
+                            k32.CancelSynchronousIo(worker_thread)
+                        except Exception:
+                            pass
+                    stall_event.set()
+                    break
+
+        watchdog = threading.Thread(target=watchdog_fn, daemon=True)
+        watchdog.start()
+
+    try:
+        with open(lp, "rb") as f:
+            if size <= chunk_size * 3:
+                data = f.read()
+                if data:
+                    last_activity[0] = time.time()
+                    h.update(data)
+            else:
+                h.update(f.read(chunk_size))
+                last_activity[0] = time.time()
+                f.seek(size // 2 - chunk_size // 2)
+                h.update(f.read(chunk_size))
+                last_activity[0] = time.time()
+                f.seek(max(0, size - chunk_size))
+                h.update(f.read(chunk_size))
+                last_activity[0] = time.time()
+    finally:
+        stall_event.set()
+        if watchdog is not None:
+            watchdog.join(timeout=2.0)
+        if worker_thread is not None:
+            try:
+                ctypes.windll.kernel32.CloseHandle(worker_thread)
+            except Exception:
+                pass
+    if stall_reason[0] == "stall":
+        raise FileStallTimeoutError(lp, resolved_timeout)
     return h.hexdigest()
+
+
+def _run_stall_watchdog(
+    k32: Any,
+    worker_thread: Any,
+    stall_event: threading.Event,
+    stall_reason: List[Optional[str]],
+    cancel_event: Optional[threading.Event],
+    last_activity: List[float],
+    resolved_timeout: float,
+) -> None:
+    while not stall_event.wait(0.25):
+        if cancel_event is not None and cancel_event.is_set():
+            stall_reason[0] = "cancel"
+            stall_event.set()
+            if worker_thread is not None and k32 is not None:
+                try:
+                    k32.CancelSynchronousIo(worker_thread)
+                except Exception:
+                    pass
+            break
+        if time.time() - last_activity[0] > resolved_timeout:
+            stall_reason[0] = "stall"
+            if worker_thread is not None and k32 is not None:
+                try:
+                    k32.CancelSynchronousIo(worker_thread)
+                except Exception:
+                    pass
+            stall_event.set()
+            break
 
 
 def compute_full_sha256(
     filepath: str,
     cancel_event: Optional[threading.Event] = None,
     chunk_size: int = 4 * 1024 * 1024,
+    progress_bytes_cb: Optional[Callable[[int], None]] = None,
+    stall_timeout_sec: Optional[float] = None,
+    drive_type: Optional[str] = None,
 ) -> Optional[str]:
+    """Hash a file with byte-accurate progress and a per-file stall watchdog.
+
+    ``progress_bytes_cb`` is invoked with the number of bytes just read (roughly
+    every 16 MB chunk) so callers can compute byte-weighted progress instead of
+    file-count progress that freezes on multi-gigabyte files.
+
+    ``stall_timeout_sec`` starts a background watchdog: if zero bytes are read for
+    longer than the timeout (bad sectors, sleeping USB, ...), the blocked ``ReadFile``
+    syscall is cancelled on Windows via ``CancelSynchronousIo`` and
+    :class:`FileStallTimeoutError` is raised so only this file is skipped.
+    """
     lp = win_long_path(filepath)
+    resolved_timeout = _resolve_stall_timeout(drive_type, stall_timeout_sec)
+
     h = hashlib.sha256()
-    with open(lp, "rb") as f:
-        while True:
-            if cancel_event is not None and cancel_event.is_set():
-                return None
-            data = f.read(chunk_size)
-            if not data:
-                break
-            h.update(data)
+    last_activity = [time.time()]
+    stall_event = threading.Event()
+    stall_reason: List[Optional[str]] = [None]
+    worker_thread = None
+    watchdog = None
+    k32 = None
+
+    if os.name == "nt" and resolved_timeout and resolved_timeout > 0:
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        THREAD_ALL_ACCESS = 0x001F0003
+        worker_thread = k32.OpenThread(
+            THREAD_ALL_ACCESS, False, wintypes.DWORD(ctypes.windll.kernel32.GetCurrentThreadId())
+        )
+
+        watchdog = threading.Thread(
+            target=_run_stall_watchdog,
+            args=(k32, worker_thread, stall_event, stall_reason, cancel_event, last_activity, resolved_timeout),
+            daemon=True,
+        )
+        watchdog.start()
+
+    try:
+        with open(lp, "rb") as f:
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    return None
+                try:
+                    data = f.read(chunk_size)
+                except OSError:
+                    if stall_event.is_set():
+                        if stall_reason[0] == "stall":
+                            raise FileStallTimeoutError(lp, resolved_timeout)
+                        return None
+                    raise
+                if not data:
+                    break
+                h.update(data)
+                last_activity[0] = time.time()
+                if progress_bytes_cb is not None:
+                    progress_bytes_cb(len(data))
+    finally:
+        stall_event.set()
+        if watchdog is not None:
+            watchdog.join(timeout=2.0)
+        if worker_thread is not None:
+            try:
+                ctypes.windll.kernel32.CloseHandle(worker_thread)
+            except Exception:
+                pass
     return h.hexdigest()
+
+
+def compute_adaptive_timeouts(
+    drive_info: Any,
+    used_bytes: int,
+    candidate_sha_bytes: int = 0,
+    history_stats: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Compute scan/SHA stage timeouts proportional to drive size, used space, type
+    and history. Never returns a hardcoded fixed whole-scan timeout.
+
+    Scale inputs:
+      1. used_bytes / total_bytes of the drive (a 10 TB drive with 7 TB used gets
+         proportionally much more time than a 100 GB drive).
+      2. drive_type (removable/external USB gets a conservative 15 MB/s floor;
+         fixed internal gets 60 MB/s floor) and historical measured speed from
+         scan_history if available, with a 2.5x safety multiplier.
+      3. For SHA-256 verification, sha_stage_max_sec scales directly to
+         candidate_sha_bytes (max(120.0, (candidate_sha_bytes / floor) * 2.5)).
+
+    Returns a dict with scan_timeout_sec, sha_stage_max_sec, stall_timeout_sec and
+    human-readable fmt fields.
+    """
+    if isinstance(drive_info, dict):
+        drive_type = str(drive_info.get("drive_type") or "removable").lower()
+        total_bytes = int(drive_info.get("total_bytes") or 0)
+        free_bytes = int(drive_info.get("free_bytes") or 0)
+        di_used = int(drive_info.get("used_bytes", used_bytes) or used_bytes)
+    else:
+        drive_type = str(getattr(drive_info, "drive_type", "removable") or "removable").lower()
+        total_bytes = int(getattr(drive_info, "total_bytes", 0) or 0)
+        di_used = int(getattr(drive_info, "used_bytes", used_bytes) or used_bytes)
+
+    used_bytes = max(0, int(used_bytes or di_used))
+    total_bytes = max(0, int(total_bytes))
+
+    is_removable = drive_type != "fixed"
+    floor_bytes_per_sec = 15 * 1024 * 1024 if is_removable else 60 * 1024 * 1024
+
+    measured_mbps = 0.0
+    if history_stats:
+        try:
+            measured_mbps = float(history_stats.get("mb_per_sec") or 0.0)
+        except (TypeError, ValueError):
+            measured_mbps = 0.0
+
+    if measured_mbps > 0:
+        effective_bytes_per_sec = max(floor_bytes_per_sec, int((measured_mbps * 1e6) / 2.5))
+    else:
+        effective_bytes_per_sec = floor_bytes_per_sec
+
+    # Indexing budget scales with used space plus metadata overhead per file.
+    scan_timeout_sec = max(60.0, (used_bytes / effective_bytes_per_sec) * 1.5)
+    scan_timeout_sec = min(scan_timeout_sec, 24.0 * 3600.0)
+
+    # SHA-256 verification budget scales directly to candidate bytes.
+    sha_stage_max_sec = max(120.0, (candidate_sha_bytes / effective_bytes_per_sec) * 2.5)
+    sha_stage_max_sec = min(sha_stage_max_sec, 7.0 * 24.0 * 3600.0)
+
+    stall_timeout_sec = 25.0 if drive_type == "fixed" else 45.0
+
+    return {
+        "drive_type": drive_type,
+        "total_bytes": total_bytes,
+        "used_bytes": used_bytes,
+        "floor_bytes_per_sec": int(floor_bytes_per_sec),
+        "effective_bytes_per_sec": int(effective_bytes_per_sec),
+        "measured_mbps": round(measured_mbps, 2),
+        "scan_timeout_sec": round(scan_timeout_sec, 1),
+        "scan_timeout_fmt": format_duration(scan_timeout_sec),
+        "sha_stage_max_sec": round(sha_stage_max_sec, 1),
+        "sha_stage_max_fmt": format_duration(sha_stage_max_sec),
+        "stall_timeout_sec": stall_timeout_sec,
+    }
 
 
 def find_ffprobe() -> Optional[str]:
@@ -356,6 +605,39 @@ class CatalogDB:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_files_name ON files(name)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_folders_vol ON folders(volume_serial)")
 
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS scan_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    volume_serial TEXT NOT NULL,
+                    display_name TEXT DEFAULT '',
+                    label TEXT DEFAULT '',
+                    drive_type TEXT DEFAULT '',
+                    used_bytes INTEGER DEFAULT 0,
+                    file_count INTEGER DEFAULT 0,
+                    folder_count INTEGER DEFAULT 0,
+                    duration_sec REAL DEFAULT 0.0,
+                    files_per_sec REAL DEFAULT 0.0,
+                    mb_per_sec REAL DEFAULT 0.0,
+                    timed_out INTEGER DEFAULT 0,
+                    scanned_at TEXT DEFAULT ''
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_scan_history_serial ON scan_history(volume_serial, id)"
+            )
+
+            # Safe migration for existing catalogs: add last_scan_duration_sec to drives.
+            existing = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(drives)").fetchall()
+            }
+            if "last_scan_duration_sec" not in existing:
+                conn.execute(
+                    "ALTER TABLE drives ADD COLUMN last_scan_duration_sec REAL DEFAULT 0.0"
+                )
+
     # -- settings ---------------------------------------------------------
     def get_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
         with self._connect() as conn:
@@ -389,8 +671,9 @@ class CatalogDB:
                 INSERT INTO drives (
                     volume_serial, label, mount_point, root_path, total_bytes, free_bytes,
                     filesystem, drive_type, file_count, total_indexed_bytes,
-                    quick_hashed_count, full_sha_count, last_scan_at, tree_json, tree_map, scan_errors
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    quick_hashed_count, full_sha_count, last_scan_duration_sec,
+                    last_scan_at, tree_json, tree_map, scan_errors
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(volume_serial) DO UPDATE SET
                     label = excluded.label,
                     mount_point = excluded.mount_point,
@@ -403,6 +686,7 @@ class CatalogDB:
                     total_indexed_bytes = excluded.total_indexed_bytes,
                     quick_hashed_count = excluded.quick_hashed_count,
                     full_sha_count = excluded.full_sha_count,
+                    last_scan_duration_sec = excluded.last_scan_duration_sec,
                     last_scan_at = excluded.last_scan_at,
                     tree_json = excluded.tree_json,
                     tree_map = excluded.tree_map,
@@ -421,6 +705,7 @@ class CatalogDB:
                     int(drive_record.get("total_indexed_bytes", sum(f.size for f in files))),
                     int(drive_record.get("quick_hashed_count", 0)),
                     int(drive_record.get("full_sha_count", 0)),
+                    float(drive_record.get("last_scan_duration_sec", 0.0) or 0.0),
                     drive_record.get("last_scan_at", now_iso),
                     drive_record.get("tree_json", ""),
                     drive_record.get("tree_map", ""),
@@ -577,6 +862,237 @@ class CatalogDB:
             except Exception:
                 pass
         return drive.get("tree_map", "") or ""
+
+    # -- scan history -------------------------------------------------------
+    def record_scan_history(
+        self,
+        volume_serial: str,
+        display_name: str = "",
+        label: str = "",
+        drive_type: str = "",
+        used_bytes: int = 0,
+        file_count: int = 0,
+        folder_count: int = 0,
+        duration_sec: float = 0.0,
+        files_per_sec: float = 0.0,
+        mb_per_sec: float = 0.0,
+        timed_out: bool = False,
+    ) -> None:
+        """Persist one scan run and keep only the latest 200 entries overall."""
+        now_iso = datetime.now().isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO scan_history (
+                    volume_serial, display_name, label, drive_type, used_bytes,
+                    file_count, folder_count, duration_sec, files_per_sec,
+                    mb_per_sec, timed_out, scanned_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    volume_serial,
+                    display_name,
+                    label,
+                    drive_type,
+                    int(used_bytes or 0),
+                    int(file_count or 0),
+                    int(folder_count or 0),
+                    float(duration_sec or 0.0),
+                    float(files_per_sec or 0.0),
+                    float(mb_per_sec or 0.0),
+                    1 if timed_out else 0,
+                    now_iso,
+                ),
+            )
+            # Retain only the latest 200 entries overall.
+            conn.execute(
+                """
+                DELETE FROM scan_history WHERE id NOT IN (
+                    SELECT id FROM scan_history ORDER BY id DESC LIMIT 200
+                )
+                """
+            )
+            conn.execute(
+                "UPDATE drives SET last_scan_duration_sec = ? WHERE volume_serial = ?",
+                (float(duration_sec or 0.0), volume_serial),
+            )
+
+    def append_scan_error(self, volume_serial: str, message: str) -> None:
+        """Append a warning to a drive's persisted scan_errors (kept trimmed to 50)."""
+        serial = (volume_serial or "").strip().upper()
+        if not serial or not message:
+            return
+        with self._connect() as conn:
+            row = conn.execute("SELECT scan_errors FROM drives WHERE volume_serial = ?", (serial,)).fetchone()
+            if row is None:
+                return
+            try:
+                errors = json.loads(row["scan_errors"] or "[]")
+            except Exception:
+                errors = []
+            errors.append(message)
+            conn.execute(
+                "UPDATE drives SET scan_errors = ? WHERE volume_serial = ?",
+                (json.dumps(errors[-50:], ensure_ascii=False), serial),
+            )
+
+    def get_scan_history(self, limit: int = 30) -> List[Dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM scan_history
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (int(limit),),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    @staticmethod
+    def _fmt_duration(seconds: float) -> str:
+        total = int(round(float(seconds or 0.0)))
+        hrs, rem = divmod(total, 3600)
+        mins, secs = divmod(rem, 60)
+        if hrs > 0:
+            return f"{hrs:02d}:{mins:02d}:{secs:02d}"
+        return f"{mins:02d}:{secs:02d}"
+
+    def estimate_scan_duration(
+        self,
+        volume_serial: str,
+        used_bytes: int,
+        drive_type: str = "removable",
+        cached_file_count: int = 0,
+    ) -> Dict[str, Any]:
+        """Three-tier self-learning scan duration estimator.
+
+        Returns:
+            estimated_sec, estimated_fmt, source, confidence,
+            previous_duration_sec, previous_duration_fmt
+        """
+        volume_serial = (volume_serial or "").strip().upper()
+        used_bytes = int(used_bytes or 0)
+        drive_type = str(drive_type or "removable").lower()
+        cached_file_count = int(cached_file_count or 0)
+
+        history = self.get_scan_history(limit=200)
+
+        def est_files_for(hist_used: int, hist_files: int) -> int:
+            if cached_file_count > 0:
+                return cached_file_count
+            if hist_used > 0 and hist_files > 0:
+                return max(1, int(hist_files * (used_bytes / max(1, hist_used))))
+            return max(1, cached_file_count or 1)
+
+        # ------------------------------------------------------------------
+        # Tier 1 — exact drive history (high confidence)
+        # ------------------------------------------------------------------
+        own_runs = [
+            r for r in history
+            if str(r.get("volume_serial") or "").upper() == volume_serial
+            and float(r.get("duration_sec") or 0) > 0.5
+            and int(r.get("timed_out") or 0) == 0
+        ]
+        if own_runs:
+            runs = sorted(own_runs, key=lambda r: int(r.get("id") or 0))
+            weights = list(range(1, len(runs) + 1))
+            total_w = float(sum(weights))
+            prev_dur = float(runs[-1].get("duration_sec") or 0)
+            weighted_dur = sum(
+                float(r.get("duration_sec") or 0) * w for r, w in zip(runs, weights)
+            ) / total_w
+            hist_used = float(runs[-1].get("used_bytes") or 0)
+            hist_files = int(runs[-1].get("file_count") or 0)
+            est_files = est_files_for(int(hist_used), hist_files)
+            scale = 0.5 * (used_bytes / max(1, int(hist_used))) + 0.5 * (
+                est_files / max(1, hist_files)
+            )
+            estimated_sec = max(2.0, weighted_dur * scale)
+            return {
+                "estimated_sec": round(estimated_sec, 1),
+                "estimated_fmt": self._fmt_duration(estimated_sec),
+                "source": "drive_history",
+                "confidence": "high",
+                "previous_duration_sec": round(prev_dur, 1),
+                "previous_duration_fmt": self._fmt_duration(prev_dur),
+            }
+
+        # ------------------------------------------------------------------
+        # Tier 2 — fleet / drive-type calibration (medium confidence)
+        # ------------------------------------------------------------------
+        fleet_runs = [
+            r for r in history
+            if float(r.get("duration_sec") or 0) > 0.5
+            and int(r.get("timed_out") or 0) == 0
+        ]
+        if drive_type != "removable":
+            typed = [
+                r for r in fleet_runs if str(r.get("drive_type") or "").lower() == drive_type
+            ]
+            if typed:
+                fleet_runs = typed
+        if fleet_runs:
+            bytes_per_file_list = []
+            files_per_sec_list = []
+            mb_per_sec_list = []
+            for r in fleet_runs:
+                dur = float(r.get("duration_sec") or 0)
+                ub = int(r.get("used_bytes") or 0)
+                fc = int(r.get("file_count") or 0)
+                if dur <= 0:
+                    continue
+                if fc > 0 and ub > 0:
+                    bytes_per_file_list.append(ub / fc)
+                files_per_sec_list.append(fc / dur)
+                mb_per_sec_list.append((ub / 1e6) / dur)
+            if files_per_sec_list and mb_per_sec_list:
+                import statistics
+
+                med_fps = statistics.median(files_per_sec_list)
+                med_mbps = statistics.median(mb_per_sec_list)
+                med_bpf = (
+                    statistics.median(bytes_per_file_list) if bytes_per_file_list else 0.0
+                )
+                est_files = (
+                    cached_file_count
+                    if cached_file_count > 0
+                    else (max(1, int(used_bytes / med_bpf)) if med_bpf > 0 else 1)
+                )
+                file_sec = (est_files / med_fps) * 0.70 if med_fps > 0 else 0.0
+                mb_sec = ((used_bytes / 1e6) / med_mbps) * 0.30 if med_mbps > 0 else 0.0
+                estimated_sec = max(2.0, file_sec + mb_sec)
+                prev = fleet_runs[0]  # most recent overall
+                prev_dur = float(prev.get("duration_sec") or 0)
+                return {
+                    "estimated_sec": round(estimated_sec, 1),
+                    "estimated_fmt": self._fmt_duration(estimated_sec),
+                    "source": "fleet_history",
+                    "confidence": "medium",
+                    "previous_duration_sec": round(prev_dur, 1),
+                    "previous_duration_fmt": self._fmt_duration(prev_dur),
+                }
+
+        # ------------------------------------------------------------------
+        # Tier 3 — cold-start hardware baseline (low confidence)
+        # ------------------------------------------------------------------
+        if drive_type == "fixed":
+            files_per_sec, mb_per_sec = 350.0, 600.0
+        else:
+            files_per_sec, mb_per_sec = 45.0, 180.0
+        est_files = cached_file_count if cached_file_count > 0 else max(
+            1, int(used_bytes / 2_000_000)
+        )
+        file_sec = est_files / files_per_sec
+        mb_sec = (used_bytes / 1e6) / mb_per_sec
+        estimated_sec = max(2.0, file_sec + mb_sec)
+        return {
+            "estimated_sec": round(estimated_sec, 1),
+            "estimated_fmt": self._fmt_duration(estimated_sec),
+            "source": "hardware_baseline",
+            "confidence": "low",
+            "previous_duration_sec": 0.0,
+            "previous_duration_fmt": "—",
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -836,6 +1352,9 @@ class RadarEngine:
         min_size_bytes: int = 0,
         cancel_event: Optional[threading.Event] = None,
         progress_cb: Optional[Callable[[str, float, str], None]] = None,
+        scan_timeout_sec: Optional[float] = None,
+        sha_stage_max_sec: Optional[float] = None,
+        stall_timeout_sec: Optional[float] = None,
     ) -> Dict:
         t0 = time.time()
         abs_root = os.path.abspath(root_path)
@@ -844,6 +1363,14 @@ class RadarEngine:
 
         info = drive_info or drive_identity.get_volume_info(abs_root)
         serial = info.volume_serial.upper()
+
+        timeouts = compute_adaptive_timeouts(info, used_bytes=info.used_bytes)
+        effective_scan_timeout = (
+            float(scan_timeout_sec) if scan_timeout_sec is not None else float(timeouts["scan_timeout_sec"])
+        )
+        effective_stall = float(stall_timeout_sec) if stall_timeout_sec is not None else float(timeouts["stall_timeout_sec"])
+        sha_stage_max = float(sha_stage_max_sec) if sha_stage_max_sec is not None else float(timeouts["sha_stage_max_sec"])
+        scan_deadline = t0 + effective_scan_timeout
 
         # Carry forward cached full SHA-256 for unchanged files on re-scan.
         old_hashes: Dict[str, Tuple[int, str, str]] = {}
@@ -860,6 +1387,7 @@ class RadarEngine:
             min_size_bytes=min_size_bytes,
             cancel_event=cancel_event,
             progress_cb=progress_cb,
+            skip_win_sxs=True,
         )
         if scan.cancelled:
             return {
@@ -875,6 +1403,7 @@ class RadarEngine:
         quick_count = 0
         full_count = 0
         done = 0
+        timed_out = False
 
         for sf in scan.files:
             if cancel_event is not None and cancel_event.is_set():
@@ -884,14 +1413,27 @@ class RadarEngine:
                     "errors": errors,
                     "elapsed_sec": time.time() - t0,
                 }
+            if time.time() > scan_deadline and not timed_out:
+                # Graceful adaptive timeout recovery: commit everything indexed so far,
+                # keep the drive indexed (never discard progress) and report the timeout.
+                timed_out = True
+                errors.append(
+                    f"Adaptive indexing timeout reached ({timeouts['scan_timeout_fmt']}): partial index committed, "
+                    "remaining files left unverified and safe to rescan later."
+                )
+                break
+
             done += 1
             if progress_cb and (done == 1 or done % 25 == 0 or done == total_files):
                 pct = 10.0 + 80.0 * (done / max(1, total_files))
                 progress_cb("Indexing files (3-point quick hash)", pct, sf.name)
             qh = ""
             try:
-                qh = compute_quick_hash(sf.path)
+                qh = compute_quick_hash(sf.path, stall_timeout_sec=effective_stall, drive_type=info.drive_type)
                 quick_count += 1
+            except FileStallTimeoutError as exc:
+                errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
+                qh = ""
             except Exception as exc:
                 errors.append(f"Quick hash error for {sf.path}: {exc}")
 
@@ -901,7 +1443,12 @@ class RadarEngine:
                 fh = cached[2]
             elif compute_full and qh:
                 try:
-                    got = compute_full_sha256(sf.path, cancel_event=cancel_event)
+                    got = compute_full_sha256(
+                        sf.path,
+                        cancel_event=cancel_event,
+                        stall_timeout_sec=effective_stall,
+                        drive_type=info.drive_type,
+                    )
                     if got is None:
                         return {
                             "cancelled": True,
@@ -910,6 +1457,8 @@ class RadarEngine:
                             "elapsed_sec": time.time() - t0,
                         }
                     fh = got
+                except FileStallTimeoutError as exc:
+                    errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
                 except Exception as exc:
                     errors.append(f"SHA-256 error for {sf.path}: {exc}")
 
@@ -935,6 +1484,7 @@ class RadarEngine:
         tree_json = json.dumps(scan.tree_to_json(), ensure_ascii=False) if scan.root else ""
         folders = mapper.collect_folder_records(scan.root)
         now_iso = datetime.now().isoformat()
+        elapsed = time.time() - t0
         drive_record = {
             "volume_serial": serial,
             "label": info.label or "",
@@ -949,6 +1499,7 @@ class RadarEngine:
             "quick_hashed_count": quick_count,
             "full_sha_count": full_count,
             "last_scan_at": now_iso,
+            "last_scan_duration_sec": elapsed,
             "tree_json": tree_json,
             "tree_map": tree_map,
             "scan_errors": errors[:100],
@@ -959,6 +1510,8 @@ class RadarEngine:
 
         return {
             "cancelled": False,
+            "timed_out": timed_out,
+            "timeout_reached": timed_out,
             "volume_serial": serial,
             "label": info.label or "",
             "file_count": len(files),
@@ -969,7 +1522,9 @@ class RadarEngine:
             "folder_count": len(folders),
             "tree_map": tree_map,
             "errors": errors[:50],
-            "elapsed_sec": time.time() - t0,
+            "elapsed_sec": elapsed,
+            "scan_timeout_sec": effective_scan_timeout,
+            "sha_stage_max_sec": sha_stage_max,
         }
 
     # -- auto-radar analysis ---------------------------------------------
@@ -1034,43 +1589,124 @@ class RadarEngine:
         candidate_groups = [g for g in quick_groups.values() if len(g) > 1]
         unverified: List[UnverifiedCluster] = []
         total_candidates = sum(len(g) for g in candidate_groups)
-        done = 0
 
         # Step 2: full SHA-256 verification for quick-hash candidates.
+        # Byte-weighted progress: percentage = total candidate bytes hashed, so the
+        # UI never freezes at 20% on multi-gigabyte files.
+        hash_needed: List[IndexedFile] = []
+        for group in candidate_groups:
+            for f in group:
+                if not f.full_sha256 and resolve_path(f):
+                    hash_needed.append(f)
+        total_candidate_bytes = sum(int(f.size or 0) for f in hash_needed)
+
+        # Adaptive SHA stage budget proportional to candidate bytes + drive type.
+        agg_used = 0
+        any_fixed = False
+        for d in drives:
+            tb = int(d.get("total_bytes") or 0)
+            fb = int(d.get("free_bytes") or 0)
+            agg_used += max(0, tb - fb)
+            if str(d.get("drive_type") or "").lower() == "fixed":
+                any_fixed = True
+        stage_timeouts = compute_adaptive_timeouts(
+            {"drive_type": "fixed" if any_fixed else "removable", "total_bytes": 0, "used_bytes": agg_used},
+            used_bytes=agg_used,
+            candidate_sha_bytes=total_candidate_bytes,
+        )
+        sha_stage_max_sec = float(stage_timeouts["sha_stage_max_sec"])
+        stage_t0 = time.time()
+        sha_deadline = stage_t0 + sha_stage_max_sec
+        hashed_bytes = 0
+        timed_out = False
+        timeout_serials: Set[str] = set()
+
+        def drive_type_for(volume_serial: str) -> str:
+            conn = online_map.get((volume_serial or "").upper())
+            if conn is not None:
+                return conn.drive_type or "removable"
+            cat = drives_by_serial.get((volume_serial or "").upper()) or {}
+            return str(cat.get("drive_type") or "removable")
+
+        def progress_bytes(n: int) -> None:
+            nonlocal hashed_bytes
+            hashed_bytes += n
+
+        done = 0
         for group in candidate_groups:
             group_unverified: List[IndexedFile] = []
+            group_timeout = False
             for f in group:
                 if cancel_event is not None and cancel_event.is_set():
                     return findings
-                done += 1
-                if progress_cb and (done == 1 or done % 10 == 0 or done == total_candidates):
-                    pct = 20.0 + 60.0 * (done / max(1, total_candidates))
-                    progress_cb("Verifying full SHA-256", pct, f.name)
+                if timed_out or time.time() > sha_deadline:
+                    timed_out = True
+                    group_timeout = True
+                    break
                 if f.full_sha256:
                     continue
+                done += 1
                 path = resolve_path(f)
                 if not path:
                     group_unverified.append(f)
                     continue
                 try:
-                    sha = compute_full_sha256(path, cancel_event=cancel_event)
+                    sha = compute_full_sha256(
+                        path,
+                        cancel_event=cancel_event,
+                        stall_timeout_sec=None,
+                        drive_type=drive_type_for(f.volume_serial),
+                        progress_bytes_cb=progress_bytes,
+                    )
                     if sha is None:
                         return findings
                     f.full_sha256 = sha
                     self.catalog.update_full_sha256(f.file_id or 0, sha)
+                except FileStallTimeoutError as exc:
+                    findings.errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
+                    timeout_serials.add(f.volume_serial.upper())
+                    group_unverified.append(f)
+                    continue
                 except Exception as exc:
                     findings.errors.append(f"SHA-256 verification failed for {f.full_path}: {exc}")
                     group_unverified.append(f)
+                    continue
+                if progress_cb and (done == 1 or done % 8 == 0 or done == total_candidates):
+                    pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                    detail = f"{f.name} ({format_size(f.size)})"
+                    progress_cb("Verifying full SHA-256", min(80.0, pct), detail)
+
+            if timed_out and group_timeout:
+                for f in group:
+                    timeout_serials.add(f.volume_serial.upper())
+
             if group_unverified:
                 unverified.append(
                     UnverifiedCluster(
                         size=group[0].size,
                         quick_hash=group[0].quick_hash,
                         files=list(group),
-                        reason="full_sha256_verification_required",
+                        reason="adaptive_timeout_reached" if group_timeout else "full_sha256_verification_required",
                     )
                 )
+
         findings.unverified_clusters = unverified
+
+        if timed_out:
+            findings._timed_out = True
+            findings.errors.append(
+                "Adaptive SHA-256 stage timeout reached: remaining duplicate groups left unverified "
+                "(kept in unverified clusters, never quarantined). Rescan to complete verification."
+            )
+            for serial in sorted(timeout_serials):
+                try:
+                    self.catalog.append_scan_error(
+                        serial,
+                        f"Adaptive SHA-256 stage timeout ({stage_timeouts['sha_stage_max_fmt']}): remaining "
+                        "duplicate groups left unverified, never quarantined.",
+                    )
+                except Exception:
+                    pass
 
         # Step 3: exact duplicate clusters by verified full SHA-256.
         sha_groups: Dict[str, List[IndexedFile]] = defaultdict(list)

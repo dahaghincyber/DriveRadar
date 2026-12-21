@@ -3,6 +3,20 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] - 2026-12-21
+
+### Added
+- Adaptive scan timeouts: `compute_adaptive_timeouts()` scales scan/stall timeouts by drive type and used bytes, with a stall watchdog that cancels hung scans via `CancelSynchronousIo` (`FileStallTimeoutError`).
+- Scan queue & ETA system: when a scan is already running, `start_scan()` auto-enqueues the request (deduped by volume serial) and `_process_scan_queue()` starts the next online drive when the current one finishes. Unplugged queued drives are skipped cleanly.
+- Three-tier self-learning scan-duration estimator (`estimate_scan_duration`): drive history (high), fleet/drive-type history (medium), hardware baseline (low). ETA shown for active scan and every queued item in `/api/status`.
+- Scan history modal: `record_scan_history()` / `get_scan_history()` persist up to 200 scan runs; exposed via `GET /api/scan-history`. `append_scan_error()` trims per-drive warnings to 50.
+- Persian (fa) localization for queue/history UI, plus scan-shade overlay, busy queue chip, and history modal table styles.
+- Scan-queue management endpoints: `POST /api/scan-queue/reorder`, `/api/scan-queue/remove`, `/api/scan-queue/clear`.
+
+### Changed
+- Removed redundant **Register & Scan** button; drives auto-register on scan (already in 3.0.3, retained).
+- Version bumped to `v3.1.0`.
+
 ## [3.0.3] - 2026-12-21
 
 ### Added

@@ -23,7 +23,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from radar_core import __version__ as CORE_VERSION
 from radar_core import ai_bridge, drive_identity
@@ -31,8 +31,10 @@ from radar_core.ai_bridge import AIPlanError, PlanValidationResult
 from radar_core.orchestrator import Orchestrator
 from radar_core.radar_engine import (
     DEFAULT_LARGE_FOLDER_BYTES,
+    FileStallTimeoutError,
     RadarEngine,
     RadarFindings,
+    compute_adaptive_timeouts,
     export_findings_csv,
     find_ffprobe,
     format_duration,
@@ -40,7 +42,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.0.3"
+APP_VERSION = "3.1.0"
 
 
 def _code_dir() -> str:
@@ -210,6 +212,11 @@ class AppController:
         self.shutdown_requested = threading.Event()
         self.scanning_serials: set = set()
 
+        # Sequential scan queue (persisted in SQLite settings under "scan_queue").
+        self.scan_queue: List[Dict[str, Any]] = []
+        self.active_scan: Optional[Dict[str, Any]] = None
+        self._next_queue_id = 1
+
         self._load_settings()
 
         # Auto-restore radar findings from the existing catalog on startup so
@@ -230,13 +237,32 @@ class AppController:
                 or 50
             ),
             "include_hidden_scan": False,
+            "stall_timeout_sec": float(self.catalog.get_setting("stall_timeout_sec", "45") or 45),
         }
+        try:
+            raw = self.catalog.get_setting("scan_queue", "[]") or "[]"
+            self.scan_queue = json.loads(raw)
+            if not isinstance(self.scan_queue, list):
+                self.scan_queue = []
+        except (json.JSONDecodeError, TypeError):
+            self.scan_queue = []
+        for item in self.scan_queue:
+            try:
+                qid = int(item.get("id", 0))
+                if qid >= self._next_queue_id:
+                    self._next_queue_id = qid + 1
+            except (TypeError, ValueError):
+                pass
+
+    def _persist_scan_queue(self) -> None:
+        self.catalog.set_setting("scan_queue", json.dumps(self.scan_queue, ensure_ascii=False))
 
     def get_settings(self) -> Dict:
         return {
             "language": self.settings.get("language", "fa"),
             "calendar": self.settings.get("calendar", "shamsi"),
             "large_folder_gb": float(self.settings.get("large_folder_gb", 50.0)),
+            "stall_timeout_sec": float(self.settings.get("stall_timeout_sec", 45.0)),
             "version": APP_VERSION,
             "app_dir": self.app_dir,
             "maps_dir": self.maps_dir,
@@ -258,6 +284,15 @@ class AppController:
                 self.catalog.set_setting("large_folder_gb", str(val))
             except (TypeError, ValueError) as exc:
                 raise ValueError("large_folder_gb must be a positive number") from exc
+        if "stall_timeout_sec" in data:
+            try:
+                val = float(data["stall_timeout_sec"])
+                if val <= 0:
+                    raise ValueError
+                self.settings["stall_timeout_sec"] = val
+                self.catalog.set_setting("stall_timeout_sec", str(val))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("stall_timeout_sec must be a positive number") from exc
         return self.get_settings()
 
     # -- background job handling -----------------------------------------
@@ -269,7 +304,7 @@ class AppController:
 
     def get_status(self) -> Dict:
         with self.lock:
-            return {
+            base = {
                 "busy": self.busy,
                 "stage": self.stage,
                 "percent": self.percent,
@@ -280,6 +315,58 @@ class AppController:
                 "version": APP_VERSION,
                 "scanning_serials": sorted(self.scanning_serials),
             }
+
+        now = time.time()
+        active_remaining_sec: Optional[float] = None
+        active_scan: Optional[Dict[str, Any]] = None
+        with self.lock:
+            scan = dict(self.active_scan) if self.active_scan else None
+            pct = self.percent
+            started_at = scan.get("started_at") if scan else None
+            initial_eta = scan.get("initial_eta_sec") if scan else None
+
+        active_scan = scan
+        if scan and initial_eta:
+            elapsed = now - float(started_at or now)
+            observed: Optional[float] = None
+            if pct > 3.0 and elapsed > 2.0 and pct > 0:
+                pace = pct / elapsed  # percent per second
+                if pace > 0:
+                    observed = (100.0 - pct) / pace
+            if observed is not None:
+                active_remaining_sec = max(0.0, float(observed))
+            else:
+                active_remaining_sec = max(0.0, float(initial_eta) - elapsed)
+        if active_scan is not None and active_remaining_sec is not None:
+            active_scan["remaining_sec"] = round(active_remaining_sec, 1)
+            active_scan["elapsed_sec"] = round(max(0.0, now - float(started_at or now)), 1)
+
+        # Fresh ETA for every queued item, leveraging newly completed scans in history.
+        queue_out: List[Dict[str, Any]] = []
+        queue_remaining_sec = 0.0
+        with self.lock:
+            queue_items = [dict(q) for q in self.scan_queue]
+        for q in queue_items:
+            est = self.catalog.estimate_scan_duration(
+                str(q.get("volume_serial", "")),
+                used_bytes=int(q.get("used_bytes", 0) or 0),
+                drive_type=str(q.get("drive_type", "removable") or "removable"),
+                cached_file_count=int(q.get("cached_file_count", 0) or 0),
+            )
+            q["estimated_sec"] = est["estimated_sec"]
+            q["estimated_fmt"] = est["estimated_fmt"]
+            q["eta_source"] = est["source"]
+            queue_out.append(q)
+            queue_remaining_sec += float(est["estimated_sec"])
+
+        if active_remaining_sec is not None:
+            queue_remaining_sec += active_remaining_sec
+
+        base["active_scan"] = active_scan
+        base["active_remaining_sec"] = round(active_remaining_sec, 1) if active_remaining_sec is not None else None
+        base["scan_queue"] = queue_out
+        base["queue_total_remaining_sec"] = round(queue_remaining_sec, 1)
+        return base
 
     def _run_bg(self, fn, action_name: str = ""):
         with self.lock:
@@ -309,6 +396,165 @@ class AppController:
 
         threading.Thread(target=wrapper, daemon=True).start()
 
+    # -- scan helpers -------------------------------------------------------
+    def _resolve_drive(self, volume_serial: str, path: Optional[str] = None):
+        serial = (volume_serial or "").strip().upper()
+        drive_info = None
+        scan_path = path
+        try:
+            live = drive_identity.list_drives()
+        except Exception:
+            live = []
+        for d in live:
+            if d.volume_serial.upper() == serial:
+                drive_info = d
+                scan_path = d.mount_point
+                break
+        if scan_path is None:
+            cat = self.catalog.get_drive(serial)
+            if cat and cat.get("root_path") and os.path.exists(win_long_path(cat["root_path"])):
+                scan_path = cat["root_path"]
+        if not scan_path:
+            raise ValueError("A drive or folder path is required for scanning.")
+        scan_path = os.path.abspath(scan_path)
+        if not os.path.exists(win_long_path(scan_path)):
+            raise FileNotFoundError(scan_path)
+        if drive_info is None:
+            drive_info = drive_identity.get_volume_info(scan_path)
+        serial = drive_info.volume_serial.upper()
+        return drive_info, scan_path, serial
+
+    def _scan_job(
+        self,
+        serial: str,
+        path: str,
+        drive_info: drive_identity.DriveInfo,
+        used_bytes: int,
+        display_name: str,
+    ) -> Dict:
+        calendar = self.settings.get("calendar", "shamsi")
+        stall_timeout = float(self.settings.get("stall_timeout_sec", 45.0))
+        timeouts = compute_adaptive_timeouts(drive_info, used_bytes=used_bytes)
+        with self.lock:
+            self.scanning_serials.add(serial)
+        res = self.engine.index_drive(
+            path,
+            calendar=calendar,
+            drive_info=drive_info,
+            cancel_event=self.cancel_event,
+            progress_cb=self.set_progress,
+            scan_timeout_sec=timeouts["scan_timeout_sec"],
+            stall_timeout_sec=stall_timeout,
+        )
+        timed_out = bool(res.get("timed_out") or res.get("timeout_reached"))
+        if not res.get("cancelled"):
+            self.orchestrator.record_scan(
+                serial,
+                display_name=drive_info.label or None,
+                label=drive_info.label or "",
+                total_bytes=int(drive_info.total_bytes),
+                free_bytes=int(drive_info.free_bytes),
+                file_count=int(res.get("file_count", 0)),
+                total_indexed_bytes=int(res.get("total_bytes", 0)),
+            )
+            duration = float(res.get("elapsed_sec", 0.0) or 0.0)
+            fc = int(res.get("file_count", 0))
+            tib = int(res.get("total_bytes", 0))
+            self.catalog.record_scan_history(
+                serial,
+                display_name=drive_info.label or "",
+                label=drive_info.label or "",
+                drive_type=drive_info.drive_type or "",
+                used_bytes=used_bytes,
+                file_count=fc,
+                folder_count=int(res.get("folder_count", 0)),
+                duration_sec=duration,
+                files_per_sec=(fc / duration) if duration > 0 else 0.0,
+                mb_per_sec=((tib / 1e6) / duration) if duration > 0 else 0.0,
+                timed_out=timed_out,
+            )
+            findings = self._analyze_now(progress_cb=self.set_progress)
+            if getattr(findings, "_timed_out", False):
+                timed_out = True
+            try:
+                self.save_drive_map_file(serial, calendar=calendar)
+            except Exception:
+                pass
+            out = dict(res)
+            out["findings_stats"] = findings.to_dict()["stats"]
+            out["timed_out"] = timed_out
+            return out
+        return res
+
+    def _run_scan_wrapper(self, serial: str, fn) -> None:
+        def wrapped():
+            try:
+                res = fn()
+                with self.lock:
+                    self.last_result = res
+            except Exception as exc:
+                with self.lock:
+                    self.last_error = str(exc)
+            finally:
+                with self.lock:
+                    self.busy = False
+                    self.active_scan = None
+                    self.scanning_serials.discard(serial)
+                self._process_scan_queue()
+
+        threading.Thread(target=wrapped, daemon=True).start()
+
+    def _process_scan_queue(self) -> None:
+        """Pop the next online queued drive and start scanning it.
+
+        Called whenever a scan finishes (or gracefully times out). Unplugged
+        queued drives are skipped cleanly without touching their data.
+        """
+        with self.lock:
+            if self.busy or not self.scan_queue:
+                return
+            live_serials: Set[str] = set()
+            try:
+                live_serials = {d.volume_serial.upper() for d in drive_identity.list_drives()}
+            except Exception:
+                pass
+            target: Optional[Dict[str, Any]] = None
+            while self.scan_queue:
+                item = self.scan_queue[0]
+                if str(item.get("volume_serial", "")).upper() in live_serials:
+                    target = item
+                    break
+                # Unplugged: skip cleanly, never quarantine anything.
+                self.scan_queue.pop(0)
+            if target is None:
+                self._persist_scan_queue()
+                return
+            self.scan_queue.pop(0)
+            self._persist_scan_queue()
+            serial = str(target["volume_serial"]).upper()
+            self.busy = True
+            self.last_error = ""
+            self.last_result = None
+            self.last_action = f"scan:{serial}"
+            self.percent = 0.0
+            self.stage = "Preparing..."
+            self.detail = ""
+            self.cancel_event.clear()
+            self.active_scan = dict(target)
+            self.active_scan["status"] = "scanning"
+            self.active_scan["started_at"] = time.time()
+            path = target.get("path") or ""
+
+        drive_info, scan_path, serial = self._resolve_drive(serial, path)
+        used_bytes = int(drive_info.used_bytes)
+        display_name = drive_info.label or serial
+        with self.lock:
+            self.active_scan["path"] = scan_path
+            self.active_scan["initial_eta_sec"] = self.catalog.estimate_scan_duration(
+                serial, used_bytes=used_bytes, drive_type=drive_info.drive_type or "removable"
+            )["estimated_sec"]
+        self._run_scan_wrapper(serial, lambda: self._scan_job(serial, scan_path, drive_info, used_bytes, display_name))
+
     # -- scanning & analysis ---------------------------------------------
     def _analyze_now(self, progress_cb=None) -> RadarFindings:
         threshold_gb = float(self.settings.get("large_folder_gb", 50.0))
@@ -327,64 +573,76 @@ class AppController:
         return findings
 
     def start_scan(self, path: Optional[str] = None, volume_serial: Optional[str] = None):
-        try:
-            live = drive_identity.list_drives()
-        except Exception:
-            live = []
-        drive_info = None
-        scan_path = path
-        if volume_serial:
-            for d in live:
-                if d.volume_serial.upper() == str(volume_serial).upper():
-                    drive_info = d
-                    scan_path = d.mount_point
-                    break
-            if scan_path is None:
-                cat = self.catalog.get_drive(str(volume_serial).upper())
-                if cat and cat.get("root_path") and os.path.exists(win_long_path(cat["root_path"])):
-                    scan_path = cat["root_path"]
-        if not scan_path:
-            raise ValueError("A drive or folder path is required for scanning.")
-        scan_path = os.path.abspath(scan_path)
-        if not os.path.exists(win_long_path(scan_path)):
-            raise FileNotFoundError(scan_path)
-        if drive_info is None:
-            drive_info = drive_identity.get_volume_info(scan_path)
-        serial = drive_info.volume_serial.upper()
+        drive_info, scan_path, serial = self._resolve_drive(volume_serial or "", path)
+        used_bytes = int(drive_info.used_bytes)
+        drive_type = drive_info.drive_type or "removable"
+        display_name = drive_info.label or serial
 
-        def job():
-            with self.lock:
-                self.scanning_serials.add(serial)
-            calendar = self.settings.get("calendar", "shamsi")
-            res = self.engine.index_drive(
-                scan_path,
-                calendar=calendar,
-                drive_info=drive_info,
-                cancel_event=self.cancel_event,
-                progress_cb=self.set_progress,
-            )
-            if res.get("cancelled"):
-                return res
-            self.orchestrator.record_scan(
-                serial,
-                display_name=drive_info.label or None,
-                label=drive_info.label or "",
-                total_bytes=drive_info.total_bytes,
-                free_bytes=drive_info.free_bytes,
-                file_count=res.get("file_count", 0),
-                total_indexed_bytes=res.get("total_bytes", 0),
-            )
-            findings = self._analyze_now(progress_cb=self.set_progress)
-            try:
-                self.save_drive_map_file(serial, calendar=calendar)
-            except Exception:
-                pass
-            out = dict(res)
-            out["findings_stats"] = findings.to_dict()["stats"]
-            return out
+        estimate = self.catalog.estimate_scan_duration(
+            serial, used_bytes=used_bytes, drive_type=drive_type
+        )
 
-        self._run_bg(job, action_name=f"scan:{serial}")
-        return {"ok": True, "volume_serial": serial, "path": scan_path}
+        with self.lock:
+            if self.busy:
+                # Auto-enqueue instead of refusing: dedupe by volume serial.
+                self.scan_queue = [q for q in self.scan_queue if q.get("volume_serial") != serial]
+                item = {
+                    "id": self._next_queue_id,
+                    "volume_serial": serial,
+                    "display_name": display_name,
+                    "label": drive_info.label or "",
+                    "letter": drive_info.letter,
+                    "path": scan_path,
+                    "used_bytes": used_bytes,
+                    "drive_type": drive_type,
+                    "total_bytes": int(drive_info.total_bytes),
+                    "free_bytes": int(drive_info.free_bytes),
+                    "estimated_sec": estimate["estimated_sec"],
+                    "estimated_fmt": estimate["estimated_fmt"],
+                    "eta_source": estimate["source"],
+                    "status": "queued",
+                    "queued_at": time.time(),
+                }
+                self._next_queue_id += 1
+                self.scan_queue.append(item)
+                self._persist_scan_queue()
+                return {
+                    "ok": True,
+                    "queued": True,
+                    "position": len(self.scan_queue),
+                    "id": item["id"],
+                    "volume_serial": serial,
+                    "path": scan_path,
+                    "estimated_sec": estimate["estimated_sec"],
+                    "estimated_fmt": estimate["estimated_fmt"],
+                    "eta_source": estimate["source"],
+                }
+
+            self.busy = True
+            self.last_error = ""
+            self.last_result = None
+            self.last_action = f"scan:{serial}"
+            self.percent = 0.0
+            self.stage = "Preparing..."
+            self.detail = ""
+            self.cancel_event.clear()
+            self.active_scan = {
+                "id": self._next_queue_id,
+                "volume_serial": serial,
+                "display_name": display_name,
+                "letter": drive_info.letter,
+                "path": scan_path,
+                "started_at": time.time(),
+                "initial_eta_sec": estimate["estimated_sec"],
+                "estimated_fmt": estimate["estimated_fmt"],
+                "eta_source": estimate["source"],
+                "adaptive_max_sec": None,
+                "status": "scanning",
+            }
+            self._next_queue_id += 1
+
+        self._run_scan_wrapper(serial, lambda: self._scan_job(serial, scan_path, drive_info, used_bytes, display_name))
+        return {"ok": True, "volume_serial": serial, "path": scan_path, "queued": False}
 
     def start_analyze(self):
         def job():
@@ -535,6 +793,14 @@ class AppController:
             last_scan = (cat or {}).get("last_scan_at") or (fleet_row or {}).get("last_scan_at") or ""
             file_count = int((cat or {}).get("file_count", 0) or (fleet_row or {}).get("file_count", 0) or 0)
             indexed_bytes = int((cat or {}).get("total_indexed_bytes", 0) or (fleet_row or {}).get("total_indexed_bytes", 0) or 0)
+            dtype = (
+                (conn.drive_type if online and conn else None)
+                or (cat or {}).get("drive_type", "")
+                or (fleet_row or {}).get("drive_type", "")
+                or "removable"
+            )
+            last_scan_duration = float((cat or {}).get("last_scan_duration_sec", 0.0) or 0.0)
+            est = self.catalog.estimate_scan_duration(serial, used_bytes=used, drive_type=dtype)
             return {
                 "volume_serial": serial,
                 "serial_short": serial[:4] + "-" + serial[4:8] if len(serial) == 8 else serial,
@@ -546,7 +812,7 @@ class AppController:
                 "in_fleet": fleet_row is not None,
                 "indexed": cat is not None,
                 "scanning": serial in busy_scan,
-                "drive_type": (conn.drive_type if online and conn else (cat or {}).get("drive_type", "")),
+                "drive_type": dtype,
                 "filesystem": (conn.filesystem if online and conn else (cat or {}).get("filesystem", "")),
                 "total_bytes": total,
                 "free_bytes": free,
@@ -556,9 +822,14 @@ class AppController:
                 "free_fmt": format_size(free),
                 "used_fmt": format_size(used),
                 "last_scan_at": last_scan,
+                "last_scan_duration_sec": last_scan_duration,
+                "last_scan_duration_fmt": format_duration(last_scan_duration) if last_scan_duration > 0 else "",
                 "file_count": file_count,
                 "total_indexed_bytes": indexed_bytes,
                 "total_indexed_fmt": format_size(indexed_bytes),
+                "estimated_sec": est["estimated_sec"],
+                "estimated_fmt": est["estimated_fmt"],
+                "eta_source": est["source"],
                 "has_tree_map": bool((cat or {}).get("tree_map")),
                 "quick_hashed_count": int((cat or {}).get("quick_hashed_count", 0) or 0),
                 "full_sha_count": int((cat or {}).get("full_sha_count", 0) or 0),
@@ -772,6 +1043,8 @@ def make_handler(ctrl: AppController):
                     )
                 if path == "/api/findings":
                     return self._send_json(ctrl.serialize_findings())
+                if path == "/api/scan-history":
+                    return self._send_json({"history": ctrl.catalog.get_scan_history(limit=30)})
                 if path == "/api/drive-map":
                     serial = (qs.get("serial") or [""])[0]
                     calendar = (qs.get("calendar") or [ctrl.settings.get("calendar", "shamsi")])[0]
@@ -857,6 +1130,36 @@ def make_handler(ctrl: AppController):
                     return self._send_json({"ok": True})
                 if path == "/api/cancel":
                     ctrl.cancel_event.set()
+                    return self._send_json({"ok": True})
+                if path == "/api/scan-queue/reorder":
+                    qid = data.get("id")
+                    direction = data.get("direction")
+                    with ctrl.lock:
+                        idx = next((i for i, q in enumerate(ctrl.scan_queue) if q.get("id") == qid), None)
+                        if idx is None or direction not in ("up", "down"):
+                            raise ValueError("queue item not found or invalid direction")
+                        target = idx - 1 if direction == "up" else idx + 1
+                        if not 0 <= target < len(ctrl.scan_queue):
+                            raise ValueError("cannot move further in the queue")
+                        ctrl.scan_queue[idx], ctrl.scan_queue[target] = (
+                            ctrl.scan_queue[target],
+                            ctrl.scan_queue[idx],
+                        )
+                        ctrl._persist_scan_queue()
+                    return self._send_json({"ok": True, "scan_queue": ctrl.scan_queue})
+                if path == "/api/scan-queue/remove":
+                    qid = data.get("id")
+                    with ctrl.lock:
+                        ctrl.scan_queue = [q for q in ctrl.scan_queue if q.get("id") != qid]
+                        ctrl._persist_scan_queue()
+                    return self._send_json({"ok": True, "scan_queue": ctrl.scan_queue})
+                if path == "/api/scan-queue/clear":
+                    cancel_active = bool(data.get("cancel_active", False))
+                    with ctrl.lock:
+                        ctrl.scan_queue.clear()
+                        ctrl._persist_scan_queue()
+                        if cancel_active:
+                            ctrl.cancel_event.set()
                     return self._send_json({"ok": True})
                 if path == "/api/ai/export-brief":
                     res = ctrl.start_export_brief(

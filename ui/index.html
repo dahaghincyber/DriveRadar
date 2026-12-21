@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.0.3</title>
+  <title>DriveRadar v3.1.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.0.3</span>
+      <span class="brand-ver">v3.1.0</span>
     </div>
     <div class="top-actions">
       <div class="busy-chip" id="busyChip" hidden>
@@ -44,13 +44,76 @@
           <div class="menu-divider"></div>
           <button class="menu-item" id="menuSettings">⚙ <span data-i18n="settings">Settings</span></button>
           <button class="menu-item" id="menuUndo">↩ <span data-i18n="undoHistory">Undo History</span></button>
-          <button class="menu-item" id="menuCsv">⬇ <span data-i18n="csvExport">CSV Export</span></button>
-          <button class="menu-item" id="menuFfprobe">⏱ <span data-i18n="ffprobeTool">FFprobe Durations</span></button>
-          <button class="menu-item" id="menuFolder">📁 <span data-i18n="scanFolder">Scan Folder…</span></button>
-          <button class="menu-item" id="menuRegister">＋ <span data-i18n="registerDrive">Register Drive Name</span></button>
-          <button class="menu-item" id="menuMaps">🗺 <span id="menuMapsLabel" data-i18n="treeMapsFolder">Tree Maps Folder</span></button>
+          <button class="menu-item" id="menuCsv">⬇ <span data-i18n="csvExport">خروجی اکسل (CSV)</span></button>
+          <button class="menu-item" id="menuFfprobe">⏱ <span data-i18n="ffprobeTool">محاسبه زمان ویدیوها (FFprobe)</span></button>
+          <button class="menu-item" id="menuFolder">📁 <span data-i18n="scanFolder">اسکن یک پوشه خاص…</span></button>
+          <button class="menu-item" id="menuRegister">＋ <span data-i18n="registerDrive">ثبت نام هارد آفلاین</span></button>
+          <button class="menu-item" id="menuMaps">🗺 <span id="menuMapsLabel" data-i18n="treeMapsFolder">باز کردن پوشه نقشه‌های درختی</span></button>
+          <button class="menu-item" id="menuScanHistory">📜 <span data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</span></button>
           <div class="menu-divider"></div>
           <button class="menu-item" id="menuAbout">ⓘ <span data-i18n="about">About DriveRadar</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Android-style topbar activity & queue shade -->
+    <div class="scan-shade" id="scanQueueShade" hidden>
+      <div class="shade-header">
+        <span class="shade-title" data-i18n="shadeActive">در حال انجام</span>
+        <button class="shade-close" id="shadeCloseBtn" data-i18n="close">بستن</button>
+      </div>
+      <div class="shade-body">
+        <div class="shade-card active-scan-card" id="shadeActiveCard" hidden>
+          <div class="shade-row">
+            <span class="shade-label" data-i18n="shadeDrive">هارد:</span>
+            <span class="shade-value" id="shadeDriveName">—</span>
+            <span class="shade-mono" id="shadeDriveSerial">—</span>
+          </div>
+          <div class="shade-row">
+            <span class="shade-label" data-i18n="shadeStage">مرحله:</span>
+            <span id="shadeStage">—</span>
+          </div>
+          <div class="shade-row">
+            <span class="shade-label" data-i18n="shadeCurrentFile">فایل فعلی:</span>
+            <span class="shade-mono" id="shadeDetail">—</span>
+          </div>
+          <div class="shade-row">
+            <span class="shade-label" data-i18n="shadeProgress">پیشرفت:</span>
+            <span id="shadePct">0%</span>
+          </div>
+          <div class="bar"><div class="bar-fill teal" id="shadeProgressFill" style="width:0%"></div></div>
+          <div class="shade-row" style="font-size:12px">
+            <span class="shade-label" data-i18n="shadeElapsed">زمان گذشته:</span>
+            <span id="shadeElapsed">00:00</span>
+            <span class="shade-label" data-i18n="shadeRemaining">زمان باقیمانده تخمینی:</span>
+            <span id="shadeRemaining" class="shade-mono">—</span>
+          </div>
+          <div class="shade-row" style="font-size:12px">
+            <span class="shade-label" data-i18n="shadeTimeout">سقف تایم‌وت المستمر:</span>
+            <span id="shadeTimeout" class="shade-mono">—</span>
+          </div>
+          <button class="btn danger small" id="shadeCancelBtn" data-i18n="shadeCancelScan">توقف اسکن فعلی</button>
+        </div>
+
+        <div class="shade-card queue-summary-card" id="shadeQueueSummary" hidden>
+          <div class="shade-row" style="align-items:center">
+            <span class="shade-label" data-i18n="shadeQueueTotal">مجموع زمان تخمینی تا پایان صف:</span>
+            <span id="shadeQueueTotal" class="shade-mono">—</span>
+            <span id="shadeQueueSource" class="shade-pill">—</span>
+          </div>
+        </div>
+
+        <div class="shade-card" id="shadeQueueListCard" hidden>
+          <div class="shade-row" style="justify-content:space-between;align-items:center">
+            <span class="shade-label" data-i18n="shadeQueueTitle">در صف اسکن — به ترتیب اجرا</span>
+            <span class="shade-pill" id="shadeQueueCount">0</span>
+          </div>
+          <div id="shadeQueueList"></div>
+        </div>
+
+        <div class="shade-footer">
+          <button class="btn accent" id="shadeQueueAllBtn" data-i18n="shadeQueueAll">+ افزودن همه درایوهای متصل به صف</button>
+          <button class="btn ghost" id="shadeClearBtn" data-i18n="shadeClear">پاک کردن صف</button>
         </div>
       </div>
     </div>
@@ -171,7 +234,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.0.3</span>
+    <span>DriveRadar v3.1.0</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -250,6 +313,36 @@
       <div class="modal-foot">
         <button class="btn ghost" id="browseManifestBtn" data-i18n="browseManifest">Open Manifest File…</button>
         <button class="btn accent" data-close-modal="undoModal" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan History Modal -->
+  <div class="modal-backdrop" id="scanHistoryModal" hidden>
+    <div class="modal wide">
+      <div class="modal-head"><h2 data-i18n="menuScanHistory">تاریخچه و زمان اسکن‌ها</h2><button class="close-btn" data-close-modal="scanHistoryModal">✕</button></div>
+      <div class="modal-body">
+        <p class="hint" data-i18n="scanHistoryHint">تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.</p>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th data-i18n="shHistoryDrive">هارد</th>
+                <th data-i18n="shHistorySerial">سریال</th>
+                <th data-i18n="shHistoryDuration">مدت</th>
+                <th data-i18n="shHistoryFiles">فایل‌ها</th>
+                <th data-i18n="shHistorySpeed">سرعت</th>
+                <th data-i18n="shHistoryTimedOut">تایم‌وت</th>
+                <th data-i18n="shHistoryAt">تاریخ اسکن</th>
+              </tr>
+            </thead>
+            <tbody id="scanHistoryBody"></tbody>
+          </table>
+        </div>
+        <div id="scanHistoryEmpty" class="empty-state" hidden>تاریخچه‌ای ثبت نشده است.</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn accent" data-close-modal="scanHistoryModal" data-i18n="close">بستن</button>
       </div>
     </div>
   </div>

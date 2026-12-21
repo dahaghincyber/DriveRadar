@@ -514,6 +514,7 @@ def scan_tree(
     min_size_bytes: int = 0,
     cancel_event: Optional[threading.Event] = None,
     progress_cb: Optional[Callable[[str, float, str], None]] = None,
+    skip_win_sxs: bool = False,
 ) -> TreeScanResult:
     """Iteratively scan ``root_path`` in a single pass.
 
@@ -584,6 +585,10 @@ def scan_tree(
             for entry in dir_entries:
                 name_low = entry.name.lower()
                 if name_low in IGNORE_DIRS or name_low.startswith(QUARANTINE_PREFIX.lower()):
+                    continue
+                if skip_win_sxs and name_low == "winsxs":
+                    # Skip the Windows component store (WinSxS) on system drives so
+                    # accidental C:\ scans never waste hours hashing OS hardlinks.
                     continue
                 child_path = os.path.abspath(strip_long_prefix(entry.path))
                 key = _normalize_key(child_path)
