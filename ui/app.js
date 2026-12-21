@@ -2,7 +2,7 @@
 
 const I18N = {
   en: {
-    menu: "Menu", refresh: "Refresh", cancel: "Cancel", language: "Language", calendar: "Calendar",
+    menu: "Menu", refresh: "Refresh", cancel: "Cancel", btnPause: "Pause", btnResume: "Resume", btnDiscard: "Discard", language: "Language", calendar: "Calendar",
     calendarShamsi: "Shamsi", calendarGregorian: "Gregorian", settings: "Settings",
     undoHistory: "Undo History", csvExport: "Excel Output (CSV)", ffprobeTool: "Video Durations (FFprobe)",
     scanFolder: "Scan a Specific Folder…", registerDrive: "Register Offline Drive", about: "About DriveRadar",
@@ -29,6 +29,9 @@ const I18N = {
     scanningBtn: "◎ Scanning…",
     queuedBtn: "⏳ In queue (#{n} · ~{eta})",
     addToQueueBtn: "+ Add to scan queue (~{eta})",
+    verifySha: "Verify SHA-256 Only", verifyShaBusy: "Queued SHA-256 verification",
+    toggleAutoShaOff: "Disable Auto SHA-256", toggleAutoShaOn: "Enable Auto SHA-256",
+    shaAutoOff: "Auto SHA off",
     shadeActive: "Active Scan", shadeDrive: "Drive:", shadeSerial: "Serial:", shadeStage: "Stage:",
     shadeCurrentFile: "Current file:", shadeProgress: "Progress:", shadeElapsed: "Elapsed:",
     shadeRemaining: "Remaining ETA:", shadeTimeout: "Adaptive timeout ceiling:", shadeCancelScan: "Stop active scan",
@@ -39,6 +42,8 @@ const I18N = {
     shHistorySpeed: "MB/s", shHistoryTimedOut: "Timed out", shHistoryAt: "Scanned at",
     menuScanHistory: "Scan History & Timings",
     viewMap: "View Tree Map", bindDrive: "Bind Drive",
+    cardMenu: "More actions", menuVerifySha: "Verify SHA-256 Only",
+    menuToggleAutoSha: "Toggle Auto SHA-256", menuRename: "Rename Drive",
     pendingBindHint: "Waiting for this drive to be plugged in. Open Bind to attach a connected drive.",
     neverScanned: "Never", lastScan: "Last scan", files: "Files", indexed: "Indexed",
     serial: "Serial", total: "Total", free: "Free", used: "Used",
@@ -127,6 +132,15 @@ const I18N = {
     undoRun: "Undo", undoDone: "Quarantine restored from manifest.",
     undoneBadge: "UNDONE", browseManifest: "Open Manifest File…",
     cancelDone: "Cancel requested.",
+    toastPaused: "Progress saved — you can turn off the PC and resume later.",
+    toastResumed: "Resumed from where it left off.",
+    toastDiscarded: "Paused job discarded.",
+    resumeBanner: "⏸️ Saved paused job: «{name}» ({pct}% done)",
+    resumeBannerQueuedSuffix: " — {n} more in scan queue",
+    resumeBannerLabel: "Saved paused job:",
+    resumeBannerQueued: "more in scan queue:",
+    badgePaused: "Paused ({pct}%)",
+    btnResumeScan: "Resume Scan ({pct}%)",
     aboutP1: "Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.",
     aboutP2: "Hardware drive identity via Windows Volume Serial Number — never drive letters.",
     aboutP3: "Zero hard deletes. Duplicates move to _DRIVERADAR_QUARANTINE_ with 1-click JSON Undo.",
@@ -162,7 +176,7 @@ const I18N = {
     rename: "Rename",
   },
   fa: {
-    menu: "منو", refresh: "بازخوانی", cancel: "لغو", language: "زبان", calendar: "تقویم",
+    menu: "منو", refresh: "بازخوانی", cancel: "لغو", btnPause: "توقف موقت", btnResume: "ادامه از همین مرحله", btnDiscard: "صرف‌نظر", language: "زبان", calendar: "تقویم",
     calendarShamsi: "شمسی", calendarGregorian: "میلادی", settings: "تنظیمات",
     undoHistory: "تاریخچه بازگردانی", csvExport: "خروجی اکسل (CSV)", ffprobeTool: "محاسبه زمان ویدیوها (FFprobe)",
     scanFolder: "اسکن یک پوشه خاص…", registerDrive: "ثبت نام هارد آفلاین", about: "درباره DriveRadar",
@@ -190,6 +204,9 @@ const I18N = {
     scanningBtn: "◎ در حال اسکن…",
     queuedBtn: "⏳ در صف اسکن (#{n} · ~{eta})",
     addToQueueBtn: "+ افزودن به صف اسکن (~{eta})",
+    verifySha: "تایید فقط SHA-256 این هارد", verifyShaBusy: "تایید SHA-256 در صف",
+    toggleAutoShaOff: "غیرفعال کردن SHA خودکار", toggleAutoShaOn: "فعال کردن SHA خودکار",
+    shaAutoOff: "SHA خودکار غیرفعال",
     shadeActive: "در حال انجام", shadeDrive: "هارد:", shadeSerial: "سریال:", shadeStage: "مرحله:",
     shadeCurrentFile: "فایل فعلی:", shadeProgress: "پیشرفت:", shadeElapsed: "زمان گذشته:",
     shadeRemaining: "زمان باقیمانده تخمینی:", shadeTimeout: "سقف تایم‌وت استراتژی:", shadeCancelScan: "توقف اسکن فعلی",
@@ -200,6 +217,8 @@ const I18N = {
     shHistorySpeed: "MB/s", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
     menuScanHistory: "تاریخچه و زمان اسکن‌ها",
     viewMap: "نمایش نقشه درختی", bindDrive: "اتصال هارد",
+    cardMenu: "عملیات بیشتر", menuVerifySha: "تایید فقط SHA-256 این هارد",
+    menuToggleAutoSha: "تغییر SHA خودکار", menuRename: "تغییر نام نمایشی",
     pendingBindHint: "منتظر اتصال این هارد. برای اتصال به هارد متصل فعلی، دکمه اتصال را بزنید.",
     neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "ایندکس‌شده",
     serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
@@ -288,6 +307,15 @@ const I18N = {
     undoRun: "بازگردانی", undoDone: "قرنطینه از مانیفست بازگردانی شد.",
     undoneBadge: "بازگردانی‌شده", browseManifest: "انتخاب فایل مانیفست…",
     cancelDone: "درخواست لغو ثبت شد.",
+    toastPaused: "پیشرفت ذخیره شد — می‌توانید کامپیوتر را خاموش کنید و بعداً ادامه دهید.",
+    toastResumed: "از نقطه قبلی ادامه داده شد.",
+    toastDiscarded: "نقشه متوقف‌شده حذف شد.",
+    resumeBanner: "⏸️ عملیات ناتمام ذخیره شده است: «{name}» ({pct}٪ انجام شده)",
+    resumeBannerQueuedSuffix: "، {n} مورد هم در صف اسکن هستند",
+    resumeBannerLabel: "عملیات ناشده ذخیره‌شده:",
+    resumeBannerQueued: "مورد دیگر در صف اسکن:",
+    badgePaused: "متوقف‌شده ({pct}٪)",
+    btnResumeScan: "ادامه اسکن ({pct}٪)",
     aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.",
     aboutP2: "شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
     aboutP3: "صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.",
@@ -516,10 +544,27 @@ function applyBusy(status) {
   const gp = document.getElementById("globalProgress");
   chip.hidden = !busy;
   gp.hidden = !busy;
+  const shade = document.getElementById("scanQueueShade");
+  const shadeCard = document.getElementById("shadeActiveCard");
+  const shadeStage = document.getElementById("shadeStage");
+  const shadeDetail = document.getElementById("shadeDetail");
+  const shadePct = document.getElementById("shadePct");
+  const shadeFill = document.getElementById("shadeProgressFill");
   if (busy) {
+    shade.hidden = false;
+    shadeCard.hidden = false;
     document.getElementById("busyStage").textContent = status.stage || "…";
-    document.getElementById("busyPct").textContent = `${Math.round(status.percent || 0)}%`;
+    document.getElementById("busyPct").textContent = `${(safeNum(status.percent) || 0).toFixed(1)}%`;
+    const detailEl = document.getElementById("busyDetail");
+    if (detailEl) detailEl.textContent = status.detail ? `· ${esc(status.detail)}` : "";
+    if (shadeStage) shadeStage.textContent = status.stage || "…";
+    if (shadeDetail) shadeDetail.textContent = status.detail || "";
+    if (shadePct) shadePct.textContent = `${(safeNum(status.percent) || 0).toFixed(1)}%`;
+    if (shadeFill) shadeFill.style.width = `${Math.max(0, Math.min(100, status.percent || 0))}%`;
     document.getElementById("globalProgressFill").style.width = `${Math.max(0, Math.min(100, status.percent || 0))}%`;
+  } else {
+    shade.hidden = true;
+    if (shadeCard) shadeCard.hidden = true;
   }
   if (state.wasBusy && !busy) {
     if (status.last_error) {
@@ -590,14 +635,20 @@ function renderFleet() {
     const classes = ["drive-card"];
     classes.push(isPending ? "pending" : (c.online ? "online" : "offline"));
     if (c.scanning) classes.push("scanning");
-    const name = esc(c.display_name || c.label || c.volume_serial || "Drive");
-    const serialShort = c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
+    if (c.scan_state === "paused") classes.push("paused");
+
     const badges = [];
     if (isPending) badges.push(`<span class="badge pending">${esc(t("badgePending"))}</span>`);
     else if (c.online) badges.push(`<span class="badge online">● ${esc(t("badgeOnline"))}</span>`);
     else badges.push(`<span class="badge offline">○ ${esc(t("badgeOffline"))}</span>`);
     if (c.scanning) badges.push(`<span class="badge warn">${esc(t("badgeScanning"))}</span>`);
-    else if (c.indexed) badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
+    else if (c.indexed && c.scan_state !== "paused") badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
+    if (c.scan_state === "paused") badges.push(`<span class="badge-paused">${esc(t("badgePaused", { pct: ltr(String(c.paused_pct || 0)) }))}</span>`);
+    if (Number(c.skip_auto_sha || 0) === 1) badges.push(`<span class="badge sha-auto-off">${esc(t("shaAutoOff"))}</span>`);
+
+    const serialShort = c.serial_short || (c.volume_serial ? c.volume_serial.slice(0, 4) + "-" + c.volume_serial.slice(4, 8) : "—");
+    const displayName = c.display_name || c.label || "";
+    const menuName = c.display_name || c.label || c.volume_serial || "";
 
     let body = "";
     if (isPending) {
@@ -634,13 +685,16 @@ function renderFleet() {
       actions.push(`<button class="btn accent small" data-action="bind-pending" data-name="${esc(c.display_name)}">${esc(t("bindDrive"))}</button>`);
     } else {
       if (c.online) {
-        actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
-        actions.push(`<button class="btn ghost small" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.display_name || c.label || "")}">✏️ ${esc(t("rename"))}</button>`);
+        if (c.scan_state === "paused") {
+          actions.push(`<button class="btn resume small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">▶️ ${esc(t("btnResumeScan", { pct: ltr(String(c.paused_pct || 0)) }))}</button>`);
+        } else {
+          actions.push(`<button class="btn ${c.indexed ? "ghost" : "accent"} small" data-action="scan" data-serial="${esc(c.volume_serial)}" ${c.scanning ? "disabled" : ""}>◎ ${esc(c.scanning ? t("scanning") : (c.indexed ? t("rescanDrive") : t("scanDrive")))}</button>`);
+        }
       } else if (c.indexed) {
         actions.push(`<button class="btn ghost small" disabled>${esc(t("plugInToScan"))}</button>`);
       }
       if (c.has_tree_map) {
-        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(c.display_name || c.label || c.volume_serial)}">▤ ${esc(t("viewMap"))}</button>`);
+        actions.push(`<button class="btn ghost small" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(menuName)}">▤ ${esc(t("viewMap"))}</button>`);
       }
     }
     const drivePath = c.mount_point || (c.letter ? `${c.letter}\\` : "");
@@ -651,9 +705,16 @@ function renderFleet() {
           ltr(`SN: ${serialShort}`),
         ].filter(Boolean).join(" · ");
     return `<div class="${classes.join(" ")}" data-serial="${esc(c.volume_serial)}">
-      <div class="drive-card-head">
+      <div class="drive-card-head" style="position:relative">
+        <button class="card-menu-btn" aria-label="${esc(t("cardMenu"))}">⋮</button>
+        <div class="card-menu-panel" hidden>
+          <button class="card-menu-item" data-action="verify-sha" data-serial="${esc(c.volume_serial)}">🔐 ${esc(t("menuVerifySha"))}</button>
+          <button class="card-menu-item" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${Number(c.skip_auto_sha || 0)}">${esc(Number(c.skip_auto_sha || 0) === 1 ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</button>
+          <button class="card-menu-item" data-action="rename" data-serial="${esc(c.volume_serial)}" data-name="${esc(displayName)}">✏️ ${esc(t("menuRename"))}</button>
+          ${c.has_tree_map ? `<button class="card-menu-item" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(menuName)}">▤ ${esc(t("menuViewMap"))}</button>` : ""}
+        </div>
         <div>
-          <div class="drive-title">${name}</div>
+          <div class="drive-title">${esc(displayName || serialShort)}</div>
           <div class="drive-serial">${serialMeta}</div>
         </div>
         <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div>
@@ -672,10 +733,30 @@ async function handleDriveAction(action, el) {
       toast(t("toastScanStarted"), "info");
       await poll();
     } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } else if (action === "resume-scan") {
+    try {
+      const res = await api("/api/resume", { method: "POST", body: {} });
+      if (res && res.resumed) toast(t("toastResumed"), "info");
+      else toast(t("toastDiscarded"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
   } else if (action === "map") {
     await openMapModal(serial, el.dataset.name || serial);
   } else if (action === "rename") {
     openRegisterModal(el.dataset.name || "", serial);
+  } else if (action === "verify-sha") {
+    try {
+      const res = await api("/api/verify-sha/start", { method: "POST", body: { volume_serial: serial } });
+      toast(res.queued ? t("verifyShaBusy") : t("toastScanStarted"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  } else if (action === "toggle-auto-sha") {
+    const skip = el.dataset.skip === "1";
+    try {
+      await api("/api/drives/toggle-auto-sha", { method: "POST", body: { volume_serial: serial, skip_auto_sha: !skip } });
+      toast(!skip ? t("toggleAutoShaOff") : t("toggleAutoShaOn"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
   } else if (action === "bind-pending") {
     openRegisterModal(el.dataset.name || "", "");
   }
@@ -1295,6 +1376,34 @@ async function runUndo(manifestPath) {
   } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
 }
 
+function renderResumeBanner(status) {
+  const job = status && status.paused_job;
+  const banner = document.getElementById("resumeBanner");
+  const shade = document.getElementById("shadeResumeCard");
+  const hasJob = !!job;
+  if (banner) banner.hidden = !hasJob;
+  if (shade) shade.hidden = !hasJob;
+  if (!hasJob) return;
+  const pct = safeNum(job.percent);
+  const queueLen = Number.isFinite(Number(status.scan_queue_length)) ? Number(status.scan_queue_length) : ((status.scan_queue || []).length);
+  const name = esc(job.display_name || job.volume_serial || "");
+  const pctHtml = ltr(`${pct}%`);
+  let msg = t("resumeBanner", { name, pct: pctHtml });
+  if (queueLen > 0) msg += t("resumeBannerQueuedSuffix", { n: ltr(String(queueLen)) });
+  const textEl = document.getElementById("resumeBannerText");
+  if (textEl) textEl.innerHTML = msg;
+  const sname = document.getElementById("shadeResumeName");
+  if (sname) sname.textContent = name;
+  const spct = document.getElementById("shadeResumePct");
+  if (spct) spct.textContent = pctHtml;
+  const sq = document.getElementById("shadeResumeQueue");
+  const sqc = document.getElementById("shadeResumeQueueCount");
+  if (sq && sqc) {
+    if (queueLen > 0) { sq.hidden = false; sqc.textContent = ltr(String(queueLen)); }
+    else { sq.hidden = true; }
+  }
+}
+
 /* ---------------------------------------------------------------- polling */
 async function poll() {
   try {
@@ -1313,6 +1422,7 @@ async function poll() {
       applyStaticI18n();
     }
     applyBusy(data.status || {});
+    renderResumeBanner(data.status || {});
     renderFleet();
     renderQueue();
     renderActiveSegs();
@@ -1421,8 +1531,45 @@ function wireEvents() {
     if (b) { await setCalendar(b.dataset.cal); renderActiveSegs(); }
   });
 
+  document.getElementById("pauseBtn").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/pause", { method: "POST", body: {} });
+      if (res && res.paused_job) toast(t("toastPaused"), "info", 6000);
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
   document.getElementById("cancelBtn").addEventListener("click", async () => {
-    try { await api("/api/cancel", { body: {} }); toast(t("cancelDone"), "info"); } catch (e) { }
+    try { await api("/api/cancel", { method: "POST", body: {} }); toast(t("cancelDone"), "info"); await poll(); } catch (e) { }
+  });
+  document.getElementById("resumeBannerBtn").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/resume", { method: "POST", body: {} });
+      if (res && res.resumed) toast(t("toastResumed"), "info");
+      else toast(t("toastDiscarded"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
+  document.getElementById("shadeResumeBtn").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/resume", { method: "POST", body: {} });
+      if (res && res.resumed) toast(t("toastResumed"), "info");
+      else toast(t("toastDiscarded"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
+  document.getElementById("resumeBannerDiscardBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/pause/discard", { method: "POST", body: { clear_queue: false } });
+      toast(t("toastDiscarded"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
+  });
+  document.getElementById("shadeResumeDiscardBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/pause/discard", { method: "POST", body: { clear_queue: false } });
+      toast(t("toastDiscarded"), "info");
+      await poll();
+    } catch (e) { toast(t("toastRequestFailed", { msg: e.message }), "error"); }
   });
   document.getElementById("analyzeBtn").addEventListener("click", async () => {
     try { await api("/api/analyze/start", { body: {} }); toast(t("toastAnalyzeStarted"), "info"); await poll(); }
@@ -1434,8 +1581,26 @@ function wireEvents() {
 
   document.getElementById("driveCards").addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-action]");
-    if (!btn) return;
-    await handleDriveAction(btn.dataset.action, btn);
+    if (btn) {
+      await handleDriveAction(btn.dataset.action, btn);
+      const panel = btn.closest(".card-menu-panel");
+      if (panel) panel.hidden = true;
+      return;
+    }
+    const menuBtn = e.target.closest(".card-menu-btn");
+    if (menuBtn) {
+      e.stopPropagation();
+      const card = menuBtn.closest(".drive-card");
+      document.querySelectorAll(".card-menu-panel").forEach(p => {
+        if (p !== menuBtn.nextElementSibling) p.hidden = true;
+      });
+      const panel = menuBtn.nextElementSibling;
+      if (panel && panel.classList.contains("card-menu-panel")) panel.hidden = !panel.hidden;
+      return;
+    }
+    if (!e.target.closest(".card-menu-panel") && !e.target.closest(".card-menu-btn")) {
+      document.querySelectorAll(".card-menu-panel").forEach(p => p.hidden = true);
+    }
   });
 
   document.getElementById("findingsTabs").addEventListener("click", (e) => {
@@ -1515,6 +1680,7 @@ function wireEvents() {
     if (e.key === "Escape") {
       closeAllModals();
       document.getElementById("menuPanel").hidden = true;
+      document.querySelectorAll(".card-menu-panel").forEach(p => p.hidden = true);
     }
   });
   document.getElementById("registerSerialSelect").addEventListener("change", (e) => {

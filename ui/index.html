@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.1.0</title>
+  <title>DriveRadar v3.2.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,14 +14,16 @@
     <div class="brand" id="brandHome" title="DriveRadar">
       <span class="brand-dot">◉</span>
       <span class="brand-name">DRIVERADAR</span>
-      <span class="brand-ver">v3.1.0</span>
+      <span class="brand-ver">v3.2.1</span>
     </div>
     <div class="top-actions">
       <div class="busy-chip" id="busyChip" hidden>
         <span class="spinner"></span>
         <span id="busyStage">—</span>
         <span id="busyPct">0%</span>
-        <button class="mini-btn" id="cancelBtn" data-i18n="cancel">Cancel</button>
+        <span id="busyDetail" class="busy-detail"></span>
+        <button class="mini-btn warn" id="pauseBtn" data-i18n="btnPause">⏸️ Pause</button>
+        <button class="mini-btn danger" id="cancelBtn" data-i18n="cancel">✕ Cancel</button>
       </div>
       <button class="btn ghost" id="refreshBtn"><span class="ico">↻</span> <span data-i18n="refresh">Refresh</span></button>
       <div class="menu-wrap">
@@ -111,6 +113,22 @@
           <div id="shadeQueueList"></div>
         </div>
 
+        <div class="shade-card resume-shade-card" id="shadeResumeCard" hidden>
+          <div class="shade-row">
+            <span class="shade-label" data-i18n="resumeBannerLabel">عملیات ناشده ذخیره‌شده:</span>
+            <span class="shade-mono" id="shadeResumeName">—</span>
+            <span class="ltr" id="shadeResumePct">—</span>
+          </div>
+          <div class="shade-row" id="shadeResumeQueue" hidden>
+            <span class="shade-label" data-i18n="resumeBannerQueued">هم‌زمان در صف:</span>
+            <span class="shade-mono" id="shadeResumeQueueCount">—</span>
+          </div>
+          <div class="row wrap" style="margin-top:8px">
+            <button class="btn accent small" id="shadeResumeBtn" data-i18n="btnResume">▶️ ادامه از همین مرحله</button>
+            <button class="btn ghost small" id="shadeResumeDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
+          </div>
+        </div>
+
         <div class="shade-footer">
           <button class="btn accent" id="shadeQueueAllBtn" data-i18n="shadeQueueAll">+ افزودن همه درایوهای متصل به صف</button>
           <button class="btn ghost" id="shadeClearBtn" data-i18n="shadeClear">پاک کردن صف</button>
@@ -161,6 +179,13 @@
         </div>
         <div class="bar"><div class="bar-fill teal" id="fleetProgressBar" style="width:0%"></div></div>
         <div class="fleet-hint" id="fleetPendingNames"></div>
+      </div>
+      <div class="resume-banner" id="resumeBanner" hidden>
+        <span class="banner-text" id="resumeBannerText"></span>
+        <div class="banner-actions">
+          <button class="btn accent" id="resumeBannerBtn" data-i18n="btnResume">▶️ ادامه از همین مرحله</button>
+          <button class="btn ghost" id="resumeBannerDiscardBtn" data-i18n="btnDiscard">✕ صرف‌نظر</button>
+        </div>
       </div>
       <div id="driveCards" class="cards"></div>
     </section>
@@ -234,7 +259,7 @@
   </main>
 
   <footer class="footer">
-    <span>DriveRadar v3.1.0</span>
+    <span>DriveRadar v3.2.1</span>
     <span>·</span>
     <span data-i18n="footerTagline">Local-first Windows archival radar · MIT License · zero pip dependencies</span>
   </footer>
@@ -368,7 +393,7 @@
     <div class="modal">
       <div class="modal-head"><h2 data-i18n="about">About DriveRadar</h2><button class="close-btn" data-close-modal="aboutModal">✕</button></div>
       <div class="modal-body">
-        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.0.3</span></p>
+        <p class="about-brand">DRIVERADAR <span class="brand-ver">v3.2.1</span></p>
         <p data-i18n="aboutP1">Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">Hardware drive identity via Windows Volume Serial Number — never drive letters.</li>

@@ -3,6 +3,37 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.2.1] - 2026-12-21
+
+### Added
+- Per-drive SHA-256 opt-out: `drives` gains `skip_auto_sha INTEGER DEFAULT 0` (safe `ALTER TABLE` migration) plus `CatalogDB.set_drive_skip_auto_sha(volume_serial, skip)`.
+- Scoped & respectful `analyze_fleet(target_serials, ignore_skip_flag)`: target-scoped verification only touches candidate groups containing files from `target_serials`; drives with `skip_auto_sha=1` are left in unverified clusters (never quarantined) while keeping their tree maps intact for the AI Brief.
+- Live item progress in SHA-256 stage: `progress_cb("Verifying full SHA-256", pct, "{done:,} / {total_candidates:,} · {name}")`.
+- Auto-mark cancelled SHA-256 drives: cancelling verification calls `set_drive_skip_auto_sha(serial, True)` for the affected drives so future scans do not restart SHA-256 on them.
+- `AppController.start_verify_sha(volume_serial)` clears `skip_auto_sha` and runs targeted SHA-256 verification without re-walking; enqueues a `verify_sha` queue task when busy.
+- New endpoints: `POST /api/verify-sha/start` and `POST /api/drives/toggle-auto-sha`; `skip_auto_sha` exposed in `/api/poll` drive cards.
+
+### Changed
+- Drive cards: removed footer Rename button; added compact corner `⋮` menu (Verify SHA-256 Only, Toggle Auto SHA-256, Rename Drive, View Tree Map) and a subtle `Auto SHA off` badge when `skip_auto_sha` is set.
+- Live decimal progress: `#busyPct` and `#scanQueueShade` show one-decimal percent plus `status.detail` (e.g. `2,193 / 18,420 · filename.mp4`) updated every 2 seconds.
+- Version bumped to `v3.2.1`.
+
+## [3.2.0] - 2026-12-21
+
+### Added
+- Checkpointed Pause & Cross-Reboot Resume: `index_drive()` now checkpoints every 250 files (or every 10 seconds) into SQLite (`ON CONFLICT(volume_serial, rel_path) DO UPDATE`), so interrupting a multi-terabyte scan loses no progress.
+- `CatalogDB.upsert_files_checkpoint()` atomically upserts file batches and refreshes drive counters (`file_count`, `total_indexed_bytes`, `quick_hashed_count`, `full_sha_count`, `scan_state`, `checkpoint_json`) without deleting earlier chunks.
+- `drives` gains `scan_state` (`in_progress | paused | complete`) and `checkpoint_json` via safe `ALTER TABLE` migration.
+- `index_drive(resume=True)` reuses already-checkpointed files (matching size + mtime + quick hash) without re-reading from disk; `pause_event` flushes + persists `scan_state='paused'` with `{"done", "total", "percent", "paused_at"}` and returns a partial result; clean finish prunes deleted files and marks `scan_state='complete'`.
+- `analyze_fleet(pause_event)` stops full SHA-256 verification on pause, returns partial `RadarFindings` (`is_paused`, `verified_candidates`, `total_candidates`) from verified hashes so far, and resumes on restart by skipping already-verified files.
+- `AppController.pause_event` + persistent `paused_job` in SQLite `settings`; `POST /api/pause` saves progress and keeps `scan_queue` intact; `POST /api/resume` resumes the exact interrupted job then drains the queue; `POST /api/pause/discard` clears the paused state.
+- Graceful shutdown hooks (`SIGTERM`, `SIGINT`, `/api/shutdown`, `atexit`) trigger `pause_event` and flush `paused_job` + `scan_queue` to SQLite before exit.
+- `get_status()`/`/api/poll` expose `paused_job` and `has_resumable_work`.
+- UI: separate `⏸️ Pause` and `✕ Cancel` buttons while busy, high-visibility resume banner (Drives tab + topbar shade) that survives reboots, paused drive-card badge (`متوقف‌شده ({pct}٪)`) and resume button (`ادامه اسکن`), natural Persian strings with `.ltr` for percents/serials/paths.
+
+### Changed
+- Version bumped to `v3.2.0`.
+
 ## [3.1.0] - 2026-12-21
 
 ### Added
