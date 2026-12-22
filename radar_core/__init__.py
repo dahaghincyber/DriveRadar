@@ -4,4 +4,4 @@
 Zero external runtime dependencies. Python 3.10+ standard library only.
 """
 
-__version__ = "3.5.0"
+__version__ = "3.6.0"

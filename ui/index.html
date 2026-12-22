@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.5.0</title>
+  <title>DriveRadar v3.6.0</title>
   <script>
     (function () {
       try {
@@ -40,7 +40,7 @@
           </svg>
         </span>
         <span class="brand-name">DriveRadar</span>
-        <span class="brand-ver num-ltr">v3.5.0</span>
+        <span class="brand-ver num-ltr">v3.6.0</span>
       </div>
 
       <div class="sidebar-scroll">
@@ -468,7 +468,7 @@
       </main>
 
       <footer class="footer">
-        <span class="num-ltr">DriveRadar v3.5.0</span>
+        <span class="num-ltr">DriveRadar v3.6.0</span>
         <span aria-hidden="true">·</span>
         <span data-i18n="footerTagline">رادار آرشیو ویندوزی محلی · مجوز MIT · بدون نیاز به نصب ابزار جانبی</span>
       </footer>
@@ -635,6 +635,19 @@
             <button type="button" data-cal="gregorian" data-i18n="calendarGregorian">میلادی</button>
           </div>
         </div>
+        <div class="field">
+          <span data-i18n="verificationModeLabel">سطح تایید فایل‌های تکراری</span>
+          <div class="seg seg-wrap" id="settingsVerificationModeSeg" role="group" aria-label="Duplicate verification level">
+            <button type="button" data-vmode="smart_hybrid" data-i18n="vmodeSmartHybrid">ترکیبی هوشمند (پیشنهادی)</button>
+            <button type="button" data-vmode="quick_hash" data-i18n="vmodeQuickHash">سریع (هش ۳ نقطه‌ای)</button>
+            <button type="button" data-vmode="strict_sha256" data-i18n="vmodeStrictSha">سخت‌گیرانه (SHA-256 کامل)</button>
+          </div>
+          <p class="hint" id="verificationModeHint" data-i18n="verificationModeHint">در حالت ترکیبی هوشمند، فایل‌های کوچک‌تر از ۵۰۰ مگابایت با SHA-256 کامل و ویدیوهای حجیم با بایت دقیق + هش سریع ۳ نقطه‌ای (۱۹۲ کیلوبایت) تایید می‌شوند.</p>
+        </div>
+        <label class="field" id="smartShaThresholdField">
+          <span data-i18n="smartShaMaxMbLabel">آستانه حجم SHA-256 کامل (مگابایت)</span>
+          <input type="number" id="settingSmartShaMaxMb" min="1" max="100000" step="1" value="500">
+        </label>
         <label class="field">
           <span data-i18n="largeFolderThreshold">آستانه پوشه تک‌نسخه پرخطر (گیگابایت)</span>
           <input type="number" id="settingLargeFolder" min="0.000001" step="1" value="50">
@@ -831,7 +844,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.5.0</span></p>
+        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.6.0</span></p>
         <p data-i18n="aboutP1">رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.</li>

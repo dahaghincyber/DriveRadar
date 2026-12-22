@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import mapper
 from .radar_engine import (
+    ALLOWED_CLUSTER_VERIFICATIONS,
     DEFAULT_PROTECTED_EXTS,
     DuplicateCluster,
     IndexedFile,
@@ -195,14 +196,17 @@ def build_ai_brief(
                 lines.extend(tree_lines)
     lines.append("")
 
-    lines.append("## 3. DUPLICATE CLUSTERS (full SHA-256 verified only)")
+    lines.append("## 3. DUPLICATE CLUSTERS (verified exact duplicates)")
     if not findings.clusters:
         lines.append("(none)")
     for c in findings.clusters:
         lines.append("")
+        v_method = c.verification_method or c.verification
+        hash_part = f"sha256={c.sha256}" if c.sha256 else f"quick_hash={c.quick_hash}"
         lines.append(
             f"### CLUSTER {c.cluster_id} | size={format_size(c.size)} ({c.size} B) | "
-            f"sha256={c.sha256} | verified={c.verified} | reclaimable={format_size(c.reclaimable_bytes)}"
+            f"{hash_part} | verification_method={v_method} | verified={c.verified} | "
+            f"reclaimable={format_size(c.reclaimable_bytes)}"
         )
         lines.append(
             f"MASTER: {c.master.full_path}  [drive={c.master.volume_serial} label={c.master.drive_label}]"
@@ -283,7 +287,7 @@ def build_ai_brief(
             "",
             "NON-NEGOTIABLE SAFETY RULES (violating any rule makes the action rejected):",
             "1. NEVER propose hard deletes, permanent deletes, wipe/erase, or delete_source/delete_source_folder flags. DriveRadar never hard-deletes files.",
-            "2. QUARANTINE_DUPLICATES may only reference a cluster_id from section 3 with verified=true. Full SHA-256 verification is mandatory and cannot be bypassed.",
+            "2. QUARANTINE_DUPLICATES may only reference a cluster_id from section 3 with verified=true (verification_method: full_sha256, quick_hash_large, or quick_hash). Full SHA-256 verification is mandatory for strict mode and cross-drive MOVE_PROJECT transfers.",
             "3. NEVER quarantine a master copy, an unverified candidate, or any unique asset inside Collect/Cleanup folders. Only exact duplicate candidates may be quarantined, and they are moved to _DRIVERADAR_QUARANTINE_<timestamp> with an undo manifest (never deleted).",
             "4. NEVER overwrite a larger/longer master or camera collision media file with a smaller trimmed clip. Suspected trims/collisions are READ-ONLY warnings.",
             "5. For MOVE_PROJECT, DriveRadar copies first, verifies full SHA-256 of every copied file, and only then quarantines the source files (never hard-deletes the source folder). Do not set skip_verify/bypass_sha256 or overwrite flags.",
@@ -763,10 +767,11 @@ class _PlanValidator:
             else:
                 return reject("invalid_cluster", "QUARANTINE_DUPLICATES requires a valid cluster_id.")
 
-        if not cluster.verified or cluster.verification != "full_sha256":
+        v_method = cluster.verification_method or cluster.verification
+        if not cluster.verified or v_method not in ALLOWED_CLUSTER_VERIFICATIONS:
             return reject(
                 "sha256_verification_required",
-                f"Cluster {cluster.cluster_id} is not verified by full SHA-256; quarantine is forbidden.",
+                f"Cluster {cluster.cluster_id} is not verified ({v_method}); quarantine is forbidden.",
             )
 
         unique_keys = self.findings.unique_collect_path_keys()
@@ -829,6 +834,14 @@ class _PlanValidator:
         # Deduplicate selection.
         seen = set()
         files_payload = []
+        cluster_quick = cluster.quick_hash or (cluster.master.quick_hash if cluster.master else "") or ""
+        master_info = {
+            "volume_serial": cluster.master.volume_serial.upper(),
+            "rel_path": cluster.master.rel_path,
+            "full_path": cluster.master.full_path,
+            "size": int(cluster.master.size),
+            "quick_hash": cluster.master.quick_hash or cluster_quick,
+        }
         for cand in selected:
             key = norm_path_key(cand.file.full_path)
             if key in seen:
@@ -840,18 +853,22 @@ class _PlanValidator:
                     "rel_path": cand.file.rel_path,
                     "full_path": cand.file.full_path,
                     "name": cand.file.name,
-                    "size": cand.file.size,
-                    "sha256": cluster.sha256,
+                    "size": int(cand.file.size),
+                    "sha256": cluster.sha256 or "",
+                    "quick_hash": cand.file.quick_hash or cluster_quick,
                 }
             )
         return (
             {
                 "action": "QUARANTINE_DUPLICATES",
                 "cluster_id": cluster.cluster_id,
-                "sha256": cluster.sha256,
-                "size": cluster.size,
+                "sha256": cluster.sha256 or "",
+                "quick_hash": cluster_quick,
+                "verification_method": v_method,
+                "size": int(cluster.size),
+                "master": master_info,
                 "files": files_payload,
-                "requires_full_sha256": True,
+                "requires_full_sha256": bool(cluster.sha256),
                 "reason": str(action.get("reason", "") or cluster.reason),
                 "original_action_index": idx,
             },

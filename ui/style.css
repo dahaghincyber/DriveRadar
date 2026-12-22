@@ -1,4 +1,4 @@
-/* DriveRadar v3.5.0 - WinkAPI-inspired calm indigo-violet dashboard UI */
+/* DriveRadar v3.6.0 - WinkAPI-inspired calm indigo-violet dashboard UI */
 
 @font-face {
   font-family: "Vazirmatn";
@@ -821,6 +821,15 @@ html[data-theme="light"] .menu-item:hover { color: var(--accent-deep); }
   font-size: 0.75rem;
   padding: 4px 6px;
 }
+.seg-wrap {
+  flex-wrap: wrap;
+}
+.seg-wrap button {
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+  min-width: 120px;
+}
 
 /* ----------------------------------------------------------- Hero Overview Row */
 .overview-grid {
@@ -1271,6 +1280,7 @@ html[data-theme="light"] .drive-card.online .drive-icon-chip {
 .badge.danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
 .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+.badge.info { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
 .badge.collect { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
 .badge.dim { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
 .badge.sha-auto-off {

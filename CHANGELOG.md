@@ -3,6 +3,22 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.6.0] - 2026-12-22
+
+### Added
+- **3-Tier Duplicate Verification Strategy (`smart_hybrid`, `quick_hash`, `strict_sha256`):**
+  - `smart_hybrid` (default): files strictly smaller than `smart_sha_max_bytes` (default `500 MB`) undergo full `SHA-256` verification (`verification_method="full_sha256"`), while large files `>= smart_sha_max_bytes` are verified via exact byte size + 3-point 192KB quick hash (`verification_method="quick_hash_large"`) with zero full-file disk reads.
+  - `quick_hash`: promotes all matching exact byte size + 3-point quick-hash candidate groups directly to verified `DuplicateCluster` entries (`verification_method="quick_hash"`).
+  - `strict_sha256`: requires full `SHA-256` for every candidate file regardless of size (`verification_method="full_sha256"`).
+  - Explicit per-drive **Verify SHA-256 Only** (`ignore_skip_flag=True`) continues to compute full `SHA-256` for that drive's candidates.
+- **Adaptive Timeout Scoping:** Updated `compute_adaptive_timeouts()` so `sha_stage_max_sec` only accounts for candidate groups that actually require full `SHA-256` under the active mode and threshold.
+- **Safe Quarantine for Quick-Hash Verified Clusters:** Updated `ai_bridge.import_ai_plan()` and `Orchestrator._execute_quarantine_row()` so `QUARANTINE_DUPLICATES` works safely for `quick_hash_large` and `quick_hash` clusters. Before moving duplicates to `_DRIVERADAR_QUARANTINE_<timestamp>`, the orchestrator verifies that both the source duplicate and master file still exist on disk, match exact byte size, and match the recorded 3-point quick hash, then records the JSON undo manifest. Full `SHA-256` verification remains strictly mandatory for cross-drive `MOVE_PROJECT` transfers.
+- **Settings Persistence & Bilingual UI Controls:** Persisted `verification_mode` and `smart_sha_max_mb` in `driveradar_fleet.db` and `/api/settings`; added the **Duplicate Verification Level / سطح تایید فایل‌های تکراری** segmented selector, conditional **Full SHA-256 Size Threshold (MB)** input, bilingual hints, and distinct verification badges on cluster cards (`تاییدشده با SHA-256` vs `بایت دقیق + هش ۳ نقطه‌ای`).
+- **Tests:** Added `tests/test_verification_modes.py` covering all three modes, `compute_adaptive_timeouts()`, settings persistence/validation, and end-to-end `QUARANTINE_DUPLICATES` + 1-click Undo for `quick_hash_large` clusters.
+
+### Changed
+- Version bumped to `v3.6.0`.
+
 ## [3.5.0] - 2026-12-22
 
 ### Added

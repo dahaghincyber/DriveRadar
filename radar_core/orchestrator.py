@@ -36,7 +36,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import drive_identity
 from .ai_bridge import ALLOWED_ACTIONS
 from .mapper import QUARANTINE_PREFIX, win_long_path
-from .radar_engine import compute_full_sha256, format_size
+from .radar_engine import compute_full_sha256, compute_quick_hash, format_size
 
 
 class OrchestratorError(Exception):
@@ -194,6 +194,7 @@ class Orchestrator:
                     quarantine_path TEXT DEFAULT '',
                     size INTEGER DEFAULT 0,
                     expected_sha256 TEXT DEFAULT '',
+                    expected_quick_hash TEXT DEFAULT '',
                     status TEXT DEFAULT 'pending',
                     copy_done INTEGER DEFAULT 0,
                     verify_done INTEGER DEFAULT 0,
@@ -205,6 +206,13 @@ class Orchestrator:
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_ops_batch ON operations(batch_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_opfiles_op ON operation_files(op_id)")
+            # Backward-compatible migration for existing databases.
+            opfile_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(operation_files)").fetchall()
+            }
+            if "expected_quick_hash" not in opfile_cols:
+                conn.execute("ALTER TABLE operation_files ADD COLUMN expected_quick_hash TEXT DEFAULT ''")
 
     # -- connected drives -------------------------------------------------
     def _current_drives(self) -> List[drive_identity.DriveInfo]:
@@ -483,6 +491,20 @@ class Orchestrator:
             files = action.get("files") or []
             if not isinstance(files, list) or not files:
                 raise ValueError("QUARANTINE_DUPLICATES requires a non-empty 'files' list")
+            action_v_method = str(action.get("verification_method") or "").strip()
+            action_quick = str(action.get("quick_hash") or "").strip()
+            master_raw = action.get("master") if isinstance(action.get("master"), dict) else None
+            master_info: Optional[Dict[str, Any]] = None
+            if master_raw:
+                m_serial_raw = master_raw.get("volume_serial")
+                m_serial = self._resolve_serial(m_serial_raw) if m_serial_raw else ""
+                master_info = {
+                    "volume_serial": m_serial,
+                    "rel_path": str(master_raw.get("rel_path") or "").replace("\\", "/").strip("/"),
+                    "full_path": str(master_raw.get("full_path") or ""),
+                    "size": int(master_raw.get("size", action.get("size", 0)) or 0),
+                    "quick_hash": str(master_raw.get("quick_hash") or action_quick or "").strip(),
+                }
             by_serial: Dict[str, List[Dict]] = {}
             for f in files:
                 if not isinstance(f, dict):
@@ -496,8 +518,11 @@ class Orchestrator:
                 if not rel and full_path:
                     rel = os.path.basename(full_path)
                 sha = str(f.get("sha256") or action.get("sha256") or "").strip()
-                if not sha:
-                    raise ValueError("QUARANTINE_DUPLICATES requires a full SHA-256 value")
+                qh = str(f.get("quick_hash") or action_quick or "").strip()
+                if not sha and not qh:
+                    raise ValueError(
+                        "QUARANTINE_DUPLICATES requires a full SHA-256 value or verified quick_hash"
+                    )
                 by_serial.setdefault(serial, []).append(
                     {
                         "volume_serial": serial,
@@ -505,21 +530,28 @@ class Orchestrator:
                         "full_path": full_path,
                         "size": int(f.get("size", action.get("size", 0)) or 0),
                         "sha256": sha,
+                        "quick_hash": qh,
                     }
                 )
             ops: List[Dict[str, Any]] = []
             for serial, subset in by_serial.items():
-                ops.append(
-                    {
-                        "action": "QUARANTINE_DUPLICATES",
-                        "volume_serial": serial,
-                        "cluster_id": action.get("cluster_id"),
-                        "sha256": subset[0]["sha256"],
-                        "files": subset,
-                        "reason": str(action.get("reason", "") or ""),
-                        "requires_full_sha256": True,
-                    }
-                )
+                has_sha = bool(subset[0]["sha256"])
+                v_method = action_v_method or ("full_sha256" if has_sha else "quick_hash")
+                op_payload: Dict[str, Any] = {
+                    "action": "QUARANTINE_DUPLICATES",
+                    "volume_serial": serial,
+                    "cluster_id": action.get("cluster_id"),
+                    "sha256": subset[0]["sha256"],
+                    "quick_hash": subset[0]["quick_hash"],
+                    "verification_method": v_method,
+                    "size": int(action.get("size", subset[0]["size"]) or subset[0]["size"] or 0),
+                    "files": subset,
+                    "reason": str(action.get("reason", "") or ""),
+                    "requires_full_sha256": has_sha,
+                }
+                if master_info is not None:
+                    op_payload["master"] = master_info
+                ops.append(op_payload)
             return ops
 
         src_ref = action.get("source_drive")
@@ -560,7 +592,13 @@ class Orchestrator:
         grouped: Dict[Tuple[str, Tuple[str, ...]], List[Dict[str, Any]]] = {}
         for op in normalized_ops:
             if op["action"] == "QUARANTINE_DUPLICATES":
-                required = (op["volume_serial"].upper(),)
+                req_set = {op["volume_serial"].upper()}
+                # For quick-hash verified clusters, ensure the master drive is connected
+                # too so master existence, size, and quick_hash can be verified before moving.
+                master_info = op.get("master") or {}
+                if not op.get("sha256") and master_info.get("volume_serial"):
+                    req_set.add(str(master_info["volume_serial"]).upper())
+                required = tuple(sorted(req_set))
             else:
                 required = tuple(sorted({op["source_drive"].upper(), op["dest_drive"].upper()}))
             phase = "A" if len(required) == 1 else "B"
@@ -918,6 +956,7 @@ class Orchestrator:
                         "quarantine_path": q_path,
                         "size": int(f.get("size", 0) or 0),
                         "expected_sha256": str(f.get("sha256") or payload.get("sha256") or ""),
+                        "expected_quick_hash": str(f.get("quick_hash") or payload.get("quick_hash") or ""),
                     }
                 )
         else:
@@ -1008,13 +1047,13 @@ class Orchestrator:
                             INSERT INTO operation_files (
                                 op_id, seq, source_drive, source_rel, source_path,
                                 dest_drive, dest_rel, dest_path, quarantine_path,
-                                size, expected_sha256, status, updated_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                                size, expected_sha256, expected_quick_hash, status, updated_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
                             """,
                             (
                                 op_id, seq, r["source_drive"], r["source_rel"], r["source_path"],
                                 r["dest_drive"], r["dest_rel"], r["dest_path"], r["quarantine_path"],
-                                r["size"], r["expected_sha256"], now_iso,
+                                r["size"], r["expected_sha256"], r.get("expected_quick_hash", ""), now_iso,
                             ),
                         )
         self._update_op(op_id, expanded=1)
@@ -1114,6 +1153,25 @@ class Orchestrator:
             except OSError:
                 pass
 
+    def _resolve_master_path(
+        self,
+        master_info: Dict[str, Any],
+        connected: Optional[Dict[str, drive_identity.DriveInfo]] = None,
+    ) -> Optional[str]:
+        if not master_info:
+            return None
+        m_serial = str(master_info.get("volume_serial") or "").upper()
+        m_rel = str(master_info.get("rel_path") or "").replace("\\", "/").strip("/")
+        m_full = str(master_info.get("full_path") or "")
+        cmap = connected if connected is not None else self._connected_map()
+        if m_serial and m_serial in cmap and m_rel:
+            cand = os.path.join(cmap[m_serial].mount_point, *[p for p in m_rel.split("/") if p])
+            if os.path.isfile(win_long_path(cand)):
+                return cand
+        if m_full and os.path.isfile(win_long_path(m_full)):
+            return m_full
+        return None
+
     # -- per-file state machine ------------------------------------------
     def _execute_quarantine_row(
         self,
@@ -1121,47 +1179,128 @@ class Orchestrator:
         payload: Dict[str, Any],
         frow: sqlite3.Row,
         manifest_ctx: Optional[Dict[str, Any]],
+        connected: Optional[Dict[str, drive_identity.DriveInfo]] = None,
     ) -> None:
         src_path = frow["source_path"]
         q_path = frow["quarantine_path"]
         expected = (frow["expected_sha256"] or payload.get("sha256") or "").strip()
+        try:
+            row_qh = frow["expected_quick_hash"] or ""
+        except (IndexError, KeyError):
+            row_qh = ""
+        expected_qh = (row_qh or payload.get("quick_hash") or "").strip()
+        expected_size = int(frow["size"] or payload.get("size") or 0)
+        v_method = str(payload.get("verification_method") or ("full_sha256" if expected else "quick_hash"))
         src_exists = os.path.isfile(win_long_path(src_path))
         q_exists = os.path.isfile(win_long_path(q_path))
 
         if not src_exists and q_exists:
-            sha = compute_full_sha256(q_path)
-            if expected and sha and sha.lower() != expected.lower():
-                raise VerificationError(f"Quarantined file hash mismatch: {q_path}")
+            q_size = os.path.getsize(win_long_path(q_path))
+            if expected:
+                sha = compute_full_sha256(q_path)
+                if sha and sha.lower() != expected.lower():
+                    raise VerificationError(f"Quarantined file hash mismatch: {q_path}")
+                entry = {
+                    "op_id": op_row["id"],
+                    "action_type": "QUARANTINE_DUPLICATES",
+                    "original_path": src_path,
+                    "quarantine_path": q_path,
+                    "size": q_size,
+                    "sha256": expected,
+                    "verification_method": v_method,
+                    "reason": payload.get("reason", ""),
+                }
+            elif expected_qh:
+                if expected_size > 0 and q_size != expected_size:
+                    raise VerificationError(f"Quarantined file size mismatch: {q_path}")
+                qh = compute_quick_hash(q_path)
+                if qh.lower() != expected_qh.lower():
+                    raise VerificationError(f"Quarantined file quick hash mismatch: {q_path}")
+                entry = {
+                    "op_id": op_row["id"],
+                    "action_type": "QUARANTINE_DUPLICATES",
+                    "original_path": src_path,
+                    "quarantine_path": q_path,
+                    "size": q_size,
+                    "sha256": "",
+                    "quick_hash": qh,
+                    "verification_method": v_method,
+                    "reason": payload.get("reason", ""),
+                }
+            else:
+                raise VerificationError(f"No verification hash available for quarantined file: {q_path}")
+            self._append_manifest_entry(manifest_ctx, entry)
+            self._update_op_file(
+                frow["id"], status="done", quarantine_done=1, copy_done=1, verify_done=1,
+                size=q_size, error="",
+            )
+            return
+
+        if not src_exists:
+            raise OrchestratorError(f"Quarantine source missing: {src_path}")
+
+        if expected:
+            # Mandatory full SHA-256 re-verification right before the move.
+            sha = compute_full_sha256(src_path)
+            if sha is None or sha.lower() != expected.lower():
+                raise VerificationError(
+                    f"Full SHA-256 verification failed for duplicate quarantine: {src_path}"
+                )
+            actual_q = self._move_to_quarantine(src_path, q_path, frow["seq"])
+            size = frow["size"] or os.path.getsize(win_long_path(actual_q))
             self._append_manifest_entry(
                 manifest_ctx,
                 {
                     "op_id": op_row["id"],
                     "action_type": "QUARANTINE_DUPLICATES",
                     "original_path": src_path,
-                    "quarantine_path": q_path,
-                    "size": os.path.getsize(win_long_path(q_path)),
-                    "sha256": expected,
+                    "quarantine_path": actual_q,
+                    "size": int(size),
+                    "sha256": sha,
+                    "verification_method": v_method,
                     "reason": payload.get("reason", ""),
                 },
             )
             self._update_op_file(
                 frow["id"], status="done", quarantine_done=1, copy_done=1, verify_done=1,
-                size=os.path.getsize(win_long_path(q_path)), error="",
+                quarantine_path=actual_q, dest_path=actual_q, size=int(size), error="",
             )
             return
-        if not src_exists:
-            raise OrchestratorError(f"Quarantine source missing: {src_path}")
-        if not expected:
-            raise VerificationError("Full SHA-256 is required for duplicate quarantine.")
 
-        # Mandatory full SHA-256 re-verification right before the move.
-        sha = compute_full_sha256(src_path)
-        if sha is None or sha.lower() != expected.lower():
+        # Quick-hash verified cluster (quick_hash_large / quick_hash):
+        # verify both source duplicate and master still exist on disk, share the
+        # exact byte size, and match the recorded 3-point quick hash before moving.
+        if not expected_qh:
             raise VerificationError(
-                f"Full SHA-256 verification failed for duplicate quarantine: {src_path}"
+                "Full SHA-256 or verified 3-point quick hash is required for duplicate quarantine."
+            )
+        master_info = payload.get("master") or {}
+        master_path = self._resolve_master_path(master_info, connected=connected)
+        if not master_path:
+            raise VerificationError(
+                f"Master file missing or unreachable; refusing quick-hash quarantine of {src_path}"
+            )
+        src_size = os.path.getsize(win_long_path(src_path))
+        master_size = os.path.getsize(win_long_path(master_path))
+        if src_size != master_size:
+            raise VerificationError(
+                f"Size mismatch between duplicate ({src_size} B) and master ({master_size} B): {src_path}"
+            )
+        if expected_size > 0 and src_size != expected_size:
+            raise VerificationError(
+                f"Source size changed ({src_size} != {expected_size}): {src_path}"
+            )
+        src_qh = compute_quick_hash(src_path)
+        if src_qh.lower() != expected_qh.lower():
+            raise VerificationError(
+                f"Quick hash verification failed for duplicate quarantine source: {src_path}"
+            )
+        master_qh = compute_quick_hash(master_path)
+        if master_qh.lower() != expected_qh.lower():
+            raise VerificationError(
+                f"Quick hash verification failed for master file: {master_path}"
             )
         actual_q = self._move_to_quarantine(src_path, q_path, frow["seq"])
-        size = frow["size"] or os.path.getsize(win_long_path(actual_q))
         self._append_manifest_entry(
             manifest_ctx,
             {
@@ -1169,14 +1308,17 @@ class Orchestrator:
                 "action_type": "QUARANTINE_DUPLICATES",
                 "original_path": src_path,
                 "quarantine_path": actual_q,
-                "size": int(size),
-                "sha256": sha,
+                "master_path": master_path,
+                "size": int(src_size),
+                "sha256": "",
+                "quick_hash": src_qh,
+                "verification_method": v_method,
                 "reason": payload.get("reason", ""),
             },
         )
         self._update_op_file(
             frow["id"], status="done", quarantine_done=1, copy_done=1, verify_done=1,
-            quarantine_path=actual_q, dest_path=actual_q, size=int(size), error="",
+            quarantine_path=actual_q, dest_path=actual_q, size=int(src_size), error="",
         )
 
     def _execute_copy_like_row(
@@ -1391,8 +1533,14 @@ class Orchestrator:
 
                 # Ensure required drives for this operation are still connected.
                 if op_row["action_type"] == "QUARANTINE_DUPLICATES":
-                    op_required = tuple({str(f.get("volume_serial") or payload.get("volume_serial")).upper()
-                                         for f in payload.get("files", [])})
+                    op_req_set = {
+                        str(f.get("volume_serial") or payload.get("volume_serial")).upper()
+                        for f in payload.get("files", [])
+                    }
+                    master_info = payload.get("master") or {}
+                    if not payload.get("sha256") and master_info.get("volume_serial"):
+                        op_req_set.add(str(master_info["volume_serial"]).upper())
+                    op_required = tuple(sorted(s for s in op_req_set if s))
                 else:
                     op_required = tuple(sorted({str(payload.get("source_drive")).upper(), str(payload.get("dest_drive")).upper()}))
                 connected = self._ensure_connected(tuple(s for s in op_required if s))
@@ -1443,7 +1591,7 @@ class Orchestrator:
                         )
                     try:
                         if op_row["action_type"] == "QUARANTINE_DUPLICATES":
-                            self._execute_quarantine_row(op_row, payload, frow, manifest_ctx)
+                            self._execute_quarantine_row(op_row, payload, frow, manifest_ctx, connected=connected)
                         else:
                             self._execute_copy_like_row(
                                 op_row, payload, frow, manifest_ctx, connected

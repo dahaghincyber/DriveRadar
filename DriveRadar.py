@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.5.0 - Entry Point.
+"""DriveRadar v3.6.0 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -34,6 +34,8 @@ from radar_core.ai_bridge import AIPlanError, PlanValidationResult
 from radar_core.orchestrator import Orchestrator
 from radar_core.radar_engine import (
     DEFAULT_LARGE_FOLDER_BYTES,
+    DEFAULT_VERIFICATION_MODE,
+    VALID_VERIFICATION_MODES,
     FileStallTimeoutError,
     RadarEngine,
     RadarFindings,
@@ -45,7 +47,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.5.0"
+APP_VERSION = "3.6.0"
 
 
 def _code_dir() -> str:
@@ -255,6 +257,18 @@ class AppController:
 
     # -- settings ---------------------------------------------------------
     def _load_settings(self) -> None:
+        raw_vmode = (
+            self.catalog.get_setting("verification_mode", DEFAULT_VERIFICATION_MODE)
+            or DEFAULT_VERIFICATION_MODE
+        ).strip()
+        if raw_vmode not in VALID_VERIFICATION_MODES:
+            raw_vmode = DEFAULT_VERIFICATION_MODE
+        try:
+            raw_max_mb = float(self.catalog.get_setting("smart_sha_max_mb", "500") or 500)
+            if raw_max_mb < 1 or raw_max_mb > 100000:
+                raw_max_mb = 500.0
+        except (TypeError, ValueError):
+            raw_max_mb = 500.0
         self.settings = {
             "language": self.catalog.get_setting("language", "fa") or "fa",
             "calendar": self.catalog.get_setting("calendar", "shamsi") or "shamsi",
@@ -265,6 +279,8 @@ class AppController:
             "include_hidden_scan": False,
             "stall_timeout_sec": float(self.catalog.get_setting("stall_timeout_sec", "45") or 45),
             "font_size_px": self._normalize_font_size(self.catalog.get_setting("font_size_px", "14")),
+            "verification_mode": raw_vmode,
+            "smart_sha_max_mb": raw_max_mb,
         }
         try:
             raw = self.catalog.get_setting("scan_queue", "[]") or "[]"
@@ -491,6 +507,8 @@ class AppController:
             "large_folder_gb": float(self.settings.get("large_folder_gb", 50.0)),
             "stall_timeout_sec": float(self.settings.get("stall_timeout_sec", 45.0)),
             "font_size_px": float(self.settings.get("font_size_px", 14.0)),
+            "verification_mode": self.settings.get("verification_mode", DEFAULT_VERIFICATION_MODE),
+            "smart_sha_max_mb": float(self.settings.get("smart_sha_max_mb", 500.0)),
             "version": APP_VERSION,
             "app_dir": self.app_dir,
             "maps_dir": self.maps_dir,
@@ -576,6 +594,23 @@ class AppController:
                 self.catalog.set_setting("font_size_px", str(val))
             except (TypeError, ValueError) as exc:
                 raise ValueError("font_size_px must be a number between 12 and 18") from exc
+        if "verification_mode" in data:
+            vmode = str(data["verification_mode"] or "").strip()
+            if vmode not in VALID_VERIFICATION_MODES:
+                raise ValueError(
+                    f"verification_mode must be one of: {', '.join(VALID_VERIFICATION_MODES)}"
+                )
+            self.settings["verification_mode"] = vmode
+            self.catalog.set_setting("verification_mode", vmode)
+        if "smart_sha_max_mb" in data:
+            try:
+                val = float(data["smart_sha_max_mb"])
+                if val < 1 or val > 100000:
+                    raise ValueError
+                self.settings["smart_sha_max_mb"] = val
+                self.catalog.set_setting("smart_sha_max_mb", str(val))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("smart_sha_max_mb must be a number between 1 and 100000") from exc
         if calendar_changed:
             try:
                 self.sync_drive_map_files(force=True)
@@ -1066,6 +1101,9 @@ class AppController:
     ) -> RadarFindings:
         threshold_gb = float(self.settings.get("large_folder_gb", 50.0))
         threshold_bytes = int(threshold_gb * (1024 ** 3))
+        verification_mode = self.settings.get("verification_mode", DEFAULT_VERIFICATION_MODE)
+        smart_sha_max_mb = float(self.settings.get("smart_sha_max_mb", 500.0))
+        smart_sha_max_bytes = int(smart_sha_max_mb * 1024 * 1024)
         live = []
         if verify_sha:
             try:
@@ -1081,6 +1119,8 @@ class AppController:
             target_serials=target_serials,
             ignore_skip_flag=ignore_skip_flag,
             verify_sha=verify_sha,
+            verification_mode=verification_mode,
+            smart_sha_max_bytes=smart_sha_max_bytes,
         )
         self.findings = findings
         return findings

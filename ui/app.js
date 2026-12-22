@@ -1,4 +1,4 @@
-/* DriveRadar v3.5.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.6.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const ICONS = {
   radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,
@@ -131,6 +131,7 @@ const I18N = {
     emptySingleCopy: "No single-copy high-risk folders above the configured threshold.",
     emptyUnverified: "No unverified duplicate candidates. Every candidate has full SHA-256 verification.",
     clusterLabel: "Cluster", master: "MASTER", duplicate: "DUPLICATE", shaVerified: "SHA-256 VERIFIED",
+    quickVerified: "Exact Size + 3-Point Hash",
     unverifiedBadge: "UNVERIFIED", protectedBadge: "PROTECTED", collectBadge: "COLLECT",
     quarantinableBadge: "QUARANTINABLE", readOnlyBadge: "READ-ONLY", reclaimable: "{size} reclaimable",
     openInExplorer: "Reveal", reason: "Reason",
@@ -185,6 +186,12 @@ const I18N = {
     pausedHint: "Interrupted safely. Reconnect the required drive(s) and resume from the exact next file.",
     failedHint: "Stopped on an error. Review details before retrying.",
     opPending: "pending", opInProgress: "in progress", opDone: "done", opFailed: "failed", opCopied: "copied",
+    verificationModeLabel: "Duplicate Verification Level",
+    vmodeSmartHybrid: "Smart Hybrid",
+    vmodeQuickHash: "Fast (3-Point Hash)",
+    vmodeStrictSha: "Strict (Full SHA-256)",
+    smartShaMaxMbLabel: "Full SHA-256 Size Threshold (MB)",
+    verificationModeHint: "In Smart Hybrid mode, files smaller than 500 MB are verified with full SHA-256, while large videos are verified via exact byte size + 3-point quick hash (192 KB).",
     largeFolderThreshold: "Single-copy high-risk folder threshold (GB)",
     settingsHint: "Changes apply to new scans, tree maps and AI briefs. Run Analyze Fleet again after changing the threshold.",
     saveSettingsDone: "Settings saved.",
@@ -356,6 +363,7 @@ const I18N = {
     emptySingleCopy: "هیچ پوشه تک‌نسخه پرخطری بالای آستانه تنظیم‌شده وجود ندارد.",
     emptyUnverified: "هیچ موردی در انتظار تایید وجود ندارد. همه موارد تایید کامل SHA-256 دارند.",
     clusterLabel: "خوشه", master: "نسخه اصلی", duplicate: "تکراری", shaVerified: "تاییدشده با SHA-256",
+    quickVerified: "بایت دقیق + هش ۳ نقطه‌ای",
     unverifiedBadge: "در انتظار تایید", protectedBadge: "محافظت‌شده", collectBadge: "Collect",
     quarantinableBadge: "قابل قرنطینه", readOnlyBadge: "فقط‌خواندنی", reclaimable: "{size} قابل آزادسازی", reclaimableLabel: "قابل آزادسازی",
     openInExplorer: "نمایش در پوشه", reason: "دلیل",
@@ -410,6 +418,12 @@ const I18N = {
     pausedHint: "ایمن متوقف شد. هارد(های) لازم را دوباره وصل کنید و از فایل بعدی دقیق ادامه دهید.",
     failedHint: "به‌دلیل خطا متوقف شد. قبل از تلاش مجدد جزئیات را ببینید.",
     opPending: "در انتظار", opInProgress: "در حال اجرا", opDone: "انجام‌شده", opFailed: "ناموفق", opCopied: "کپی‌شده",
+    verificationModeLabel: "سطح تایید فایل‌های تکراری",
+    vmodeSmartHybrid: "ترکیبی هوشمند (پیشنهادی)",
+    vmodeQuickHash: "سریع (هش ۳ نقطه‌ای)",
+    vmodeStrictSha: "سخت‌گیرانه (SHA-256 کامل)",
+    smartShaMaxMbLabel: "آستانه حجم SHA-256 کامل (مگابایت)",
+    verificationModeHint: "در حالت ترکیبی هوشمند، فایل‌های کوچک‌تر از ۵۰۰ مگابایت با SHA-256 کامل و ویدیوهای حجیم با بایت دقیق + هش سریع ۳ نقطه‌ای (۱۹۲ کیلوبایت) تایید می‌شوند.",
     largeFolderThreshold: "آستانه پوشه تک‌نسخه پرخطر (گیگابایت)",
     settingsHint: "تغییرات روی اسکن‌های جدید، نقشه‌های درختی و گزارش‌های هوش مصنوعی اعمال می‌شود. پس از تغییر آستانه، «تحلیل کل هاردها» را دوباره اجرا کنید.",
     saveSettingsDone: "تنظیمات ذخیره شد.",
@@ -486,6 +500,8 @@ const state = {
   lang: "fa",
   calendar: "shamsi",
   fontSizePx: 14,
+  verificationMode: "smart_hybrid",
+  smartShaMaxMb: 500,
   settings: null,
   drivesData: null,
   queueData: null,
@@ -533,6 +549,7 @@ function localizeError(msg) {
     "large_folder_gb must be a positive number": "آستانه حجم پوشه باید یک عدد مثبت باشد.",
     "stall_timeout_sec must be a positive number": "زمان ایمنی توقف باید یک عدد مثبت باشد.",
     "font_size_px must be a number between 12 and 18": "اندازه فونت باید عددی بین ۱۲ تا ۱۸ پیکسل باشد.",
+    "smart_sha_max_mb must be a number between 1 and 100000": "آستانه حجم SHA-256 کامل باید عددی بین ۱ تا ۱۰۰۰۰۰ مگابایت باشد.",
     "Cannot delete catalog while this drive is being scanned.": "در حین اسکن این هارد امکان حذف کاتالوگ آن وجود ندارد.",
     "queue item not found or invalid direction": "آیتم صف پیدا نشد یا جهت جابه‌جایی نامعتبر است.",
     "cannot move further in the queue": "جابه‌جایی بیشتر در این جهت ممکن نیست.",
@@ -579,6 +596,15 @@ function localizeReason(reason) {
   }
   if (raw === "Verified byte-identical SHA-256 match") {
     return "تطابق دقیق بایت‌به‌بایت تاییدشده با SHA-256";
+  }
+  if (raw === "exact byte size + 3-point quick hash match; shallower/original path kept as master") {
+    return "تطابق بایت دقیق + هش سریع ۳ نقطه‌ای؛ مسیر اصلی/کوتاه‌تر به‌عنوان نسخه اصلی نگه داشته شد";
+  }
+  if (raw === "Verified exact byte size + 3-point 192KB quick hash (large file threshold)") {
+    return "تاییدشده با بایت دقیق + هش سریع ۳ نقطه‌ای ۱۹۲ کیلوبایتی (آستانه فایل‌های حجیم)";
+  }
+  if (raw === "Verified exact byte size + 3-point 192KB quick hash") {
+    return "تاییدشده با بایت دقیق + هش سریع ۳ نقطه‌ای ۱۹۲ کیلوبایتی";
   }
   if (raw.startsWith("cleanup folder marker:")) {
     const kw = raw.slice("cleanup folder marker:".length).trim();
@@ -810,6 +836,18 @@ function renderActiveSegs() {
     const bVal = parseFloat(b.dataset.fontSize);
     b.classList.toggle("active", Math.abs(bVal - state.fontSizePx) < 0.05);
   });
+  document.querySelectorAll("#settingsVerificationModeSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.vmode === state.verificationMode);
+  });
+  syncSmartShaThresholdVisibility();
+}
+
+function syncSmartShaThresholdVisibility() {
+  const field = document.getElementById("smartShaThresholdField");
+  const input = document.getElementById("settingSmartShaMaxMb");
+  const isHybrid = state.verificationMode === "smart_hybrid";
+  if (field) field.hidden = !isHybrid;
+  if (input) input.disabled = !isHybrid;
 }
 
 function applyTheme() {
@@ -1708,15 +1746,22 @@ function renderFindings() {
       html = visible.map(c => {
         const master = c.master || {};
         const dups = c.duplicates || [];
+        const vMethod = c.verification_method || c.verification || "full_sha256";
+        const isQuickTier = vMethod === "quick_hash_large" || vMethod === "quick_hash";
+        const vBadgeCls = !c.verified ? "danger" : (isQuickTier ? "info" : "ok");
+        const vBadgeText = !c.verified ? t("unverifiedBadge") : (isQuickTier ? t("quickVerified") : t("shaVerified"));
+        const hashLabel = c.sha256
+          ? `sha256: ${(c.sha256 || "").slice(0, 16)}…`
+          : `quick: ${(c.quick_hash || master.quick_hash || "").slice(0, 16)}…`;
         return `<div class="finding-card">
           <div class="finding-head">
             <div class="finding-title">
               <span>${esc(t("clusterLabel"))} ${numLtr(`#${c.cluster_id}`)}</span>
               <span class="pill num-ltr">${esc(c.size_fmt || "")}</span>
               <span class="pill yellow">${numLtr(c.reclaimable_fmt || "")} ${esc(t("reclaimableLabel"))}</span>
-              <span class="badge ${c.verified ? "ok" : "danger"}">${esc(c.verified ? t("shaVerified") : t("unverifiedBadge"))}</span>
+              <span class="badge ${vBadgeCls}">${esc(vBadgeText)}</span>
             </div>
-            <span class="mono muted">${ltr(`sha256: ${(c.sha256 || "").slice(0, 16)}…`)}</span>
+            <span class="mono muted">${ltr(hashLabel)}</span>
           </div>
           <div class="path-row master">
             <div class="path-badges"><span class="badge ok">${esc(t("master"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
@@ -1909,7 +1954,10 @@ function renderSafeAction(a) {
   let detail = "";
   if (type === "QUARANTINE_DUPLICATES") {
     const files = a.files || [];
-    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · <span class="mono">${ltr(`sha ${(a.sha256 || "").slice(0, 12)}…`)}</span></div>` +
+    const hashChip = a.sha256
+      ? `sha ${(a.sha256 || "").slice(0, 12)}…`
+      : `quick ${(a.quick_hash || "").slice(0, 12)}…`;
+    detail = `<div class="action-detail"><strong>${esc(t("clusterFiles", { id: a.cluster_id, n: files.length }))}</strong> · <span class="mono">${ltr(hashChip)}</span></div>` +
       files.map(f => `<div class="path-row other"><span class="path-text">${ltr(`${f.volume_serial || ""} :: ${f.rel_path || f.full_path || ""}`)}</span></div>`).join("");
   } else {
     detail = `<div class="action-detail"><span class="ltr mono">${esc(`${a.source_drive || ""} :: ${a.source_path || ""} → ${a.dest_drive || ""} :: ${a.dest_path || ""}`)}</span></div>`;
@@ -2256,7 +2304,11 @@ async function saveRegister() {
 }
 
 function openSettingsModal() {
+  state.verificationMode = (state.settings && state.settings.verification_mode) || "smart_hybrid";
+  state.smartShaMaxMb = (state.settings && state.settings.smart_sha_max_mb) || 500;
   document.getElementById("settingLargeFolder").value = (state.settings && state.settings.large_folder_gb) || 50;
+  const maxMbInput = document.getElementById("settingSmartShaMaxMb");
+  if (maxMbInput) maxMbInput.value = state.smartShaMaxMb;
   document.getElementById("settingDataFolderPath").textContent = (state.settings && state.settings.app_dir) || "";
   const catPathEl = document.getElementById("catalogsFolderPath");
   if (catPathEl) catPathEl.textContent = (state.settings && state.settings.catalogs_dir) || "";
@@ -2313,6 +2365,12 @@ async function saveSettings() {
     toast(t("toastRequestFailed", { msg: localizeError("large_folder_gb must be a positive number") }), "error");
     return;
   }
+  const maxMbInput = document.getElementById("settingSmartShaMaxMb");
+  const maxMbVal = maxMbInput ? parseFloat(maxMbInput.value) : state.smartShaMaxMb;
+  if (!Number.isFinite(maxMbVal) || maxMbVal < 1 || maxMbVal > 100000) {
+    toast(t("toastRequestFailed", { msg: localizeError("smart_sha_max_mb must be a number between 1 and 100000") }), "error");
+    return;
+  }
   try {
     state.settings = await api("/api/settings", {
       body: {
@@ -2320,8 +2378,12 @@ async function saveSettings() {
         language: state.lang,
         calendar: state.calendar,
         font_size_px: state.fontSizePx,
+        verification_mode: state.verificationMode,
+        smart_sha_max_mb: maxMbVal,
       },
     });
+    state.verificationMode = state.settings.verification_mode || "smart_hybrid";
+    state.smartShaMaxMb = state.settings.smart_sha_max_mb || 500;
     closeModal("settingsModal");
     toast(t("saveSettingsDone"), "info");
     await poll();
@@ -2438,6 +2500,8 @@ async function poll() {
       state.initialized = true;
       state.lang = data.settings.language || state.lang;
       state.calendar = data.settings.calendar || state.calendar;
+      state.verificationMode = data.settings.verification_mode || state.verificationMode;
+      state.smartShaMaxMb = data.settings.smart_sha_max_mb || state.smartShaMaxMb;
       const savedLocalFs = parseFloat(localStorage.getItem("driveradar_font_size"));
       const targetFs = (Number.isFinite(savedLocalFs) && savedLocalFs >= 12 && savedLocalFs <= 18)
         ? savedLocalFs
@@ -2668,6 +2732,15 @@ function wireEvents() {
     const b = e.target.closest("button[data-font-size]");
     if (b) await setFontSize(b.dataset.fontSize, true);
   });
+  const vmodeSeg = document.getElementById("settingsVerificationModeSeg");
+  if (vmodeSeg) {
+    vmodeSeg.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-vmode]");
+      if (!b) return;
+      state.verificationMode = b.dataset.vmode;
+      renderActiveSegs();
+    });
+  }
 
   document.getElementById("themeToggleBtn").addEventListener("click", toggleTheme);
   document.getElementById("settingsThemeSeg").addEventListener("click", (e) => {
@@ -2876,6 +2949,15 @@ function wireEvents() {
       saveSettings();
     }
   });
+  const maxMbEnter = document.getElementById("settingSmartShaMaxMb");
+  if (maxMbEnter) {
+    maxMbEnter.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveSettings();
+      }
+    });
+  }
   document.getElementById("browseManifestBtn").addEventListener("click", async () => {
     try {
       const res = await api("/api/browse-manifest", { body: { title: t("undoHistory") } });
@@ -2930,6 +3012,8 @@ async function init() {
     state.settings = settings;
     state.lang = settings.language || "fa";
     state.calendar = settings.calendar || "shamsi";
+    state.verificationMode = settings.verification_mode || "smart_hybrid";
+    state.smartShaMaxMb = settings.smart_sha_max_mb || 500;
     if (!savedFs && settings.font_size_px != null) {
       applyFontSize(settings.font_size_px);
     }
