@@ -54,7 +54,7 @@ def test_settings_font_size_default_and_persistence(tmp_path):
     h_get.do_GET()
     body = _read_body(h_get)
     assert body["font_size_px"] == 14.0
-    assert body["version"] == "3.4.2"
+    assert body["version"] == DriveRadar.APP_VERSION
 
     for size in (13, 15.5, 17, 12, 18):
         h_post = _make_handler(
