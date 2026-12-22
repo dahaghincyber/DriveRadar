@@ -34,7 +34,7 @@ def _seed_catalog(tmp_path: Path):
     p_uniq = write_file(root, "Collect/only_here.mov", payload_uniq)
     qh_uniq = compute_quick_hash(str(p_uniq))
 
-    db_path = str(app_dir / "driveradar_catalog.db")
+    db_path = str(app_dir / "driveradar_fleet.db")
     catalog = CatalogDB(db_path)
     files = [
         IndexedFile("BD000001", "Archive/clip_a.mp4", str(p_u1), "clip_a.mp4", ".mp4", len(payload_unv), 100.0, qh_unv, ""),

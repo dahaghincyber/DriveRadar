@@ -119,8 +119,8 @@ def test_record_and_get_scan_history(tmp_path):
 def test_append_scan_error(tmp_path):
     engine = RadarEngine(str(tmp_path / "app"))
     cat = engine.catalog
-    # Need a drives row to append to; insert via register path manually.
-    with cat._connect() as conn:
+    # Need a drives row to append to; insert into the drive's shard DB.
+    with cat._connect_shard("E001", label="Err Drive", create=True) as conn:
         conn.execute(
             """
             INSERT INTO drives (volume_serial, label, root_path, drive_type, total_bytes, free_bytes, filesystem, scan_errors)
@@ -133,7 +133,7 @@ def test_append_scan_error(tmp_path):
     cat.append_scan_error("E001", "second warning")
     cat.append_scan_error("", "ignored empty serial")
     cat.append_scan_error("E001", "")  # ignored empty message
-    with cat._connect() as conn:
+    with cat._connect_shard("E001", create=False) as conn:
         row = conn.execute("SELECT scan_errors FROM drives WHERE volume_serial = ?", ("E001",)).fetchone()
         errors = json.loads(row["scan_errors"] or "[]")
     assert errors == ["timeout reached", "second warning"]

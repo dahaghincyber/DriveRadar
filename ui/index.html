@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.4.2</title>
+  <title>DriveRadar v3.5.0</title>
   <script>
     (function () {
       try {
@@ -40,7 +40,7 @@
           </svg>
         </span>
         <span class="brand-name">DriveRadar</span>
-        <span class="brand-ver num-ltr">v3.4.2</span>
+        <span class="brand-ver num-ltr">v3.5.0</span>
       </div>
 
       <div class="sidebar-scroll">
@@ -468,7 +468,7 @@
       </main>
 
       <footer class="footer">
-        <span class="num-ltr">DriveRadar v3.4.2</span>
+        <span class="num-ltr">DriveRadar v3.5.0</span>
         <span aria-hidden="true">·</span>
         <span data-i18n="footerTagline">رادار آرشیو ویندوزی محلی · مجوز MIT · بدون نیاز به نصب ابزار جانبی</span>
       </footer>
@@ -595,7 +595,7 @@
 
   <!-- Settings Modal -->
   <div class="modal-backdrop" id="settingsModal" hidden>
-    <div class="modal">
+    <div class="modal modal-settings">
       <div class="modal-head">
         <h2 data-i18n="settings">تنظیمات</h2>
         <button type="button" class="close-btn" data-close-modal="settingsModal" aria-label="Close">
@@ -646,6 +646,37 @@
             <button type="button" class="btn ghost small" id="openDataFolderBtn" data-i18n="openDataFolder">باز کردن پوشه داده‌ها</button>
           </div>
         </div>
+
+        <div class="storage-section" id="catalogStorageSection">
+          <div class="storage-head">
+            <span class="storage-title" data-i18n="catalogStorageTitle">مدیریت فضای دیتابیس و کاتالوگ‌ها</span>
+            <span class="pill num-ltr" id="catalogTotalSizePill">0 B</span>
+          </div>
+          <div class="storage-meta-line">
+            <span data-i18n="catalogsFolderLabel">پوشه کاتالوگ‌ها:</span>
+            <span id="catalogsFolderPath" class="mono ltr path-chip"></span>
+          </div>
+          <div class="storage-summary-row">
+            <span class="muted" id="catalogFleetDbInfo"></span>
+            <div class="row wrap">
+              <button type="button" class="btn ghost small" id="openCatalogsFolderBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span data-i18n="openCatalogsFolder">باز کردن پوشه کاتالوگ‌ها</span>
+              </button>
+              <button type="button" class="btn ghost small" id="vacuumDatabasesBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                <span data-i18n="compactDatabases">فشرده‌سازی دیتابیس‌ها</span>
+              </button>
+            </div>
+          </div>
+          <div class="storage-list" id="catalogStorageList"></div>
+        </div>
+
         <p class="hint" data-i18n="settingsHint">تغییرات روی اسکن‌های جدید، نقشه‌های درختی و گزارش‌های هوش مصنوعی اعمال می‌شود. پس از تغییر آستانه، «تحلیل کل هاردها» را دوباره اجرا کنید.</p>
       </div>
       <div class="modal-foot">
@@ -800,7 +831,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.4.2</span></p>
+        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.5.0</span></p>
         <p data-i18n="aboutP1">رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.</li>

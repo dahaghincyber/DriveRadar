@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.4.2 - Entry Point.
+"""DriveRadar v3.5.0 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.4.2"
+APP_VERSION = "3.5.0"
 
 
 def _code_dir() -> str:
@@ -73,7 +73,14 @@ def get_app_dir() -> str:
 
     old_db = os.path.join(_code_dir(), "driveradar_catalog.db")
     new_db = os.path.join(data_dir, "driveradar_catalog.db")
-    if os.path.isfile(old_db) and not os.path.isfile(new_db):
+    new_fleet_db = os.path.join(data_dir, "driveradar_fleet.db")
+    migrated_bak = os.path.join(data_dir, "driveradar_catalog.db.migrated.bak")
+    if (
+        os.path.isfile(old_db)
+        and not os.path.isfile(new_db)
+        and not os.path.isfile(new_fleet_db)
+        and not os.path.isfile(migrated_bak)
+    ):
         try:
             shutil.copy2(old_db, new_db)
         except OSError:
@@ -487,7 +494,50 @@ class AppController:
             "version": APP_VERSION,
             "app_dir": self.app_dir,
             "maps_dir": self.maps_dir,
+            "catalogs_dir": self.catalog.catalogs_dir,
         }
+
+    def get_db_stats(self) -> Dict[str, Any]:
+        stats = self.catalog.get_db_stats()
+        fleet_names: Dict[str, str] = {}
+        try:
+            for fr in self.orchestrator.get_fleet():
+                s = str(fr.get("volume_serial") or "").strip().upper()
+                if s:
+                    fleet_names[s] = str(fr.get("display_name") or fr.get("label") or "").strip()
+        except Exception:
+            pass
+        for item in stats.get("drives", []):
+            s = str(item.get("volume_serial") or "").strip().upper()
+            item["display_name"] = fleet_names.get(s) or item.get("label") or s or item.get("db_filename", "")
+        return stats
+
+    def delete_drive_catalog(self, volume_serial: str) -> Dict[str, Any]:
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            raise ValueError("volume_serial required")
+        with self.lock:
+            if serial in self.scanning_serials:
+                raise RuntimeError("Cannot delete catalog while this drive is being scanned.")
+            # Drop queued tasks for the deleted serial.
+            before_q = len(self.scan_queue)
+            self.scan_queue = [
+                q for q in self.scan_queue if str(q.get("volume_serial") or "").upper() != serial
+            ]
+            if len(self.scan_queue) != before_q:
+                self._persist_scan_queue()
+            if isinstance(self._paused_job, dict) and str(self._paused_job.get("volume_serial") or "").upper() == serial:
+                self._persist_paused_job(None)
+
+        deleted = self.catalog.delete_drive_catalog(serial)
+        try:
+            if self.catalog.list_drives():
+                self._analyze_now(verify_sha=False)
+            else:
+                self.findings = None
+        except Exception:
+            self.findings = None
+        return {"ok": True, "deleted": bool(deleted), "volume_serial": serial}
 
     def update_settings(self, data: Dict[str, Any]) -> Dict:
         calendar_changed = False
@@ -1352,7 +1402,7 @@ class AppController:
             serial = str(d.get("volume_serial") or "").strip().upper()
             if not serial:
                 continue
-            if not (d.get("tree_map") or d.get("tree_json")):
+            if not d.get("tree_map"):
                 continue
             serial_short = f"{serial[:4]}-{serial[4:8]}" if len(serial) == 8 else serial
             suffix = f"_{serial_short}.txt"
@@ -1412,6 +1462,12 @@ class AppController:
                 _paused_pct = float(_checkpoint.get("percent", 0.0) or 0.0)
             except Exception:
                 _paused_pct = 0.0
+            db_info = self.catalog.get_drive_db_info(serial) if cat is not None else {
+                "db_path": "",
+                "db_filename": "",
+                "db_size_bytes": 0,
+                "db_size_fmt": "0 B",
+            }
             return {
                 "volume_serial": serial,
                 "serial_short": serial[:4] + "-" + serial[4:8] if len(serial) == 8 else serial,
@@ -1448,6 +1504,10 @@ class AppController:
                 "scan_state": (cat or {}).get("scan_state", "complete"),
                 "paused_pct": round(_paused_pct, 1),
                 "skip_auto_sha": int((cat or {}).get("skip_auto_sha", 0) or 0),
+                "db_path": db_info["db_path"],
+                "db_filename": db_info["db_filename"],
+                "db_size_bytes": db_info["db_size_bytes"],
+                "db_size_fmt": db_info["db_size_fmt"],
             }
 
         for fr in fleet_rows:
@@ -1484,6 +1544,10 @@ class AppController:
                         "full_sha_count": 0,
                         "scan_errors_count": 0,
                         "skip_auto_sha": 0,
+                        "db_path": "",
+                        "db_filename": "",
+                        "db_size_bytes": 0,
+                        "db_size_fmt": "0 B",
                     }
                 )
                 continue
@@ -1676,6 +1740,8 @@ def make_handler(ctrl: AppController):
                     return self._send_json({"text": ctrl.get_brief_text(), "path": ctrl.last_brief_path})
                 if path == "/api/ffprobe/status":
                     return self._send_json({"available": bool(find_ffprobe())})
+                if path == "/api/db/stats":
+                    return self._send_json(ctrl.get_db_stats())
                 self.send_error(404)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, code=400)
@@ -1718,8 +1784,12 @@ def make_handler(ctrl: AppController):
                     )
                     reg_serial = str(res.get("volume_serial") or "").strip().upper()
                     if reg_serial:
+                        try:
+                            ctrl.catalog.rename_drive_shard(reg_serial, data.get("display_name", ""))
+                        except Exception:
+                            pass
                         cat_d = ctrl.catalog.get_drive(reg_serial)
-                        if cat_d and (cat_d.get("tree_map") or cat_d.get("tree_json")):
+                        if cat_d and cat_d.get("tree_map"):
                             try:
                                 ctrl.save_drive_map_file(reg_serial)
                             except Exception:
@@ -1745,8 +1815,12 @@ def make_handler(ctrl: AppController):
                     )
                     bound_serial = str(res.get("volume_serial") or serial or "").strip().upper()
                     if bound_serial:
+                        try:
+                            ctrl.catalog.rename_drive_shard(bound_serial, data.get("display_name", ""))
+                        except Exception:
+                            pass
                         cat_d = ctrl.catalog.get_drive(bound_serial)
-                        if cat_d and (cat_d.get("tree_map") or cat_d.get("tree_json")):
+                        if cat_d and cat_d.get("tree_map"):
                             try:
                                 ctrl.save_drive_map_file(bound_serial)
                             except Exception:
@@ -1778,6 +1852,14 @@ def make_handler(ctrl: AppController):
                         data.get("volume_serial", ""), bool(data.get("skip_auto_sha", False))
                     )
                     return self._send_json({"ok": True, "volume_serial": str(data.get("volume_serial", "")).upper()})
+                if path == "/api/drives/delete-catalog":
+                    res = ctrl.delete_drive_catalog(data.get("volume_serial", ""))
+                    return self._send_json(res)
+                if path == "/api/db/vacuum":
+                    if ctrl.busy:
+                        raise RuntimeError("Another operation is already running.")
+                    res = ctrl.catalog.vacuum_all()
+                    return self._send_json(res)
                 if path == "/api/scan-queue/reorder":
                     qid = data.get("id")
                     direction = data.get("direction")
@@ -1839,6 +1921,8 @@ def make_handler(ctrl: AppController):
                             ctrl.sync_drive_map_files(force=False)
                         except Exception:
                             pass
+                    if fp and os.path.normcase(os.path.abspath(fp)) == os.path.normcase(os.path.abspath(ctrl.catalog.catalogs_dir)):
+                        os.makedirs(ctrl.catalog.catalogs_dir, exist_ok=True)
                     if not fp or not os.path.exists(win_long_path(fp)):
                         raise RuntimeError("Path not found on this system.")
                     if os.name == "nt":

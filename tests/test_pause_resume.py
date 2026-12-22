@@ -341,7 +341,8 @@ def test_api_pause_resume_round_trip_keeps_queue_and_drains(tmp_path, monkeypatc
 
     assert _wait_for(
         lambda: (ctrl.catalog.get_drive("Q001") or {}).get("scan_state") == "complete"
-        and (ctrl.catalog.get_drive("R002") or {}).get("scan_state") == "complete",
+        and (ctrl.catalog.get_drive("R002") or {}).get("scan_state") == "complete"
+        and not ctrl.busy,
         deadline_sec=30,
     )
     q_files = ctrl.catalog.get_files("Q001")
@@ -388,3 +389,4 @@ def test_api_pause_discard_clears_paused_job_and_queue(tmp_path, monkeypatch):
     assert ctrl._paused_job is None
     assert not ctrl.catalog.get_setting("paused_job")
     assert ctrl.scan_queue == []
+    assert _wait_for(lambda: not ctrl.busy, deadline_sec=10)

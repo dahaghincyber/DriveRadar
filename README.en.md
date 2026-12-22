@@ -1,4 +1,4 @@
-# DriveRadar v3.4.2
+# DriveRadar v3.5.0
 
 **Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
 
@@ -43,7 +43,7 @@ flowchart TD
     AI["radar_core/ai_bridge.py<br/>AI Brief export · Plan JSON import<br/>Hard safety guardrails"]
     ORCH["radar_core/orchestrator.py<br/>Fleet discovery + Execution Queue & Drive-Swap Guide<br/>SQLite state machine · resumable"]
 
-    DB[("driveradar_catalog.db<br/>SQLite keyed by volume_serial")]
+    DB[("driveradar_fleet.db + catalogs/Catalog_*.db<br/>Sharded SQLite keyed by volume_serial")]
     QUAR["_DRIVERADAR_QUARANTINE_&lt;ts&gt;<br/>same-drive atomic moves<br/>+ undo_manifest JSON"]
     LLM["Any online LLM<br/>ChatGPT · Gemini · Claude · DeepSeek<br/>(no API key required)"]
     COPY["Verified two-drive copies<br/>full SHA-256 verification"]
@@ -86,7 +86,7 @@ flowchart TD
 3. **Suspected trimmed clips & camera filename collisions** — same filename such as `C0001.MP4` or `ZOOM0001.WAV` with different size/hash. **Read-only warning list**, always highlighting the larger/longer file as Master; optional `ffprobe.exe` duration extraction.
 4. **Single-copy high-risk folders** — large folders (configurable threshold, default 50 GB) that exist on only one drive with **zero backup** elsewhere.
 
-Indexing is **single-pass**: one traversal of a drive simultaneously produces its ASCII tree map and stores file metadata (size + 3-point quick hash) in `driveradar_catalog.db`, keyed by `volume_serial`.
+Indexing is **single-pass**: one traversal of a drive simultaneously produces its ASCII tree map and stores file metadata (size + 3-point quick hash) in its dedicated shard (`catalogs/Catalog_<Label>_<SerialShort>.db`), while lightweight fleet/settings/history state lives in `driveradar_fleet.db`.
 
 ---
 
@@ -149,7 +149,7 @@ or:
 python DriveRadar.py
 ```
 
-The app opens at a local `http://127.0.0.1:<port>` address in a clean desktop window. Data stays local in `driveradar_catalog.db` and `manifests/` beside the app.
+The app opens at a local `http://127.0.0.1:<port>` address in a clean desktop window. Data stays local in `driveradar_fleet.db`, `catalogs/` (one standalone `.db` shard per scanned drive), and `manifests/`.
 
 ### Typical workflow
 
@@ -239,7 +239,7 @@ DriveRadar/
 └── Build_EXE.bat
 ```
 
-Runtime files created beside the app / executable: `driveradar_catalog.db`, `manifests/`, `DriveRadar_AI_Brief.txt` (ignored by git).
+Runtime files created in the app data directory: `driveradar_fleet.db`, `catalogs/Catalog_*.db`, `maps/`, `manifests/`, `DriveRadar_AI_Brief.txt` (ignored by git).
 
 ---
 

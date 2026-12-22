@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# DriveRadar v3.4.2
+# DriveRadar v3.5.0
 
 **رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیوهای ویدیو و رسانه.**
 
@@ -45,7 +45,7 @@ flowchart TD
     AI["radar_core/ai_bridge.py<br/>ساخت گزارش برای هوش مصنوعی · ورود نقشه اقدام (JSON)<br/>قوانین ایمنی سخت‌گیرانه"]
     ORCH["radar_core/orchestrator.py<br/>کشف هاردها + صف اجرا و راهنمای تعویض هارد<br/>ماشین حالت SQLite · قابل ادامه"]
 
-    DB[("driveradar_catalog.db<br/>SQLite با کلید volume_serial")]
+    DB[("driveradar_fleet.db + catalogs/Catalog_*.db<br/>SQLite شاردشده بر اساس volume_serial")]
     QUAR["_DRIVERADAR_QUARANTINE_&lt;ts&gt;<br/>انتقال آنی در همان هارد<br/>+ مانیفست Undo JSON"]
     LLM["هر LLM آنلاین<br/>ChatGPT · Gemini · Claude · DeepSeek<br/>(بدون کلید API)"]
     COPY["کپی‌های تاییدشده بین دو هارد<br/>تایید دقیق SHA-256"]
@@ -88,7 +88,7 @@ flowchart TD
 3. **کلیپ‌های تریم‌شده مشکوک و برخورد نام دوربین** — نام یکسان مثل `C0001.MP4` یا `ZOOM0001.WAV` با حجم/هش متفاوت. **لیست هشدار فقط‌خواندنی** که همیشه فایل بزرگ‌تر/بلندتر را به‌عنوان Master برجسته می‌کند؛ استخراج اختیاری مدت‌زمان با `ffprobe.exe`.
 4. **پوشه‌های تک‌نسخه پرخطر** — پوشه‌های بزرگ (آستانه قابل تنظیم، پیش‌فرض ۵۰ گیگابایت) که فقط روی یک هارد وجود دارند و **هیچ پشتیبانی** جای دیگر ندارند.
 
-ایندکس‌سازی **تک‌گذر** است: یک پیمایش هارد هم‌زمان نقشه درختی ASCII و متادیتای فایل‌ها (حجم + هش سریع ۳-نقطه‌ای) را در `driveradar_catalog.db` با کلید `volume_serial` ذخیره می‌کند.
+ایندکس‌سازی **تک‌گذر** است: یک پیمایش هارد هم‌زمان نقشه درختی ASCII و متادیتای فایل‌ها (حجم + هش سریع ۳-نقطه‌ای) را در شارد اختصاصی همان هارد (`catalogs/Catalog_<Label>_<SerialShort>.db`) و وضعیت سبک ناوگان را در `driveradar_fleet.db` ذخیره می‌کند.
 
 ---
 
@@ -151,7 +151,7 @@ Run_DriveRadar.bat
 python DriveRadar.py
 ```
 
-برنامه روی آدرس محلی `http://127.0.0.1:<port>` در یک پنجره تمیز دسکتاپ باز می‌شود. داده‌ها محلی و کنار برنامه در `driveradar_catalog.db` و `manifests/` می‌مانند.
+برنامه روی آدرس محلی `http://127.0.0.1:<port>` در یک پنجره تمیز دسکتاپ باز می‌شود. داده‌ها محلی در `driveradar_fleet.db`، پوشه `catalogs/` (یک فایل `.db` مستقل به ازای هر هارد) و `manifests/` ذخیره می‌شوند.
 
 ### گردش کار معمول
 
@@ -241,7 +241,7 @@ DriveRadar/
 └── Build_EXE.bat
 ```
 
-فایل‌های اجرایی ساخته‌شده کنار برنامه/EXE: `driveradar_catalog.db`، `manifests/`، `DriveRadar_AI_Brief.txt` (در git نادیده گرفته می‌شوند).
+فایل‌های اجرایی ساخته‌شده در پوشه داده برنامه: `driveradar_fleet.db`، `catalogs/Catalog_*.db`، `maps/`، `manifests/`، `DriveRadar_AI_Brief.txt` (در git نادیده گرفته می‌شوند).
 
 ---
 

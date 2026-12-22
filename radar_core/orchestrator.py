@@ -123,9 +123,9 @@ class Orchestrator:
 
     # -- DB helpers -------------------------------------------------------
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        conn.row_factory = sqlite3.Row
-        return conn
+        from .radar_engine import open_sqlite_connection
+
+        return open_sqlite_connection(self.db_path)
 
     def _init_db(self) -> None:
         with self._connect() as conn:

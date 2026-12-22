@@ -1,4 +1,4 @@
-/* DriveRadar v3.4.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.5.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const ICONS = {
   radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,
@@ -21,6 +21,7 @@ const ICONS = {
   plus: `<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>`,
   link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>`,
   clock: `<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline>`,
+  trash: `<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>`,
 };
 
 function iconSvg(name, size = 16, cls = "") {
@@ -94,6 +95,21 @@ const I18N = {
     viewMap: "View Tree Map", bindDrive: "Bind Drive",
     cardMenu: "More actions", menuVerifySha: "Verify SHA-256 Only",
     menuToggleAutoSha: "Toggle Auto SHA-256", menuRename: "Rename Drive", menuViewMap: "View Tree Map",
+    menuRevealCatalog: "Reveal Catalog File",
+    menuDeleteCatalog: "Delete Drive Catalog",
+    catalogSize: "Catalog size",
+    catalogStorageTitle: "Catalog Storage",
+    catalogsFolderLabel: "Catalogs folder:",
+    openCatalogsFolder: "Open Catalogs Folder",
+    compactDatabases: "Compact Databases",
+    catalogFleetDbLabel: "Central fleet DB ({name}): {size}",
+    catalogStorageEmpty: "No per-drive catalog shards created yet.",
+    catalogDeleteBtn: "Delete",
+    catalogRevealBtn: "Reveal",
+    confirmDeleteCatalog: "Delete the SQLite catalog for «{name}»?\n\nThis removes only its database file ({file}) to reclaim disk space immediately. Your actual files on the drive will NOT be touched.",
+    toastCatalogDeleted: "Catalog deleted for «{name}».",
+    toastVacuumDone: "Compacted {n} database(s): {before} → {after} (saved {saved}).",
+    toastVacuumRunning: "Compacting databases…",
     pendingBindHint: "Waiting for this drive to be plugged in. Open Bind to attach a connected drive.",
     neverScanned: "Never", lastScan: "Last scan", files: "Files", indexed: "Indexed",
     serial: "Serial", total: "Total", free: "Free", used: "Used",
@@ -304,6 +320,21 @@ const I18N = {
     viewMap: "نمایش نقشه درختی", bindDrive: "اتصال هارد",
     cardMenu: "عملیات بیشتر", menuVerifySha: "تایید SHA-256 این هارد",
     menuToggleAutoSha: "تغییر SHA خودکار", menuRename: "تغییر نام نمایشی", menuViewMap: "نمایش نقشه درختی",
+    menuRevealCatalog: "نمایش فایل کاتالوگ در پوشه",
+    menuDeleteCatalog: "حذف کاتالوگ این هارد",
+    catalogSize: "حجم کاتالوگ",
+    catalogStorageTitle: "مدیریت فضای دیتابیس و کاتالوگ‌ها",
+    catalogsFolderLabel: "پوشه کاتالوگ‌ها:",
+    openCatalogsFolder: "باز کردن پوشه کاتالوگ‌ها",
+    compactDatabases: "فشرده‌سازی دیتابیس‌ها",
+    catalogFleetDbLabel: "دیتابیس مرکزی ناوگان ({name}): {size}",
+    catalogStorageEmpty: "هنوز فایل کاتالوگی برای هاردها ساخته نشده است.",
+    catalogDeleteBtn: "حذف",
+    catalogRevealBtn: "نمایش در پوشه",
+    confirmDeleteCatalog: "آیا کاتالوگ SQLite مربوط به «{name}» حذف شود؟\n\nاین کار فقط فایل دیتابیس ({file}) را حذف می‌کند تا فضای دیسک فوراً آزاد شود و هیچ فایلی روی خود هارد دست‌کاری یا حذف نمی‌شود.",
+    toastCatalogDeleted: "کاتالوگ «{name}» با موفقیت حذف شد.",
+    toastVacuumDone: "تعداد {n} دیتابیس فشرده شد: {before} ← {after} (آزادشده: {saved}).",
+    toastVacuumRunning: "در حال فشرده‌سازی دیتابیس‌ها…",
     pendingBindHint: "منتظر اتصال این هارد. برای اتصال به هارد متصل فعلی، دکمه اتصال را بزنید.",
     neverScanned: "هرگز", lastScan: "آخرین اسکن", files: "فایل‌ها", indexed: "بررسی‌شده",
     serial: "سریال", total: "کل", free: "خالی", used: "پرشده",
@@ -502,6 +533,7 @@ function localizeError(msg) {
     "large_folder_gb must be a positive number": "آستانه حجم پوشه باید یک عدد مثبت باشد.",
     "stall_timeout_sec must be a positive number": "زمان ایمنی توقف باید یک عدد مثبت باشد.",
     "font_size_px must be a number between 12 and 18": "اندازه فونت باید عددی بین ۱۲ تا ۱۸ پیکسل باشد.",
+    "Cannot delete catalog while this drive is being scanned.": "در حین اسکن این هارد امکان حذف کاتالوگ آن وجود ندارد.",
     "queue item not found or invalid direction": "آیتم صف پیدا نشد یا جهت جابه‌جایی نامعتبر است.",
     "cannot move further in the queue": "جابه‌جایی بیشتر در این جهت ممکن نیست.",
     "Empty AI plan input.": "متن نقشه هوش مصنوعی خالی است.",
@@ -1289,6 +1321,17 @@ function openCardContextMenu(btn, serial) {
         `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">${iconSvg("tree", 15)}</span><span>${esc(t("menuViewMap"))}</span></button>`
       );
     }
+    if (c.db_path || c.indexed) {
+      items.push(`<div class="card-menu-divider" role="separator"></div>`);
+      if (c.db_path) {
+        items.push(
+          `<button type="button" class="card-menu-item" role="menuitem" data-action="reveal-catalog" data-path="${esc(c.db_path)}"><span class="menu-ico">${iconSvg("folder", 15)}</span><span>${esc(t("menuRevealCatalog"))}</span></button>`
+        );
+      }
+      items.push(
+        `<button type="button" class="card-menu-item danger" role="menuitem" data-action="delete-catalog" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}" data-file="${esc(c.db_filename || "")}"><span class="menu-ico">${iconSvg("trash", 15)}</span><span>${esc(t("menuDeleteCatalog"))}</span></button>`
+      );
+    }
   } else {
     items.push(
       `<button type="button" class="card-menu-item" role="menuitem" data-action="bind-pending" data-name="${esc(c.display_name || "")}"><span class="menu-ico">${iconSvg("link", 15)}</span><span>${esc(t("bindDrive"))}</span></button>`
@@ -1402,6 +1445,8 @@ function renderFleet() {
       c.quick_hashed_count || 0,
       c.full_sha_count || 0,
       !!c.has_tree_map,
+      c.db_size_bytes || 0,
+      c.db_filename || "",
     ]),
   });
   if (fleetSig === state.lastFleetSig) return;
@@ -1470,6 +1515,7 @@ function renderFleet() {
           <div class="drive-meta-item"><span>${esc(t("quickHashes"))}</span><strong>${numLtr(Number(c.quick_hashed_count || 0).toLocaleString())}</strong></div>
           <div class="drive-meta-item"><span>${esc(t("fullHashes"))}</span><strong>${numLtr(Number(c.full_sha_count || 0).toLocaleString())}</strong></div>
           <div class="drive-meta-item"><span>${esc(t("serial"))}</span><strong class="mono">${ltr(serialShort)}</strong></div>
+          ${c.indexed ? `<div class="drive-meta-item"><span>${esc(t("catalogSize"))}</span><strong>${numLtr(c.db_size_fmt || fmtBytes(c.db_size_bytes || 0))}</strong></div>` : ""}
         </div>`;
     }
 
@@ -1557,9 +1603,30 @@ async function handleDriveAction(action, el) {
       toast(!skip ? t("toggleAutoShaOff") : t("toggleAutoShaOn"), "info");
       await poll();
     } catch (e) { toastError(e); }
+  } else if (action === "reveal-catalog") {
+    const p = el.dataset.path || "";
+    if (!p) return;
+    try { await api("/api/open-explorer", { body: { path: p } }); }
+    catch (e) { toastError(e); }
+  } else if (action === "delete-catalog") {
+    await confirmAndDeleteCatalog(serial, el.dataset.name || serial, el.dataset.file || "");
   } else if (action === "bind-pending") {
     openRegisterModal(el.dataset.name || "", "");
   }
+}
+
+async function confirmAndDeleteCatalog(serial, name, filename) {
+  if (!serial) return;
+  const msg = t("confirmDeleteCatalog", { name: name || serial, file: filename || `${serial}.db` });
+  if (!window.confirm(msg)) return;
+  try {
+    await api("/api/drives/delete-catalog", { method: "POST", body: { volume_serial: serial } });
+    toast(t("toastCatalogDeleted", { name: name || serial }), "info");
+    await loadFindings();
+    await poll();
+    const settingsModal = document.getElementById("settingsModal");
+    if (settingsModal && !settingsModal.hidden) await loadDbStats();
+  } catch (e) { toastError(e); }
 }
 
 /* ---------------------------------------------------------------- findings */
@@ -2191,9 +2258,53 @@ async function saveRegister() {
 function openSettingsModal() {
   document.getElementById("settingLargeFolder").value = (state.settings && state.settings.large_folder_gb) || 50;
   document.getElementById("settingDataFolderPath").textContent = (state.settings && state.settings.app_dir) || "";
+  const catPathEl = document.getElementById("catalogsFolderPath");
+  if (catPathEl) catPathEl.textContent = (state.settings && state.settings.catalogs_dir) || "";
   renderActiveSegs();
   applyTheme();
   openModal("settingsModal");
+  loadDbStats();
+}
+
+async function loadDbStats() {
+  const pillEl = document.getElementById("catalogTotalSizePill");
+  const pathEl = document.getElementById("catalogsFolderPath");
+  const fleetEl = document.getElementById("catalogFleetDbInfo");
+  const listEl = document.getElementById("catalogStorageList");
+  if (!listEl) return;
+  try {
+    const stats = await api("/api/db/stats");
+    if (pillEl) pillEl.textContent = stats.total_fmt || fmtBytes(stats.total_bytes || 0);
+    if (pathEl && stats.catalogs_dir) pathEl.textContent = stats.catalogs_dir;
+    if (fleetEl) {
+      fleetEl.textContent = t("catalogFleetDbLabel", {
+        name: stats.fleet_db_filename || "driveradar_fleet.db",
+        size: stats.fleet_db_size_fmt || fmtBytes(stats.fleet_db_size_bytes || 0),
+      });
+    }
+    const items = stats.drives || [];
+    if (!items.length) {
+      listEl.innerHTML = `<div class="storage-empty">${esc(t("catalogStorageEmpty"))}</div>`;
+      return;
+    }
+    listEl.innerHTML = items.map(item => `
+      <div class="storage-row">
+        <div class="storage-row-info">
+          <div class="storage-row-title">
+            <span>${esc(item.display_name || item.label || item.volume_serial || "Drive")}</span>
+            <span class="pill num-ltr">${esc(item.db_size_fmt || fmtBytes(item.db_size_bytes || 0))}</span>
+            <span class="muted" style="font-size:0.75rem">${numLtr(Number(item.file_count || 0).toLocaleString())} ${esc(t("filesWord"))}</span>
+          </div>
+          <div class="storage-row-file mono ltr" title="${esc(item.db_path || "")}">${esc(item.db_filename || "")}</div>
+        </div>
+        <div class="storage-row-actions">
+          <button type="button" class="btn ghost small" data-storage-action="reveal" data-path="${esc(item.db_path || "")}" title="${esc(t("menuRevealCatalog"))}">${iconSvg("folder", 13)}<span>${esc(t("catalogRevealBtn"))}</span></button>
+          <button type="button" class="btn danger small" data-storage-action="delete" data-serial="${esc(item.volume_serial || "")}" data-name="${esc(item.display_name || item.label || item.volume_serial || "")}" data-file="${esc(item.db_filename || "")}" title="${esc(t("menuDeleteCatalog"))}">${iconSvg("trash", 13)}<span>${esc(t("catalogDeleteBtn"))}</span></button>
+        </div>
+      </div>`).join("");
+  } catch (e) {
+    listEl.innerHTML = `<div class="storage-empty">${esc(localizeError(e.message))}</div>`;
+  }
 }
 
 async function saveSettings() {
@@ -2708,6 +2819,49 @@ function wireEvents() {
     try { await api("/api/open-explorer", { body: { path: dir } }); }
     catch (err) { toastError(err); }
   });
+  const openCatalogsBtn = document.getElementById("openCatalogsFolderBtn");
+  if (openCatalogsBtn) {
+    openCatalogsBtn.addEventListener("click", async () => {
+      const dir = (state.settings && state.settings.catalogs_dir) || "";
+      if (!dir) return;
+      try { await api("/api/open-explorer", { body: { path: dir } }); }
+      catch (err) { toastError(err); }
+    });
+  }
+  const vacuumBtn = document.getElementById("vacuumDatabasesBtn");
+  if (vacuumBtn) {
+    vacuumBtn.addEventListener("click", async () => {
+      vacuumBtn.disabled = true;
+      toast(t("toastVacuumRunning"), "info", 2500);
+      try {
+        const res = await api("/api/db/vacuum", { method: "POST", body: {} });
+        toast(t("toastVacuumDone", {
+          n: res.compacted_files ?? 0,
+          before: res.before_fmt || fmtBytes(res.before_bytes || 0),
+          after: res.after_fmt || fmtBytes(res.after_bytes || 0),
+          saved: res.saved_fmt || fmtBytes(res.saved_bytes || 0),
+        }), "info", 6000);
+        await loadDbStats();
+        await poll();
+      } catch (err) { toastError(err); }
+      finally { vacuumBtn.disabled = false; }
+    });
+  }
+  const storageListEl = document.getElementById("catalogStorageList");
+  if (storageListEl) {
+    storageListEl.addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-storage-action]");
+      if (!b) return;
+      if (b.dataset.storageAction === "reveal") {
+        const p = b.dataset.path || "";
+        if (!p) return;
+        try { await api("/api/open-explorer", { body: { path: p } }); }
+        catch (err) { toastError(err); }
+      } else if (b.dataset.storageAction === "delete") {
+        await confirmAndDeleteCatalog(b.dataset.serial || "", b.dataset.name || "", b.dataset.file || "");
+      }
+    });
+  }
   document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
   document.getElementById("saveRegisterBtn").addEventListener("click", saveRegister);
   document.getElementById("registerNameInput").addEventListener("keydown", (e) => {

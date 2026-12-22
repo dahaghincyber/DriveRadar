@@ -360,6 +360,51 @@ def tree_from_json(data: Dict) -> TreeNode:
     return TreeNode.from_dict(data)
 
 
+def tree_from_folder_records(records: List[Dict], root_name: str = "") -> Optional[TreeNode]:
+    """Reconstruct a ``TreeNode`` hierarchy from compact SQLite ``folders`` rows.
+
+    Allows re-rendering tree maps in a different calendar (Shamsi/Gregorian)
+    without storing a redundant multi-megabyte ``tree_json`` blob per drive.
+    """
+    if not records:
+        return None
+    root = TreeNode(name=root_name, full_path="")
+    by_rel: Dict[str, TreeNode] = {"": root}
+    ordered = sorted(records, key=lambda r: (int(r.get("depth", 0) or 0), r.get("rel_path", "")))
+    for r in ordered:
+        rel = (r.get("rel_path") or "").replace("\\", "/").strip("/")
+        if not rel:
+            continue
+        node = TreeNode(
+            name=r.get("name") or rel.rsplit("/", 1)[-1],
+            full_path="",
+            size=int(r.get("size", 0) or 0),
+            file_count=int(r.get("file_count", 0) or 0),
+            edit_date=_dt_from_iso(r.get("edit_date")),
+            media_date=_dt_from_iso(r.get("media_date")),
+            name_date=_dt_from_iso(r.get("name_date")),
+            fallback_date=_dt_from_iso(r.get("fallback_date")),
+            folded=bool(r.get("folded", 0)),
+        )
+        parent_rel = rel.rsplit("/", 1)[0] if "/" in rel else ""
+        parent = by_rel.get(parent_rel)
+        if parent is None:
+            # Synthesize missing intermediate parents defensively.
+            parts = parent_rel.split("/") if parent_rel else []
+            cur_rel = ""
+            parent = root
+            for part in parts:
+                cur_rel = f"{cur_rel}/{part}".strip("/")
+                if cur_rel not in by_rel:
+                    mid = TreeNode(name=part, full_path="")
+                    parent.children.append(mid)
+                    by_rel[cur_rel] = mid
+                parent = by_rel[cur_rel]
+        parent.children.append(node)
+        by_rel[rel] = node
+    return root
+
+
 @dataclass
 class TreeScanResult:
     root: Optional[TreeNode]

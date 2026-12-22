@@ -5,6 +5,11 @@ dist/
 build/
 *.spec
 *.db
+*.db-wal
+*.db-shm
+*.migrated.bak
+catalogs/
+maps/
 manifests/
 .venv/
 .pytest_cache/

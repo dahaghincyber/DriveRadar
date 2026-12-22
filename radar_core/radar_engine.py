@@ -24,6 +24,7 @@ import sqlite3
 import subprocess
 import threading
 import time
+import urllib.parse
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -514,82 +515,147 @@ class IndexedFile:
         }
 
 
-class CatalogDB:
-    """SQLite catalog keyed by hardware volume serial number."""
+# ---------------------------------------------------------------------------
+# SQLite helpers & sharded catalog naming
+# ---------------------------------------------------------------------------
 
-    def __init__(self, db_path: str):
-        self.db_path = db_path
-        parent = os.path.dirname(os.path.abspath(db_path))
-        if parent:
-            os.makedirs(parent, exist_ok=True)
+class _ClosingConnection(sqlite3.Connection):
+    """sqlite3.Connection whose context manager commits/rolls back AND closes."""
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            return super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            try:
+                self.close()
+            except Exception:
+                pass
+
+
+def open_sqlite_connection(db_path: str) -> sqlite3.Connection:
+    """Open a WAL-mode SQLite connection that closes automatically on context exit."""
+    conn = sqlite3.connect(db_path, timeout=30.0, factory=_ClosingConnection)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.DatabaseError:
+        pass
+    return conn
+
+
+def format_serial_short(volume_serial: str) -> str:
+    serial = (volume_serial or "").strip().upper()
+    if len(serial) == 8:
+        return f"{serial[:4]}-{serial[4:8]}"
+    return serial
+
+
+def sanitize_drive_label(label: str, volume_serial: str = "") -> str:
+    raw = (label or "").strip()
+    serial = (volume_serial or "").strip().upper()
+    if raw and serial:
+        raw_norm = raw.upper().replace("-", "")
+        if raw_norm == serial.replace("-", ""):
+            raw = ""
+    cleaned = "".join(ch for ch in raw if ch.isalnum() or ch in (" ", "-", "_")).strip()
+    cleaned = re.sub(r"\s+", "_", cleaned)
+    cleaned = cleaned.strip("._- ")
+    if len(cleaned) > 64:
+        cleaned = cleaned[:64].rstrip("._- ")
+    return cleaned or "Drive"
+
+
+def _sqlite_total_size(db_path: str) -> int:
+    total = 0
+    for suffix in ("", "-wal", "-shm"):
+        p = db_path + suffix
+        try:
+            if os.path.isfile(p):
+                total += os.path.getsize(p)
+        except OSError:
+            pass
+    return total
+
+
+def _remove_sqlite_files(db_path: str) -> bool:
+    """Delete a SQLite file and any -wal/-shm sidecars with brief Windows retries."""
+    removed_any = False
+    for suffix in ("-wal", "-shm", ""):
+        p = db_path + suffix
+        if not os.path.exists(p):
+            continue
+        for attempt in range(5):
+            try:
+                os.remove(p)
+                if suffix == "":
+                    removed_any = True
+                break
+            except FileNotFoundError:
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
+    return removed_any
+
+
+def _checkpoint_and_clean_wal(db_path: str) -> None:
+    if not os.path.isfile(db_path):
+        return
+    try:
+        conn = sqlite3.connect(db_path, timeout=30.0)
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
+class CatalogDB:
+    """Sharded SQLite persistence layer.
+
+    * Central lightweight fleet/settings DB (``driveradar_fleet.db``):
+      ``settings``, ``scan_history`` (plus ``fleet_drives``, ``batches``,
+      ``operations``, ``operation_files`` managed by ``Orchestrator``).
+    * Per-drive catalog shards (``<app_dir>/catalogs/Catalog_<SafeLabel>_<SerialShort>.db``):
+      ``drives`` (single row per shard, without redundant ``tree_json``),
+      ``files``, and ``folders``.
+    """
+
+    def __init__(self, db_path: str, catalogs_dir: Optional[str] = None):
+        self.db_path = os.path.abspath(db_path)
+        self.fleet_db_path = self.db_path
+        self.app_dir = os.path.dirname(self.db_path)
+        self.catalogs_dir = (
+            os.path.abspath(catalogs_dir)
+            if catalogs_dir
+            else os.path.join(self.app_dir, "catalogs")
+        )
+        self._lock = threading.RLock()
+        if self.app_dir:
+            os.makedirs(self.app_dir, exist_ok=True)
+        os.makedirs(self.catalogs_dir, exist_ok=True)
+
+        # Auto-migrate legacy monolithic driveradar_catalog.db -> sharded layout.
+        legacy_db = os.path.join(self.app_dir, "driveradar_catalog.db")
+        if (
+            os.path.isfile(legacy_db)
+            and not os.path.isfile(self.fleet_db_path)
+            and os.path.normcase(legacy_db) != os.path.normcase(self.fleet_db_path)
+        ):
+            self.migrate_legacy_catalog(legacy_db)
+
         self._init_db()
 
+    # -- connections ------------------------------------------------------
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        conn.row_factory = sqlite3.Row
-        return conn
+        """Connect to the central lightweight fleet/settings DB."""
+        return open_sqlite_connection(self.fleet_db_path)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS drives (
-                    volume_serial TEXT PRIMARY KEY,
-                    label TEXT DEFAULT '',
-                    mount_point TEXT DEFAULT '',
-                    root_path TEXT DEFAULT '',
-                    total_bytes INTEGER DEFAULT 0,
-                    free_bytes INTEGER DEFAULT 0,
-                    filesystem TEXT DEFAULT '',
-                    drive_type TEXT DEFAULT '',
-                    file_count INTEGER DEFAULT 0,
-                    total_indexed_bytes INTEGER DEFAULT 0,
-                    quick_hashed_count INTEGER DEFAULT 0,
-                    full_sha_count INTEGER DEFAULT 0,
-                    last_scan_at TEXT DEFAULT '',
-                    tree_json TEXT DEFAULT '',
-                    tree_map TEXT DEFAULT '',
-                    scan_errors TEXT DEFAULT '[]'
-                )
-                """
-            )
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS files (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    volume_serial TEXT NOT NULL,
-                    rel_path TEXT NOT NULL,
-                    full_path TEXT DEFAULT '',
-                    name TEXT DEFAULT '',
-                    ext TEXT DEFAULT '',
-                    size INTEGER DEFAULT 0,
-                    mtime REAL DEFAULT 0,
-                    quick_hash TEXT DEFAULT '',
-                    full_sha256 TEXT DEFAULT '',
-                    indexed_at TEXT DEFAULT '',
-                    UNIQUE(volume_serial, rel_path)
-                )
-                """
-            )
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS folders (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    volume_serial TEXT NOT NULL,
-                    rel_path TEXT NOT NULL,
-                    name TEXT DEFAULT '',
-                    size INTEGER DEFAULT 0,
-                    file_count INTEGER DEFAULT 0,
-                    depth INTEGER DEFAULT 0,
-                    edit_date TEXT DEFAULT '',
-                    media_date TEXT DEFAULT '',
-                    name_date TEXT DEFAULT '',
-                    fallback_date TEXT DEFAULT '',
-                    folded INTEGER DEFAULT 0,
-                    UNIQUE(volume_serial, rel_path)
-                )
-                """
-            )
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS settings (
@@ -598,13 +664,6 @@ class CatalogDB:
                 )
                 """
             )
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_files_size ON files(size)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_files_quick ON files(size, quick_hash)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_files_sha ON files(full_sha256)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_files_vol ON files(volume_serial)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_files_name ON files(name)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_folders_vol ON folders(volume_serial)")
-
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS scan_history (
@@ -628,28 +687,476 @@ class CatalogDB:
                 "CREATE INDEX IF NOT EXISTS idx_scan_history_serial ON scan_history(volume_serial, id)"
             )
 
-            # Safe migration for existing catalogs: add last_scan_duration_sec to drives.
-            existing = {
-                row["name"]
-                for row in conn.execute("PRAGMA table_info(drives)").fetchall()
-            }
-            if "last_scan_duration_sec" not in existing:
-                conn.execute(
-                    "ALTER TABLE drives ADD COLUMN last_scan_duration_sec REAL DEFAULT 0.0"
-                )
-            # Checkpoint / pause / resume state for resumable scans.
-            if "scan_state" not in existing:
-                conn.execute(
-                    "ALTER TABLE drives ADD COLUMN scan_state TEXT DEFAULT 'complete'"
-                )
-            if "checkpoint_json" not in existing:
-                conn.execute(
-                    "ALTER TABLE drives ADD COLUMN checkpoint_json TEXT DEFAULT '{}'"
-                )
-            if "skip_auto_sha" not in existing:
-                conn.execute(
-                    "ALTER TABLE drives ADD COLUMN skip_auto_sha INTEGER DEFAULT 0"
-                )
+    def _init_shard_schema(self, conn: sqlite3.Connection) -> None:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS drives (
+                volume_serial TEXT PRIMARY KEY,
+                label TEXT DEFAULT '',
+                mount_point TEXT DEFAULT '',
+                root_path TEXT DEFAULT '',
+                total_bytes INTEGER DEFAULT 0,
+                free_bytes INTEGER DEFAULT 0,
+                filesystem TEXT DEFAULT '',
+                drive_type TEXT DEFAULT '',
+                file_count INTEGER DEFAULT 0,
+                total_indexed_bytes INTEGER DEFAULT 0,
+                quick_hashed_count INTEGER DEFAULT 0,
+                full_sha_count INTEGER DEFAULT 0,
+                last_scan_duration_sec REAL DEFAULT 0.0,
+                last_scan_at TEXT DEFAULT '',
+                tree_map TEXT DEFAULT '',
+                scan_errors TEXT DEFAULT '[]',
+                scan_state TEXT DEFAULT 'complete',
+                checkpoint_json TEXT DEFAULT '{}',
+                skip_auto_sha INTEGER DEFAULT 0
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                volume_serial TEXT NOT NULL,
+                rel_path TEXT NOT NULL,
+                full_path TEXT DEFAULT '',
+                name TEXT DEFAULT '',
+                ext TEXT DEFAULT '',
+                size INTEGER DEFAULT 0,
+                mtime REAL DEFAULT 0,
+                quick_hash TEXT DEFAULT '',
+                full_sha256 TEXT DEFAULT '',
+                indexed_at TEXT DEFAULT '',
+                UNIQUE(volume_serial, rel_path)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                volume_serial TEXT NOT NULL,
+                rel_path TEXT NOT NULL,
+                name TEXT DEFAULT '',
+                size INTEGER DEFAULT 0,
+                file_count INTEGER DEFAULT 0,
+                depth INTEGER DEFAULT 0,
+                edit_date TEXT DEFAULT '',
+                media_date TEXT DEFAULT '',
+                name_date TEXT DEFAULT '',
+                fallback_date TEXT DEFAULT '',
+                folded INTEGER DEFAULT 0,
+                UNIQUE(volume_serial, rel_path)
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_files_size ON files(size)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_files_quick ON files(size, quick_hash)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_files_sha ON files(full_sha256)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_files_vol ON files(volume_serial)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_files_name ON files(name)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_folders_vol ON folders(volume_serial)")
+
+        existing = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(drives)").fetchall()
+        }
+        if "last_scan_duration_sec" not in existing:
+            conn.execute("ALTER TABLE drives ADD COLUMN last_scan_duration_sec REAL DEFAULT 0.0")
+        if "scan_state" not in existing:
+            conn.execute("ALTER TABLE drives ADD COLUMN scan_state TEXT DEFAULT 'complete'")
+        if "checkpoint_json" not in existing:
+            conn.execute("ALTER TABLE drives ADD COLUMN checkpoint_json TEXT DEFAULT '{}'")
+        if "skip_auto_sha" not in existing:
+            conn.execute("ALTER TABLE drives ADD COLUMN skip_auto_sha INTEGER DEFAULT 0")
+
+    def _shard_filename(self, volume_serial: str, label: str = "") -> str:
+        serial = (volume_serial or "").strip().upper()
+        safe = sanitize_drive_label(label, serial)
+        short = format_serial_short(serial)
+        return f"Catalog_{safe}_{short}.db"
+
+    def _find_shard_path(self, volume_serial: str) -> Optional[str]:
+        """Locate an existing shard file for ``volume_serial`` regardless of label changes."""
+        serial = (volume_serial or "").strip().upper()
+        if not serial or not os.path.isdir(self.catalogs_dir):
+            return None
+        short = format_serial_short(serial)
+        suffix = f"_{short}.db"
+        suffix_low = suffix.lower()
+        exact_names = {f"{serial}.db".lower(), f"{short}.db".lower()}
+        candidates: List[str] = []
+        try:
+            for fn in os.listdir(self.catalogs_dir):
+                low = fn.lower()
+                if not low.endswith(".db"):
+                    continue
+                if low in exact_names or (low.startswith("catalog_") and low.endswith(suffix_low)):
+                    full = os.path.join(self.catalogs_dir, fn)
+                    if os.path.isfile(full):
+                        candidates.append(full)
+        except OSError:
+            return None
+        if not candidates:
+            return None
+        if len(candidates) == 1:
+            return candidates[0]
+        # Prefer the most recently modified matching shard.
+        candidates.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+        return candidates[0]
+
+    def _list_shard_paths(self) -> List[str]:
+        if not os.path.isdir(self.catalogs_dir):
+            return []
+        paths: List[str] = []
+        try:
+            for fn in sorted(os.listdir(self.catalogs_dir)):
+                if fn.lower().endswith(".db"):
+                    full = os.path.join(self.catalogs_dir, fn)
+                    if os.path.isfile(full):
+                        paths.append(full)
+        except OSError:
+            return []
+        return paths
+
+    def _resolve_shard_path(
+        self,
+        volume_serial: str,
+        label: str = "",
+        create: bool = False,
+    ) -> Optional[str]:
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            return None
+        existing = self._find_shard_path(serial)
+        if existing:
+            return existing
+        if not create:
+            return None
+        os.makedirs(self.catalogs_dir, exist_ok=True)
+        return os.path.join(self.catalogs_dir, self._shard_filename(serial, label))
+
+    def _connect_shard(
+        self,
+        volume_serial: str,
+        label: str = "",
+        create: bool = True,
+    ) -> sqlite3.Connection:
+        path = self._resolve_shard_path(volume_serial, label=label, create=create)
+        if not path:
+            raise FileNotFoundError(f"No catalog shard found for volume_serial={volume_serial}")
+        conn = open_sqlite_connection(path)
+        if create:
+            self._init_shard_schema(conn)
+        return conn
+
+    def rename_drive_shard(self, volume_serial: str, new_label: str) -> Optional[str]:
+        """Safely rename a drive's shard ``.db`` file when its label/nickname changes."""
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            return None
+        with self._lock:
+            existing = self._find_shard_path(serial)
+            if not existing:
+                return None
+            new_name = self._shard_filename(serial, new_label)
+            target = os.path.join(self.catalogs_dir, new_name)
+            if os.path.normcase(existing) == os.path.normcase(target) and os.path.basename(existing) == new_name:
+                return existing
+            _checkpoint_and_clean_wal(existing)
+            if os.path.exists(target) and os.path.normcase(existing) != os.path.normcase(target):
+                # Avoid clobbering a different file unexpectedly; remove stale empty duplicate only.
+                return existing
+            for attempt in range(5):
+                try:
+                    os.replace(existing, target)
+                    # Clean up any leftover -wal/-shm files at the old path.
+                    for suffix in ("-wal", "-shm"):
+                        side = existing + suffix
+                        if os.path.exists(side):
+                            try:
+                                os.remove(side)
+                            except OSError:
+                                pass
+                    return target
+                except PermissionError:
+                    if attempt == 4:
+                        return existing
+                    time.sleep(0.05 * (attempt + 1))
+        return existing
+
+    # -- legacy migration -------------------------------------------------
+    def migrate_legacy_catalog(self, legacy_db_path: str) -> Dict[str, Any]:
+        """Auto-migrate monolithic ``driveradar_catalog.db`` into fleet DB + per-drive shards.
+
+        Drops redundant ``tree_json`` blobs while keeping ``tree_map``, ``folders``,
+        ``files``, settings, fleet registry, scan history, and execution batches.
+        Renames the legacy file to ``<legacy_db_path>.migrated.bak`` on success.
+        """
+        summary: Dict[str, Any] = {
+            "migrated": False,
+            "legacy_path": legacy_db_path,
+            "backup_path": legacy_db_path + ".migrated.bak",
+            "shards_created": 0,
+            "files_migrated": 0,
+        }
+        if not os.path.isfile(legacy_db_path):
+            return summary
+
+        self._init_db()
+        os.makedirs(self.catalogs_dir, exist_ok=True)
+
+        def table_exists(conn: sqlite3.Connection, name: str) -> bool:
+            r = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?", (name,)
+            ).fetchone()
+            return r is not None
+
+        def table_cols(conn: sqlite3.Connection, name: str) -> List[str]:
+            return [r["name"] for r in conn.execute(f"PRAGMA table_info({name})").fetchall()]
+
+        try:
+            src_uri = f"file:{urllib.parse.quote(os.path.abspath(legacy_db_path))}?mode=ro"
+            try:
+                src = sqlite3.connect(src_uri, uri=True, timeout=30.0)
+            except sqlite3.OperationalError:
+                src = sqlite3.connect(legacy_db_path, timeout=30.0)
+            src.row_factory = sqlite3.Row
+            try:
+                global_tables = [
+                    "settings",
+                    "fleet_drives",
+                    "scan_history",
+                    "batches",
+                    "operations",
+                    "operation_files",
+                ]
+                fleet_labels: Dict[str, str] = {}
+                with self._connect() as dst:
+                    # Ensure Orchestrator tables exist on fleet DB so copied rows land cleanly.
+                    dst.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS fleet_drives (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            display_name TEXT NOT NULL UNIQUE,
+                            volume_serial TEXT UNIQUE,
+                            label TEXT DEFAULT '',
+                            total_bytes INTEGER DEFAULT 0,
+                            free_bytes INTEGER DEFAULT 0,
+                            mapped_at TEXT DEFAULT '',
+                            last_seen_at TEXT DEFAULT '',
+                            last_scan_at TEXT DEFAULT '',
+                            file_count INTEGER DEFAULT 0,
+                            total_indexed_bytes INTEGER DEFAULT 0
+                        )
+                        """
+                    )
+                    dst.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS batches (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            phase TEXT NOT NULL DEFAULT 'A',
+                            batch_type TEXT NOT NULL DEFAULT 'single',
+                            required_serials TEXT NOT NULL DEFAULT '[]',
+                            status TEXT NOT NULL DEFAULT 'pending',
+                            created_at TEXT DEFAULT '',
+                            started_at TEXT DEFAULT '',
+                            completed_at TEXT DEFAULT '',
+                            manifest_path TEXT DEFAULT '',
+                            last_error TEXT DEFAULT ''
+                        )
+                        """
+                    )
+                    dst.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS operations (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            batch_id INTEGER NOT NULL,
+                            action_type TEXT NOT NULL,
+                            payload TEXT NOT NULL DEFAULT '{}',
+                            status TEXT NOT NULL DEFAULT 'pending',
+                            result TEXT NOT NULL DEFAULT '{}',
+                            error TEXT DEFAULT '',
+                            quarantine_timestamp TEXT DEFAULT '',
+                            expanded INTEGER DEFAULT 0,
+                            created_at TEXT DEFAULT '',
+                            completed_at TEXT DEFAULT ''
+                        )
+                        """
+                    )
+                    dst.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS operation_files (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            op_id INTEGER NOT NULL,
+                            seq INTEGER DEFAULT 0,
+                            source_drive TEXT DEFAULT '',
+                            source_rel TEXT DEFAULT '',
+                            source_path TEXT DEFAULT '',
+                            dest_drive TEXT DEFAULT '',
+                            dest_rel TEXT DEFAULT '',
+                            dest_path TEXT DEFAULT '',
+                            quarantine_path TEXT DEFAULT '',
+                            size INTEGER DEFAULT 0,
+                            expected_sha256 TEXT DEFAULT '',
+                            status TEXT DEFAULT 'pending',
+                            copy_done INTEGER DEFAULT 0,
+                            verify_done INTEGER DEFAULT 0,
+                            quarantine_done INTEGER DEFAULT 0,
+                            error TEXT DEFAULT '',
+                            updated_at TEXT DEFAULT ''
+                        )
+                        """
+                    )
+                    dst.execute("CREATE INDEX IF NOT EXISTS idx_ops_batch ON operations(batch_id)")
+                    dst.execute("CREATE INDEX IF NOT EXISTS idx_opfiles_op ON operation_files(op_id)")
+
+                    for tbl in global_tables:
+                        if not table_exists(src, tbl):
+                            continue
+                        src_cols = table_cols(src, tbl)
+                        dst_cols = table_cols(dst, tbl)
+                        common = [c for c in src_cols if c in dst_cols]
+                        if not common:
+                            continue
+                        cols_sql = ", ".join(common)
+                        ph_sql = ", ".join("?" for _ in common)
+                        rows = src.execute(f"SELECT {cols_sql} FROM {tbl}").fetchall()
+                        if rows:
+                            dst.executemany(
+                                f"INSERT OR REPLACE INTO {tbl} ({cols_sql}) VALUES ({ph_sql})",
+                                [tuple(r) for r in rows],
+                            )
+
+                    if table_exists(dst, "fleet_drives"):
+                        for fr in dst.execute("SELECT volume_serial, display_name, label FROM fleet_drives").fetchall():
+                            s = (fr["volume_serial"] or "").strip().upper()
+                            if s:
+                                fleet_labels[s] = (fr["display_name"] or fr["label"] or "").strip()
+
+                # Split per-drive data into individual shards (dropping redundant tree_json).
+                migrated_serials: Set[str] = set()
+                drive_rows = src.execute("SELECT * FROM drives").fetchall() if table_exists(src, "drives") else []
+                has_files = table_exists(src, "files")
+                has_folders = table_exists(src, "folders")
+                src_drive_cols = table_cols(src, "drives") if table_exists(src, "drives") else []
+                src_file_cols = table_cols(src, "files") if has_files else []
+                src_folder_cols = table_cols(src, "folders") if has_folders else []
+
+                for drow in drive_rows:
+                    d_dict = dict(drow)
+                    serial = (d_dict.get("volume_serial") or "").strip().upper()
+                    if not serial:
+                        continue
+                    migrated_serials.add(serial)
+                    shard_label = fleet_labels.get(serial) or d_dict.get("label") or ""
+                    shard_path = os.path.join(self.catalogs_dir, self._shard_filename(serial, shard_label))
+                    with open_sqlite_connection(shard_path) as sconn:
+                        self._init_shard_schema(sconn)
+                        dst_drive_cols = table_cols(sconn, "drives")
+                        # Explicitly drop tree_json during migration.
+                        common_d = [c for c in src_drive_cols if c in dst_drive_cols and c != "tree_json"]
+                        vals = [d_dict.get(c) for c in common_d]
+                        if "volume_serial" in common_d:
+                            vals[common_d.index("volume_serial")] = serial
+                        sconn.execute(
+                            f"INSERT OR REPLACE INTO drives ({', '.join(common_d)}) "
+                            f"VALUES ({', '.join('?' for _ in common_d)})",
+                            vals,
+                        )
+                        if has_files:
+                            dst_file_cols = [c for c in table_cols(sconn, "files") if c != "id"]
+                            common_f = [c for c in src_file_cols if c in dst_file_cols]
+                            if common_f:
+                                cur = src.execute(
+                                    f"SELECT {', '.join(common_f)} FROM files WHERE upper(volume_serial) = ?",
+                                    (serial,),
+                                )
+                                ins_sql = (
+                                    f"INSERT OR REPLACE INTO files ({', '.join(common_f)}) "
+                                    f"VALUES ({', '.join('?' for _ in common_f)})"
+                                )
+                                while True:
+                                    batch = cur.fetchmany(5000)
+                                    if not batch:
+                                        break
+                                    sconn.executemany(ins_sql, [tuple(r) for r in batch])
+                                    summary["files_migrated"] += len(batch)
+                        if has_folders:
+                            dst_fo_cols = [c for c in table_cols(sconn, "folders") if c != "id"]
+                            common_fo = [c for c in src_folder_cols if c in dst_fo_cols]
+                            if common_fo:
+                                fo_rows = src.execute(
+                                    f"SELECT {', '.join(common_fo)} FROM folders WHERE upper(volume_serial) = ?",
+                                    (serial,),
+                                ).fetchall()
+                                if fo_rows:
+                                    sconn.executemany(
+                                        f"INSERT OR REPLACE INTO folders ({', '.join(common_fo)}) "
+                                        f"VALUES ({', '.join('?' for _ in common_fo)})",
+                                        [tuple(r) for r in fo_rows],
+                                    )
+                    summary["shards_created"] += 1
+
+                # Handle any orphan files/folders whose volume_serial had no row in drives.
+                orphan_serials: Set[str] = set()
+                if has_files:
+                    for r in src.execute("SELECT DISTINCT upper(volume_serial) FROM files").fetchall():
+                        if r[0] and r[0] not in migrated_serials:
+                            orphan_serials.add(r[0])
+                for serial in sorted(orphan_serials):
+                    shard_label = fleet_labels.get(serial) or ""
+                    shard_path = os.path.join(self.catalogs_dir, self._shard_filename(serial, shard_label))
+                    with open_sqlite_connection(shard_path) as sconn:
+                        self._init_shard_schema(sconn)
+                        sconn.execute(
+                            "INSERT OR IGNORE INTO drives (volume_serial, label) VALUES (?, ?)",
+                            (serial, shard_label),
+                        )
+                        dst_file_cols = [c for c in table_cols(sconn, "files") if c != "id"]
+                        common_f = [c for c in src_file_cols if c in dst_file_cols]
+                        if common_f:
+                            cur = src.execute(
+                                f"SELECT {', '.join(common_f)} FROM files WHERE upper(volume_serial) = ?",
+                                (serial,),
+                            )
+                            ins_sql = (
+                                f"INSERT OR REPLACE INTO files ({', '.join(common_f)}) "
+                                f"VALUES ({', '.join('?' for _ in common_f)})"
+                            )
+                            while True:
+                                batch = cur.fetchmany(5000)
+                                if not batch:
+                                    break
+                                sconn.executemany(ins_sql, [tuple(r) for r in batch])
+                                summary["files_migrated"] += len(batch)
+                    summary["shards_created"] += 1
+            finally:
+                src.close()
+
+            # Rename legacy monolithic file to .migrated.bak after full commit.
+            bak_path = legacy_db_path + ".migrated.bak"
+            if os.path.exists(bak_path):
+                stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                bak_path = f"{legacy_db_path}.{stamp}.migrated.bak"
+            os.replace(legacy_db_path, bak_path)
+            for suffix in ("-wal", "-shm"):
+                side = legacy_db_path + suffix
+                if os.path.exists(side):
+                    try:
+                        os.remove(side)
+                    except OSError:
+                        pass
+            summary["migrated"] = True
+            summary["backup_path"] = bak_path
+            return summary
+        except Exception:
+            # Roll back partial fleet DB so next startup can retry cleanly.
+            try:
+                _remove_sqlite_files(self.fleet_db_path)
+            except Exception:
+                pass
+            raise
 
     # -- settings ---------------------------------------------------------
     def get_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
@@ -674,9 +1181,10 @@ class CatalogDB:
         files: List[IndexedFile],
         folders: List[Dict],
     ) -> None:
-        serial = drive_record["volume_serial"]
+        serial = str(drive_record["volume_serial"]).strip().upper()
+        label = drive_record.get("label", "") or ""
         now_iso = datetime.now().isoformat()
-        with self._connect() as conn:
+        with self._lock, self._connect_shard(serial, label=label, create=True) as conn:
             conn.execute("DELETE FROM files WHERE volume_serial = ?", (serial,))
             conn.execute("DELETE FROM folders WHERE volume_serial = ?", (serial,))
             conn.execute(
@@ -685,8 +1193,8 @@ class CatalogDB:
                     volume_serial, label, mount_point, root_path, total_bytes, free_bytes,
                     filesystem, drive_type, file_count, total_indexed_bytes,
                     quick_hashed_count, full_sha_count, last_scan_duration_sec,
-                    last_scan_at, tree_json, tree_map, scan_errors
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    last_scan_at, tree_map, scan_errors
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(volume_serial) DO UPDATE SET
                     label = excluded.label,
                     mount_point = excluded.mount_point,
@@ -701,13 +1209,12 @@ class CatalogDB:
                     full_sha_count = excluded.full_sha_count,
                     last_scan_duration_sec = excluded.last_scan_duration_sec,
                     last_scan_at = excluded.last_scan_at,
-                    tree_json = excluded.tree_json,
                     tree_map = excluded.tree_map,
                     scan_errors = excluded.scan_errors
                 """,
                 (
                     serial,
-                    drive_record.get("label", ""),
+                    label,
                     drive_record.get("mount_point", ""),
                     drive_record.get("root_path", ""),
                     int(drive_record.get("total_bytes", 0)),
@@ -720,7 +1227,6 @@ class CatalogDB:
                     int(drive_record.get("full_sha_count", 0)),
                     float(drive_record.get("last_scan_duration_sec", 0.0) or 0.0),
                     drive_record.get("last_scan_at", now_iso),
-                    drive_record.get("tree_json", ""),
                     drive_record.get("tree_map", ""),
                     json.dumps(drive_record.get("scan_errors", []), ensure_ascii=False),
                 ),
@@ -783,29 +1289,27 @@ class CatalogDB:
         tree_map: str = "",
         folders: Optional[List[Dict]] = None,
     ) -> None:
-        """Upsert a batch of indexed files and refresh ``drives`` counters atomically.
+        """Upsert a batch of indexed files and refresh the drive shard atomically.
 
-        Files are upserted with ``ON CONFLICT(volume_serial, rel_path) DO UPDATE`` so
-        already-checkpointed rows from earlier chunks are never deleted. Drive counters
-        (file_count, total_indexed_bytes, quick_hashed_count, full_sha_count) are
-        recomputed from the full ``files`` table inside the same transaction, so the
-        persisted state always reflects every checkpointed chunk plus the new batch.
+        ``tree_json`` is accepted for backward signature compatibility and ignored
+        so shards never store multi-megabyte redundant JSON blobs.
         """
-        serial = str(drive_record_partial.get("volume_serial", "")).upper()
+        serial = str(drive_record_partial.get("volume_serial", "")).strip().upper()
+        label = drive_record_partial.get("label", "") or ""
         now_iso = datetime.now().isoformat()
         scan_state = str(drive_record_partial.get("scan_state", "in_progress"))
         cj = drive_record_partial.get("checkpoint_json", {})
         checkpoint_json = cj if isinstance(cj, str) else json.dumps(cj, ensure_ascii=False)
-        with self._connect() as conn:
+        with self._lock, self._connect_shard(serial, label=label, create=True) as conn:
             conn.execute(
                 """
                 INSERT INTO drives (
                     volume_serial, label, mount_point, root_path, total_bytes, free_bytes,
                     filesystem, drive_type, file_count, total_indexed_bytes,
                     quick_hashed_count, full_sha_count, last_scan_duration_sec,
-                    last_scan_at, tree_json, tree_map, scan_errors,
+                    last_scan_at, tree_map, scan_errors,
                     scan_state, checkpoint_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(volume_serial) DO UPDATE SET
                     label = excluded.label,
                     mount_point = excluded.mount_point,
@@ -820,7 +1324,6 @@ class CatalogDB:
                     full_sha_count = excluded.full_sha_count,
                     last_scan_duration_sec = excluded.last_scan_duration_sec,
                     last_scan_at = excluded.last_scan_at,
-                    tree_json = excluded.tree_json,
                     tree_map = excluded.tree_map,
                     scan_errors = COALESCE(NULLIF(drives.scan_errors, ''), excluded.scan_errors),
                     scan_state = excluded.scan_state,
@@ -828,7 +1331,7 @@ class CatalogDB:
                 """,
                 (
                     serial,
-                    drive_record_partial.get("label", ""),
+                    label,
                     drive_record_partial.get("mount_point", ""),
                     drive_record_partial.get("root_path", ""),
                     int(drive_record_partial.get("total_bytes", 0) or 0),
@@ -841,7 +1344,6 @@ class CatalogDB:
                     int(drive_record_partial.get("full_sha_count", 0) or 0),
                     float(drive_record_partial.get("last_scan_duration_sec", 0.0) or 0.0),
                     drive_record_partial.get("last_scan_at", now_iso),
-                    drive_record_partial.get("tree_json", tree_json) or "",
                     drive_record_partial.get("tree_map", tree_map) or "",
                     json.dumps(drive_record_partial.get("scan_errors", []) or [], ensure_ascii=False),
                     scan_state,
@@ -921,30 +1423,62 @@ class CatalogDB:
                 (serial,),
             )
 
+    def get_drive_db_info(self, volume_serial: str) -> Dict[str, Any]:
+        """Return shard file metadata for ``volume_serial``."""
+        serial = (volume_serial or "").strip().upper()
+        path = self._find_shard_path(serial) if serial else None
+        if not path or not os.path.isfile(path):
+            return {
+                "db_path": "",
+                "db_filename": "",
+                "db_size_bytes": 0,
+                "db_size_fmt": format_size(0),
+            }
+        size = _sqlite_total_size(path)
+        return {
+            "db_path": path,
+            "db_filename": os.path.basename(path),
+            "db_size_bytes": int(size),
+            "db_size_fmt": format_size(size),
+        }
 
     def list_drives(self) -> List[Dict]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM drives ORDER BY last_scan_at DESC, volume_serial"
-            ).fetchall()
         result: List[Dict] = []
-        for row in rows:
-            d = dict(row)
+        for path in self._list_shard_paths():
             try:
-                d["scan_errors"] = json.loads(d.get("scan_errors") or "[]")
-            except Exception:
-                d["scan_errors"] = []
-            result.append(d)
+                with open_sqlite_connection(path) as conn:
+                    rows = conn.execute("SELECT * FROM drives").fetchall()
+            except sqlite3.DatabaseError:
+                continue
+            for row in rows:
+                d = dict(row)
+                try:
+                    d["scan_errors"] = json.loads(d.get("scan_errors") or "[]")
+                except Exception:
+                    d["scan_errors"] = []
+                size = _sqlite_total_size(path)
+                d["db_path"] = path
+                d["db_filename"] = os.path.basename(path)
+                d["db_size_bytes"] = int(size)
+                d["db_size_fmt"] = format_size(size)
+                result.append(d)
+        result.sort(key=lambda d: (d.get("last_scan_at") or "", d.get("volume_serial") or ""), reverse=True)
         return result
 
     def get_drive(self, volume_serial: str) -> Optional[Dict]:
         serial = (volume_serial or "").strip().upper()
         if not serial:
             return None
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM drives WHERE volume_serial = ?", (serial,)
-            ).fetchone()
+        path = self._find_shard_path(serial)
+        if not path:
+            return None
+        try:
+            with open_sqlite_connection(path) as conn:
+                row = conn.execute(
+                    "SELECT * FROM drives WHERE volume_serial = ?", (serial,)
+                ).fetchone()
+        except sqlite3.DatabaseError:
+            return None
         if row is None:
             return None
         d = dict(row)
@@ -952,151 +1486,352 @@ class CatalogDB:
             d["scan_errors"] = json.loads(d.get("scan_errors") or "[]")
         except Exception:
             d["scan_errors"] = []
+        size = _sqlite_total_size(path)
+        d["db_path"] = path
+        d["db_filename"] = os.path.basename(path)
+        d["db_size_bytes"] = int(size)
+        d["db_size_fmt"] = format_size(size)
         return d
 
     def set_drive_scan_state(self, volume_serial: str, scan_state: str) -> None:
         serial = (volume_serial or "").strip().upper()
         if not serial or not scan_state:
             return
-        with self._connect() as conn:
+        path = self._find_shard_path(serial)
+        if not path:
+            return
+        with self._lock, open_sqlite_connection(path) as conn:
             conn.execute(
                 "UPDATE drives SET scan_state = ? WHERE volume_serial = ?",
                 (str(scan_state), serial),
             )
 
     def recover_stale_in_progress_drives(self) -> int:
-        """Heal drives left in ``scan_state='in_progress'`` from a previous run.
-
-        Must only be called on startup while no scan worker is active:
-        * If ``checkpoint_json`` shows ``total > 0`` and ``done >= total``, all
-          files were already indexed, so promote the drive to ``'complete'``.
-        * Otherwise mark it ``'incomplete'`` so the UI never shows a partially
-          cancelled/interrupted drive as fully indexed, while keeping its
-          checkpointed hashes available for resume.
-        """
+        """Heal drives left in ``scan_state='in_progress'`` from a previous run."""
         healed = 0
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT volume_serial, file_count, checkpoint_json FROM drives WHERE scan_state = 'in_progress'"
-            ).fetchall()
-            for row in rows:
-                serial = row["volume_serial"]
-                new_state = "incomplete"
-                try:
-                    cj = json.loads(row["checkpoint_json"] or "{}")
-                except Exception:
-                    cj = {}
-                if isinstance(cj, dict):
-                    done = int(cj.get("done") or 0)
-                    total = int(cj.get("total") or 0)
-                    if total > 0 and done >= total:
-                        new_state = "complete"
-                conn.execute(
-                    "UPDATE drives SET scan_state = ? WHERE volume_serial = ?",
-                    (new_state, serial),
-                )
-                healed += 1
+        for path in self._list_shard_paths():
+            try:
+                with self._lock, open_sqlite_connection(path) as conn:
+                    rows = conn.execute(
+                        "SELECT volume_serial, file_count, checkpoint_json FROM drives WHERE scan_state = 'in_progress'"
+                    ).fetchall()
+                    for row in rows:
+                        serial = row["volume_serial"]
+                        new_state = "incomplete"
+                        try:
+                            cj = json.loads(row["checkpoint_json"] or "{}")
+                        except Exception:
+                            cj = {}
+                        if isinstance(cj, dict):
+                            done = int(cj.get("done") or 0)
+                            total = int(cj.get("total") or 0)
+                            if total > 0 and done >= total:
+                                new_state = "complete"
+                        conn.execute(
+                            "UPDATE drives SET scan_state = ? WHERE volume_serial = ?",
+                            (new_state, serial),
+                        )
+                        healed += 1
+            except sqlite3.DatabaseError:
+                continue
         return healed
 
     def set_drive_skip_auto_sha(self, volume_serial: str, skip: bool) -> None:
-        """Persist per-drive opt-out of automatic full SHA-256 verification.
-
-        When ``skip`` is True the drive's indexed files are left out of automatic
-        SHA-256 verification (kept in unverified clusters, never quarantined) while
-        their tree maps stay intact for the AI Brief.
-        """
+        """Persist per-drive opt-out of automatic full SHA-256 verification."""
         serial = (volume_serial or "").strip().upper()
         if not serial:
             return
-        with self._connect() as conn:
-            row = conn.execute("SELECT volume_serial FROM drives WHERE volume_serial = ?", (serial,)).fetchone()
+        path = self._find_shard_path(serial)
+        if not path:
+            return
+        with self._lock, open_sqlite_connection(path) as conn:
+            row = conn.execute(
+                "SELECT volume_serial FROM drives WHERE volume_serial = ?", (serial,)
+            ).fetchone()
             if row is None:
                 return
-            conn.execute("UPDATE drives SET skip_auto_sha = ? WHERE volume_serial = ?", (1 if skip else 0, serial))
+            conn.execute(
+                "UPDATE drives SET skip_auto_sha = ? WHERE volume_serial = ?",
+                (1 if skip else 0, serial),
+            )
+
+    def delete_drive_catalog(self, volume_serial: str) -> bool:
+        """Delete a drive's shard ``.db`` file (and ``-wal``/``-shm``) to reclaim 100% disk space.
+
+        Also removes its row from ``fleet_drives`` if present and bound to this serial.
+        """
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            return False
+        deleted = False
+        with self._lock:
+            short = format_serial_short(serial)
+            suffix_low = f"_{short}.db".lower()
+            exact_low = {f"{serial}.db".lower(), f"{short}.db".lower()}
+            targets: List[str] = []
+            if os.path.isdir(self.catalogs_dir):
+                for fn in os.listdir(self.catalogs_dir):
+                    low = fn.lower()
+                    if low.endswith(".db") and (
+                        low in exact_low or (low.startswith("catalog_") and low.endswith(suffix_low))
+                    ):
+                        full = os.path.join(self.catalogs_dir, fn)
+                        if os.path.isfile(full):
+                            targets.append(full)
+            for target in targets:
+                if _remove_sqlite_files(target):
+                    deleted = True
+            # Remove stale fleet_drives entry bound to this serial so offline deleted
+            # drives don't linger with phantom indexed counts.
+            try:
+                with self._connect() as conn:
+                    has_fleet = conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fleet_drives'"
+                    ).fetchone()
+                    if has_fleet:
+                        conn.execute(
+                            "DELETE FROM fleet_drives WHERE upper(volume_serial) = ?",
+                            (serial,),
+                        )
+            except sqlite3.DatabaseError:
+                pass
+        return deleted
 
     def delete_drive(self, volume_serial: str) -> None:
-        serial = (volume_serial or "").strip().upper()
-        with self._connect() as conn:
-            conn.execute("DELETE FROM files WHERE volume_serial = ?", (serial,))
-            conn.execute("DELETE FROM folders WHERE volume_serial = ?", (serial,))
-            conn.execute("DELETE FROM drives WHERE volume_serial = ?", (serial,))
+        self.delete_drive_catalog(volume_serial)
 
     def get_files(self, volume_serial: Optional[str] = None) -> List[IndexedFile]:
-        query = (
-            "SELECT f.id, f.volume_serial, f.rel_path, f.full_path, f.name, f.ext, "
-            "f.size, f.mtime, f.quick_hash, f.full_sha256, COALESCE(d.label, '') "
-            "FROM files f LEFT JOIN drives d ON d.volume_serial = f.volume_serial"
-        )
-        params: Tuple = ()
         if volume_serial is not None:
-            query += " WHERE f.volume_serial = ?"
-            params = ((volume_serial or "").strip().upper(),)
-        query += " ORDER BY f.volume_serial, f.rel_path"
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        try:
-            rows = conn.execute(query, params).fetchall()
-        finally:
-            conn.close()
+            serial = (volume_serial or "").strip().upper()
+            path = self._find_shard_path(serial)
+            shard_paths = [path] if path else []
+        else:
+            serial = None
+            shard_paths = self._list_shard_paths()
+
         out: List[IndexedFile] = []
         prot = DEFAULT_PROTECTED_EXTS
         splitext = os.path.splitext
-        for fid, vol, rel, full, name, raw_ext, size, mtime, qh, fh, dlabel in rows:
-            ext = raw_ext or splitext(name)[1].lower()
-            out.append(
-                IndexedFile(
-                    file_id=fid,
-                    volume_serial=vol,
-                    rel_path=rel,
-                    full_path=full,
-                    name=name,
-                    ext=ext,
-                    size=int(size),
-                    mtime=float(mtime),
-                    quick_hash=qh or "",
-                    full_sha256=fh or "",
-                    is_protected=ext in prot,
-                    drive_label=dlabel or "",
-                )
+        for sp in shard_paths:
+            query = (
+                "SELECT f.id, f.volume_serial, f.rel_path, f.full_path, f.name, f.ext, "
+                "f.size, f.mtime, f.quick_hash, f.full_sha256, COALESCE(d.label, '') "
+                "FROM files f LEFT JOIN drives d ON d.volume_serial = f.volume_serial"
             )
+            params: Tuple = ()
+            if serial is not None:
+                query += " WHERE f.volume_serial = ?"
+                params = (serial,)
+            query += " ORDER BY f.volume_serial, f.rel_path"
+            try:
+                conn = sqlite3.connect(sp, timeout=30.0)
+                try:
+                    rows = conn.execute(query, params).fetchall()
+                finally:
+                    conn.close()
+            except sqlite3.DatabaseError:
+                continue
+            for fid, vol, rel, full, name, raw_ext, size, mtime, qh, fh, dlabel in rows:
+                ext = raw_ext or splitext(name)[1].lower()
+                out.append(
+                    IndexedFile(
+                        file_id=fid,
+                        volume_serial=vol,
+                        rel_path=rel,
+                        full_path=full,
+                        name=name,
+                        ext=ext,
+                        size=int(size),
+                        mtime=float(mtime),
+                        quick_hash=qh or "",
+                        full_sha256=fh or "",
+                        is_protected=ext in prot,
+                        drive_label=dlabel or "",
+                    )
+                )
+        if volume_serial is None and len(shard_paths) > 1:
+            out.sort(key=lambda f: (f.volume_serial, f.rel_path))
         return out
 
-    def update_full_sha256(self, file_id: int, sha256: str) -> None:
-        if not file_id or not sha256:
+    def update_full_sha256(
+        self,
+        file_id: int,
+        sha256: str,
+        volume_serial: Optional[str] = None,
+        rel_path: Optional[str] = None,
+    ) -> None:
+        if not sha256:
             return
-        with self._connect() as conn:
-            row = conn.execute("SELECT volume_serial FROM files WHERE id = ?", (file_id,)).fetchone()
-            conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
-            if row and row["volume_serial"]:
-                serial = row["volume_serial"]
+        if not file_id and not rel_path:
+            return
+        serial = (volume_serial or "").strip().upper()
+        if serial:
+            path = self._find_shard_path(serial)
+            if not path:
+                return
+            with self._lock, open_sqlite_connection(path) as conn:
+                if file_id:
+                    cur = conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
+                    if cur.rowcount == 0 and rel_path:
+                        conn.execute(
+                            "UPDATE files SET full_sha256 = ? WHERE volume_serial = ? AND rel_path = ?",
+                            (sha256, serial, rel_path),
+                        )
+                elif rel_path:
+                    conn.execute(
+                        "UPDATE files SET full_sha256 = ? WHERE volume_serial = ? AND rel_path = ?",
+                        (sha256, serial, rel_path),
+                    )
                 conn.execute(
                     "UPDATE drives SET full_sha_count = "
                     "(SELECT COUNT(*) FROM files WHERE volume_serial = ? AND full_sha256 <> '') "
                     "WHERE volume_serial = ?",
                     (serial, serial),
                 )
+            return
+
+        # Backward-compat fallback when only a single shard exists.
+        shards = self._list_shard_paths()
+        if len(shards) == 1:
+            with self._lock, open_sqlite_connection(shards[0]) as conn:
+                row = conn.execute("SELECT volume_serial FROM files WHERE id = ?", (file_id,)).fetchone()
+                conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
+                if row and row["volume_serial"]:
+                    s = row["volume_serial"]
+                    conn.execute(
+                        "UPDATE drives SET full_sha_count = "
+                        "(SELECT COUNT(*) FROM files WHERE volume_serial = ? AND full_sha256 <> '') "
+                        "WHERE volume_serial = ?",
+                        (s, s),
+                    )
 
     def get_folders(self, volume_serial: Optional[str] = None) -> List[Dict]:
-        query = "SELECT * FROM folders"
-        params: Tuple = ()
         if volume_serial is not None:
-            query += " WHERE volume_serial = ?"
-            params = ((volume_serial or "").strip().upper(),)
-        query += " ORDER BY volume_serial, depth, rel_path"
-        with self._connect() as conn:
-            rows = conn.execute(query, params).fetchall()
-        return [dict(r) for r in rows]
+            serial = (volume_serial or "").strip().upper()
+            path = self._find_shard_path(serial)
+            shard_paths = [path] if path else []
+        else:
+            serial = None
+            shard_paths = self._list_shard_paths()
+
+        out: List[Dict] = []
+        for sp in shard_paths:
+            query = "SELECT * FROM folders"
+            params: Tuple = ()
+            if serial is not None:
+                query += " WHERE volume_serial = ?"
+                params = (serial,)
+            query += " ORDER BY volume_serial, depth, rel_path"
+            try:
+                with open_sqlite_connection(sp) as conn:
+                    rows = conn.execute(query, params).fetchall()
+                    out.extend(dict(r) for r in rows)
+            except sqlite3.DatabaseError:
+                continue
+        if volume_serial is None and len(shard_paths) > 1:
+            out.sort(key=lambda r: (r.get("volume_serial") or "", int(r.get("depth", 0) or 0), r.get("rel_path") or ""))
+        return out
 
     def get_tree_map(self, volume_serial: str, calendar: Optional[str] = None) -> str:
         drive = self.get_drive(volume_serial)
         if not drive:
             return ""
-        if calendar and drive.get("tree_json"):
-            try:
-                root = mapper.tree_from_json(json.loads(drive["tree_json"]))
-                return mapper.render_tree(root, calendar=calendar)
-            except Exception:
-                pass
+        if calendar:
+            folder_rows = self.get_folders(volume_serial)
+            if folder_rows:
+                try:
+                    root = mapper.tree_from_folder_records(folder_rows)
+                    if root is not None:
+                        rendered = mapper.render_tree(root, calendar=calendar)
+                        if rendered:
+                            return rendered
+                except Exception:
+                    pass
         return drive.get("tree_map", "") or ""
+
+    # -- maintenance / storage inspection ---------------------------------
+    def get_db_stats(self) -> Dict[str, Any]:
+        """Return size breakdown for central fleet DB and every per-drive catalog shard."""
+        fleet_bytes = _sqlite_total_size(self.fleet_db_path)
+        shards: List[Dict[str, Any]] = []
+        catalogs_total = 0
+        for path in self._list_shard_paths():
+            size = _sqlite_total_size(path)
+            catalogs_total += size
+            serial = ""
+            label = ""
+            file_count = 0
+            try:
+                with open_sqlite_connection(path) as conn:
+                    row = conn.execute(
+                        "SELECT volume_serial, label, file_count FROM drives LIMIT 1"
+                    ).fetchone()
+                    if row is not None:
+                        serial = (row["volume_serial"] or "").strip().upper()
+                        label = row["label"] or ""
+                        file_count = int(row["file_count"] or 0)
+            except sqlite3.DatabaseError:
+                pass
+            shards.append(
+                {
+                    "volume_serial": serial,
+                    "serial_short": format_serial_short(serial) if serial else "",
+                    "label": label,
+                    "db_path": path,
+                    "db_filename": os.path.basename(path),
+                    "db_size_bytes": int(size),
+                    "db_size_fmt": format_size(size),
+                    "file_count": file_count,
+                }
+            )
+        shards.sort(key=lambda s: (-int(s["db_size_bytes"]), s["db_filename"].lower()))
+        total_bytes = fleet_bytes + catalogs_total
+        return {
+            "fleet_db_path": self.fleet_db_path,
+            "fleet_db_filename": os.path.basename(self.fleet_db_path),
+            "fleet_db_size_bytes": int(fleet_bytes),
+            "fleet_db_size_fmt": format_size(fleet_bytes),
+            "catalogs_dir": self.catalogs_dir,
+            "catalog_count": len(shards),
+            "catalogs_total_bytes": int(catalogs_total),
+            "catalogs_total_fmt": format_size(catalogs_total),
+            "total_bytes": int(total_bytes),
+            "total_fmt": format_size(total_bytes),
+            "drives": shards,
+        }
+
+    def vacuum_all(self) -> Dict[str, Any]:
+        """Run ``PRAGMA optimize`` and ``VACUUM`` across fleet DB and all drive shards."""
+        targets = [self.fleet_db_path] + self._list_shard_paths()
+        before_bytes = sum(_sqlite_total_size(p) for p in targets if os.path.isfile(p))
+        compacted = 0
+        with self._lock:
+            for p in targets:
+                if not os.path.isfile(p):
+                    continue
+                try:
+                    conn = sqlite3.connect(p, timeout=30.0, isolation_level=None)
+                    try:
+                        conn.execute("PRAGMA optimize")
+                        conn.execute("VACUUM")
+                        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    finally:
+                        conn.close()
+                    compacted += 1
+                except sqlite3.DatabaseError:
+                    continue
+        after_bytes = sum(_sqlite_total_size(p) for p in targets if os.path.isfile(p))
+        saved = max(0, before_bytes - after_bytes)
+        return {
+            "ok": True,
+            "before_bytes": int(before_bytes),
+            "after_bytes": int(after_bytes),
+            "saved_bytes": int(saved),
+            "before_fmt": format_size(before_bytes),
+            "after_fmt": format_size(after_bytes),
+            "saved_fmt": format_size(saved),
+            "compacted_files": compacted,
+        }
 
     # -- scan history -------------------------------------------------------
     def record_scan_history(
@@ -1147,17 +1882,27 @@ class CatalogDB:
                 )
                 """
             )
-            conn.execute(
-                "UPDATE drives SET last_scan_duration_sec = ? WHERE volume_serial = ?",
-                (float(duration_sec or 0.0), volume_serial),
-            )
+        # Keep drives.last_scan_duration_sec inside the drive's shard DB in sync.
+        shard_path = self._find_shard_path(volume_serial)
+        if shard_path:
+            try:
+                with self._lock, open_sqlite_connection(shard_path) as sconn:
+                    sconn.execute(
+                        "UPDATE drives SET last_scan_duration_sec = ? WHERE volume_serial = ?",
+                        (float(duration_sec or 0.0), (volume_serial or "").strip().upper()),
+                    )
+            except sqlite3.DatabaseError:
+                pass
 
     def append_scan_error(self, volume_serial: str, message: str) -> None:
         """Append a warning to a drive's persisted scan_errors (kept trimmed to 50)."""
         serial = (volume_serial or "").strip().upper()
         if not serial or not message:
             return
-        with self._connect() as conn:
+        shard_path = self._find_shard_path(serial)
+        if not shard_path:
+            return
+        with self._lock, open_sqlite_connection(shard_path) as conn:
             row = conn.execute("SELECT scan_errors FROM drives WHERE volume_serial = ?", (serial,)).fetchone()
             if row is None:
                 return
@@ -1577,10 +2322,11 @@ class RadarFindings:
 # ---------------------------------------------------------------------------
 
 class RadarEngine:
-    def __init__(self, app_dir: str, db_path: Optional[str] = None):
+    def __init__(self, app_dir: str, db_path: Optional[str] = None, catalogs_dir: Optional[str] = None):
         self.app_dir = app_dir
-        self.db_path = db_path or os.path.join(app_dir, "driveradar_catalog.db")
-        self.catalog = CatalogDB(self.db_path)
+        self.db_path = db_path or os.path.join(app_dir, "driveradar_fleet.db")
+        self.catalogs_dir = catalogs_dir or os.path.join(app_dir, "catalogs")
+        self.catalog = CatalogDB(self.db_path, catalogs_dir=self.catalogs_dir)
 
     # -- indexing ---------------------------------------------------------
     def index_drive(
@@ -1730,11 +2476,9 @@ class RadarEngine:
         # directory discovery, so a pause/reboot before any file is hashed is still
         # resumable — and save the .txt tree map file to maps/ right away!
         tree_map = mapper.render_tree(scan.root, calendar=calendar)
-        tree_json = json.dumps(scan.tree_to_json(), ensure_ascii=False) if scan.root else ""
         folders = mapper.collect_folder_records(scan.root)
-        drive_partial["tree_json"] = tree_json
         drive_partial["tree_map"] = tree_map
-        self.catalog.upsert_files_checkpoint(drive_partial, [], tree_json=tree_json, tree_map=tree_map, folders=folders)
+        self.catalog.upsert_files_checkpoint(drive_partial, [], tree_map=tree_map, folders=folders)
         if tree_map:
             try:
                 self.save_drive_map_file(serial, calendar=calendar)
@@ -1859,7 +2603,7 @@ class RadarEngine:
                 "percent": round(pct, 1),
                 "timed_out_at": datetime.now().isoformat(),
             }
-            self.catalog.upsert_files_checkpoint(drive_partial, [], tree_json=tree_json, tree_map=tree_map)
+            self.catalog.upsert_files_checkpoint(drive_partial, [], tree_map=tree_map)
             return {
                 "cancelled": False,
                 "timed_out": True,
@@ -1882,7 +2626,7 @@ class RadarEngine:
 
         # Drive finished cleanly: prune deleted files no longer on disk without
         # hitting SQLite's SQLITE_MAX_VARIABLE_NUMBER limit on large drives (>32,766 files).
-        with self.catalog._connect() as conn:
+        with self.catalog._connect_shard(serial, label=info.label or "", create=True) as conn:
             existing_rels = {
                 r[0]
                 for r in conn.execute(
@@ -1907,7 +2651,6 @@ class RadarEngine:
                 "full_sha_count": full_count,
                 "last_scan_at": now_iso,
                 "last_scan_duration_sec": elapsed,
-                "tree_json": tree_json,
                 "tree_map": tree_map,
                 "scan_errors": errors[:100],
                 "scan_state": "complete",
@@ -1920,7 +2663,7 @@ class RadarEngine:
             }
         )
         self.catalog.upsert_files_checkpoint(
-            drive_partial, [], tree_json=tree_json, tree_map=tree_map, folders=folders
+            drive_partial, [], tree_map=tree_map, folders=folders
         )
         if tree_map:
             try:
@@ -2180,7 +2923,12 @@ class RadarEngine:
                             opt_out_cancelled(str(f.volume_serial))
                             return findings
                         f.full_sha256 = sha
-                        self.catalog.update_full_sha256(f.file_id or 0, sha)
+                        self.catalog.update_full_sha256(
+                            f.file_id or 0,
+                            sha,
+                            volume_serial=f.volume_serial,
+                            rel_path=f.rel_path,
+                        )
                     except FileStallTimeoutError as exc:
                         findings.errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
                         timeout_serials.add(f.volume_serial.upper())

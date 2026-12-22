@@ -3,6 +3,20 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.5.0] - 2026-12-22
+
+### Added
+- **Per-Drive Sharded SQLite Catalog Architecture:** Split the monolithic `driveradar_catalog.db` into a tiny central fleet/settings database (`driveradar_fleet.db` storing `settings`, `fleet_drives`, `scan_history`, `batches`, `operations`, and `operation_files`) plus one standalone shard file per scanned drive inside `<app_dir>/catalogs/Catalog_<SafeLabel>_<SerialShort>.db` (storing `drives`, `files`, and `folders`).
+- **WAL Mode & Catalog Size Optimization:** Enabled `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;` with automatic connection closing across fleet and shard databases so large journal files do not linger and reads never block writes. Dropped the redundant multi-megabyte `tree_json` blob from `drives` while preserving Shamsi/Gregorian calendar re-rendering via `mapper.tree_from_folder_records()`.
+- **Seamless Auto-Migration on Startup:** Existing `driveradar_catalog.db` databases auto-migrate into `driveradar_fleet.db` and per-drive `catalogs/Catalog_*.db` shards (preserving settings, fleet registry, scan history, execution batches, files, folders, and tree maps while dropping `tree_json`), then safely rename the legacy file to `driveradar_catalog.db.migrated.bak`.
+- **Per-Drive Shard Rename & Deletion Safety:** Renaming a drive safely renames its `Catalog_*.db` file (and locates shards by `*_SerialShort.db` suffix so renaming never orphans data). Added `CatalogDB.get_drive_db_info()`, `CatalogDB.delete_drive_catalog()`, `CatalogDB.vacuum_all()`, and `CatalogDB.get_db_stats()`.
+- **New Backend API Endpoints:** Added `POST /api/drives/delete-catalog`, `POST /api/db/vacuum`, and `GET /api/db/stats`; exposed `db_path`, `db_filename`, `db_size_bytes`, and `db_size_fmt` on every drive card payload and `catalogs_dir` in `/api/settings`.
+- **UI Catalog Size Visibility & Storage Manager:** Displayed each scanned drive's catalog `.db` size inside its metadata grid; added `Reveal Catalog File` and danger-tinted `Delete Drive Catalog` (with confirmation) to the card `⋮` menu; added a **Catalog Storage / مدیریت فضای دیتابیس و کاتالوگ‌ها** section inside Settings showing total catalog size, `catalogs/` folder path, per-drive shard list with quick reveal/delete buttons, **Open Catalogs Folder**, and **Compact Databases**.
+- **Tests:** Added `tests/test_sharded_catalog.py` covering multi-drive sharding, cross-drive duplicate detection across shards, `POST /api/drives/delete-catalog` and `POST /api/db/vacuum`, shard rename safety, and legacy `driveradar_catalog.db` auto-migration. Stabilized background worker teardown in `tests/test_pause_resume.py`.
+
+### Changed
+- Version bumped to `v3.5.0`.
+
 ## [3.4.2] - 2026-12-22
 
 ### Fixed
