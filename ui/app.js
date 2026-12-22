@@ -1,4 +1,4 @@
-/* DriveRadar v3.4.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.4.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const ICONS = {
   radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,

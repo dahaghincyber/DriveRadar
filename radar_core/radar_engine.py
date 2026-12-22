@@ -1868,6 +1868,7 @@ class RadarEngine:
         progress_cb: Optional[Callable[[str, float, str], None]] = None,
         target_serials: Optional[Set[str]] = None,
         ignore_skip_flag: bool = False,
+        verify_sha: bool = True,
     ) -> RadarFindings:
         findings = RadarFindings()
         drives = self.catalog.list_drives()
@@ -1891,29 +1892,6 @@ class RadarEngine:
         if not files:
             return findings
 
-        online = online_drives if online_drives is not None else drive_identity.list_drives()
-        online_map = {d.volume_serial.upper(): d for d in online}
-
-        def resolve_path(f: IndexedFile) -> Optional[str]:
-            if f.full_path and os.path.exists(win_long_path(f.full_path)):
-                return f.full_path
-            drive = online_map.get(f.volume_serial.upper())
-            if drive is not None:
-                stored_drive, tail = os.path.splitdrive(f.full_path or "")
-                if tail:
-                    cand = os.path.join(drive.mount_point, tail.lstrip("\\/"))
-                    if os.path.exists(win_long_path(cand)):
-                        return cand
-                cand = os.path.join(drive.mount_point, *[p for p in f.rel_path.split("/") if p])
-                if os.path.exists(win_long_path(cand)):
-                    return cand
-            d = drives_by_serial.get(f.volume_serial.upper())
-            if d and d.get("root_path"):
-                cand = os.path.join(d["root_path"], *[p for p in f.rel_path.split("/") if p])
-                if os.path.exists(win_long_path(cand)):
-                    return cand
-            return None
-
         # Step 1: quick-hash candidate groups.
         quick_groups: Dict[Tuple[int, str], List[IndexedFile]] = defaultdict(list)
         for f in files:
@@ -1922,193 +1900,230 @@ class RadarEngine:
 
         candidate_groups = [g for g in quick_groups.values() if len(g) > 1]
         unverified: List[UnverifiedCluster] = []
-        total_candidates = sum(len(g) for g in candidate_groups)
 
-        # Step 2: full SHA-256 verification for quick-hash candidates.
-        # Byte-weighted progress: percentage = total candidate bytes hashed, so the
-        # UI never freezes at 20% on multi-gigabyte files.
-        target_serials_up = {str(s).upper() for s in target_serials} if target_serials else None
-        skip_serials: Set[str] = set()
-        if not ignore_skip_flag:
+        if not verify_sha:
+            # Fast cached-only mode (used on startup): skip all disk reads and
+            # SHA-256 hashing so findings restore instantaneously from SQLite.
+            for group in candidate_groups:
+                if any(not f.full_sha256 for f in group):
+                    unverified.append(
+                        UnverifiedCluster(
+                            size=group[0].size,
+                            quick_hash=group[0].quick_hash,
+                            files=list(group),
+                            reason="full_sha256_verification_required",
+                        )
+                    )
+            findings.unverified_clusters = unverified
+        else:
+            online = online_drives if online_drives is not None else drive_identity.list_drives()
+            online_map = {d.volume_serial.upper(): d for d in online}
+
+            def resolve_path(f: IndexedFile) -> Optional[str]:
+                if f.full_path and os.path.exists(win_long_path(f.full_path)):
+                    return f.full_path
+                drive = online_map.get(f.volume_serial.upper())
+                if drive is not None:
+                    stored_drive, tail = os.path.splitdrive(f.full_path or "")
+                    if tail:
+                        cand = os.path.join(drive.mount_point, tail.lstrip("\\/"))
+                        if os.path.exists(win_long_path(cand)):
+                            return cand
+                    cand = os.path.join(drive.mount_point, *[p for p in f.rel_path.split("/") if p])
+                    if os.path.exists(win_long_path(cand)):
+                        return cand
+                d = drives_by_serial.get(f.volume_serial.upper())
+                if d and d.get("root_path"):
+                    cand = os.path.join(d["root_path"], *[p for p in f.rel_path.split("/") if p])
+                    if os.path.exists(win_long_path(cand)):
+                        return cand
+                return None
+
+            # Step 2: full SHA-256 verification for quick-hash candidates.
+            # Byte-weighted progress: percentage = total candidate bytes hashed, so the
+            # UI never freezes at 20% on multi-gigabyte files.
+            target_serials_up = {str(s).upper() for s in target_serials} if target_serials else None
+            skip_serials: Set[str] = set()
+            if not ignore_skip_flag:
+                for d in drives:
+                    if int(d.get("skip_auto_sha") or 0) == 1:
+                        skip_serials.add(str(d["volume_serial"]).upper())
+
+            def group_matches_target(group: List[IndexedFile]) -> bool:
+                if target_serials_up is None:
+                    return True
+                return any(str(f.volume_serial).upper() in target_serials_up for f in group)
+
+            hash_needed: List[IndexedFile] = []
+            for group in candidate_groups:
+                if target_serials_up is not None and not group_matches_target(group):
+                    continue
+                for f in group:
+                    if f.full_sha256:
+                        continue
+                    if str(f.volume_serial).upper() in skip_serials:
+                        continue
+                    if resolve_path(f):
+                        hash_needed.append(f)
+            total_candidate_bytes = sum(int(f.size or 0) for f in hash_needed)
+            total_candidates = len(hash_needed)
+
+            # Adaptive SHA stage budget proportional to candidate bytes + drive type.
+            agg_used = 0
+            any_fixed = False
             for d in drives:
-                if int(d.get("skip_auto_sha") or 0) == 1:
-                    skip_serials.add(str(d["volume_serial"]).upper())
+                tb = int(d.get("total_bytes") or 0)
+                fb = int(d.get("free_bytes") or 0)
+                agg_used += max(0, tb - fb)
+                if str(d.get("drive_type") or "").lower() == "fixed":
+                    any_fixed = True
+            stage_timeouts = compute_adaptive_timeouts(
+                {"drive_type": "fixed" if any_fixed else "removable", "total_bytes": 0, "used_bytes": agg_used},
+                used_bytes=agg_used,
+                candidate_sha_bytes=total_candidate_bytes,
+            )
+            sha_stage_max_sec = float(stage_timeouts["sha_stage_max_sec"])
+            stage_t0 = time.time()
+            sha_deadline = stage_t0 + sha_stage_max_sec
+            hashed_bytes = 0
+            timed_out = False
+            timeout_serials: Set[str] = set()
 
-        def group_matches_target(group: List[IndexedFile]) -> bool:
-            if target_serials_up is None:
-                return True
-            return any(str(f.volume_serial).upper() in target_serials_up for f in group)
+            def drive_type_for(volume_serial: str) -> str:
+                conn = online_map.get((volume_serial or "").upper())
+                if conn is not None:
+                    return conn.drive_type or "removable"
+                cat = drives_by_serial.get((volume_serial or "").upper()) or {}
+                return str(cat.get("drive_type") or "removable")
 
-        hash_needed: List[IndexedFile] = []
-        for group in candidate_groups:
-            if target_serials_up is not None and not group_matches_target(group):
-                continue
-            for f in group:
-                if f.full_sha256:
-                    continue
-                if str(f.volume_serial).upper() in skip_serials:
-                    continue
-                if resolve_path(f):
-                    hash_needed.append(f)
-        total_candidate_bytes = sum(int(f.size or 0) for f in hash_needed)
-        total_candidates = len(hash_needed)
+            def progress_bytes(n: int) -> None:
+                nonlocal hashed_bytes
+                hashed_bytes += n
 
-        # Adaptive SHA stage budget proportional to candidate bytes + drive type.
-        agg_used = 0
-        any_fixed = False
-        for d in drives:
-            tb = int(d.get("total_bytes") or 0)
-            fb = int(d.get("free_bytes") or 0)
-            agg_used += max(0, tb - fb)
-            if str(d.get("drive_type") or "").lower() == "fixed":
-                any_fixed = True
-        stage_timeouts = compute_adaptive_timeouts(
-            {"drive_type": "fixed" if any_fixed else "removable", "total_bytes": 0, "used_bytes": agg_used},
-            used_bytes=agg_used,
-            candidate_sha_bytes=total_candidate_bytes,
-        )
-        sha_stage_max_sec = float(stage_timeouts["sha_stage_max_sec"])
-        stage_t0 = time.time()
-        sha_deadline = stage_t0 + sha_stage_max_sec
-        hashed_bytes = 0
-        timed_out = False
-        timeout_serials: Set[str] = set()
+            def opt_out_cancelled(current_serial: Optional[str] = None) -> None:
+                # Opt out affected drives so future scans do not restart SHA-256
+                # verification on them (target drives, or drives with remaining
+                # unverified candidates when no target is scoped).
+                mark_serials = set(target_serials_up or [])
+                if current_serial:
+                    mark_serials.add(str(current_serial).upper())
+                for g in candidate_groups:
+                    for gf in g:
+                        if not gf.full_sha256:
+                            mark_serials.add(str(gf.volume_serial).upper())
+                for s in mark_serials:
+                    try:
+                        self.catalog.set_drive_skip_auto_sha(s, True)
+                    except Exception:
+                        pass
 
-        def drive_type_for(volume_serial: str) -> str:
-            conn = online_map.get((volume_serial or "").upper())
-            if conn is not None:
-                return conn.drive_type or "removable"
-            cat = drives_by_serial.get((volume_serial or "").upper()) or {}
-            return str(cat.get("drive_type") or "removable")
-
-        def progress_bytes(n: int) -> None:
-            nonlocal hashed_bytes
-            hashed_bytes += n
-
-        def opt_out_cancelled(current_serial: Optional[str] = None) -> None:
-            # Opt out affected drives so future scans do not restart SHA-256
-            # verification on them (target drives, or drives with remaining
-            # unverified candidates when no target is scoped).
-            mark_serials = set(target_serials_up or [])
-            if current_serial:
-                mark_serials.add(str(current_serial).upper())
-            for g in candidate_groups:
-                for gf in g:
-                    if not gf.full_sha256:
-                        mark_serials.add(str(gf.volume_serial).upper())
-            for s in mark_serials:
-                try:
-                    self.catalog.set_drive_skip_auto_sha(s, True)
-                except Exception:
-                    pass
-
-        done = 0
-        paused = False
-        for group in candidate_groups:
-            if paused:
-                break
-            group_unverified: List[IndexedFile] = []
-            group_timeout = False
-            # Target-scoped verification: only groups touching target_serials are verified;
-            # others are kept cleanly in unverified clusters (never quarantined).
-            if target_serials_up is not None and not group_matches_target(group):
-                unverified.append(
-                    UnverifiedCluster(
-                        size=group[0].size,
-                        quick_hash=group[0].quick_hash,
-                        files=list(group),
-                        reason="out_of_scope_target",
-                    )
-                )
-                continue
-            for f in group:
-                if pause_event is not None and pause_event.is_set():
-                    paused = True
+            done = 0
+            paused = False
+            for group in candidate_groups:
+                if paused:
                     break
-                if cancel_event is not None and cancel_event.is_set():
-                    # Auto-mark cancelled drives so future scans do not restart
-                    # SHA-256 verification on them.
-                    opt_out_cancelled(str(f.volume_serial))
-                    return findings
-                if timed_out or time.time() > sha_deadline:
-                    timed_out = True
-                    group_timeout = True
-                    break
-                if f.full_sha256:
-                    continue
-                # Per-drive opt-out: leave skip_auto_sha drives unverified.
-                if not ignore_skip_flag and str(f.volume_serial).upper() in skip_serials:
-                    group_unverified.append(f)
-                    continue
-                done += 1
-                path = resolve_path(f)
-                if not path:
-                    group_unverified.append(f)
-                    continue
-                try:
-                    sha = compute_full_sha256(
-                        path,
-                        cancel_event=cancel_event,
-                        stall_timeout_sec=None,
-                        drive_type=drive_type_for(f.volume_serial),
-                        progress_bytes_cb=progress_bytes,
+                group_unverified: List[IndexedFile] = []
+                group_timeout = False
+                # Target-scoped verification: only groups touching target_serials are verified;
+                # others are kept cleanly in unverified clusters (never quarantined).
+                if target_serials_up is not None and not group_matches_target(group):
+                    unverified.append(
+                        UnverifiedCluster(
+                            size=group[0].size,
+                            quick_hash=group[0].quick_hash,
+                            files=list(group),
+                            reason="out_of_scope_target",
+                        )
                     )
-                    if sha is None:
-                        # Cancelled mid-hash: opt out the affected drive(s).
+                    continue
+                for f in group:
+                    if pause_event is not None and pause_event.is_set():
+                        paused = True
+                        break
+                    if cancel_event is not None and cancel_event.is_set():
+                        # Auto-mark cancelled drives so future scans do not restart
+                        # SHA-256 verification on them.
                         opt_out_cancelled(str(f.volume_serial))
                         return findings
-                    f.full_sha256 = sha
-                    self.catalog.update_full_sha256(f.file_id or 0, sha)
-                except FileStallTimeoutError as exc:
-                    findings.errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
-                    timeout_serials.add(f.volume_serial.upper())
-                    group_unverified.append(f)
-                    continue
-                except Exception as exc:
-                    findings.errors.append(f"SHA-256 verification failed for {f.full_path}: {exc}")
-                    group_unverified.append(f)
-                    continue
-                if progress_cb and (done == 1 or done % 8 == 0 or done == total_candidates):
-                    pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
-                    detail = f"{done:,} / {total_candidates:,} · {f.name}"
-                    progress_cb("Verifying full SHA-256", min(80.0, pct), detail)
+                    if timed_out or time.time() > sha_deadline:
+                        timed_out = True
+                        group_timeout = True
+                        break
+                    if f.full_sha256:
+                        continue
+                    # Per-drive opt-out: leave skip_auto_sha drives unverified.
+                    if not ignore_skip_flag and str(f.volume_serial).upper() in skip_serials:
+                        group_unverified.append(f)
+                        continue
+                    done += 1
+                    path = resolve_path(f)
+                    if not path:
+                        group_unverified.append(f)
+                        continue
+                    try:
+                        sha = compute_full_sha256(
+                            path,
+                            cancel_event=cancel_event,
+                            stall_timeout_sec=None,
+                            drive_type=drive_type_for(f.volume_serial),
+                            progress_bytes_cb=progress_bytes,
+                        )
+                        if sha is None:
+                            # Cancelled mid-hash: opt out the affected drive(s).
+                            opt_out_cancelled(str(f.volume_serial))
+                            return findings
+                        f.full_sha256 = sha
+                        self.catalog.update_full_sha256(f.file_id or 0, sha)
+                    except FileStallTimeoutError as exc:
+                        findings.errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
+                        timeout_serials.add(f.volume_serial.upper())
+                        group_unverified.append(f)
+                        continue
+                    except Exception as exc:
+                        findings.errors.append(f"SHA-256 verification failed for {f.full_path}: {exc}")
+                        group_unverified.append(f)
+                        continue
+                    if progress_cb and (done == 1 or done % 8 == 0 or done == total_candidates):
+                        pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                        detail = f"{done:,} / {total_candidates:,} · {f.name}"
+                        progress_cb("Verifying full SHA-256", min(80.0, pct), detail)
 
-            if timed_out and group_timeout:
-                for f in group:
-                    timeout_serials.add(f.volume_serial.upper())
+                if timed_out and group_timeout:
+                    for f in group:
+                        timeout_serials.add(f.volume_serial.upper())
 
-            if group_unverified:
-                unverified.append(
-                    UnverifiedCluster(
-                        size=group[0].size,
-                        quick_hash=group[0].quick_hash,
-                        files=list(group),
-                        reason="adaptive_timeout_reached" if group_timeout else "full_sha256_verification_required",
+                if group_unverified:
+                    unverified.append(
+                        UnverifiedCluster(
+                            size=group[0].size,
+                            quick_hash=group[0].quick_hash,
+                            files=list(group),
+                            reason="adaptive_timeout_reached" if group_timeout else "full_sha256_verification_required",
+                        )
                     )
+
+            if paused:
+                findings.is_paused = True
+                findings.verified_candidates = done
+                findings.total_candidates = total_candidates
+
+            findings.unverified_clusters = unverified
+
+            if timed_out:
+                findings._timed_out = True
+                findings.errors.append(
+                    "Adaptive SHA-256 stage timeout reached: remaining duplicate groups left unverified "
+                    "(kept in unverified clusters, never quarantined). Rescan to complete verification."
                 )
-
-        if paused:
-            findings.is_paused = True
-            findings.verified_candidates = done
-            findings.total_candidates = total_candidates
-
-        findings.unverified_clusters = unverified
-
-        if timed_out:
-            findings._timed_out = True
-            findings.errors.append(
-                "Adaptive SHA-256 stage timeout reached: remaining duplicate groups left unverified "
-                "(kept in unverified clusters, never quarantined). Rescan to complete verification."
-            )
-            for serial in sorted(timeout_serials):
-                try:
-                    self.catalog.append_scan_error(
-                        serial,
-                        f"Adaptive SHA-256 stage timeout ({stage_timeouts['sha_stage_max_fmt']}): remaining "
-                        "duplicate groups left unverified, never quarantined.",
-                    )
-                except Exception:
-                    pass
+                for serial in sorted(timeout_serials):
+                    try:
+                        self.catalog.append_scan_error(
+                            serial,
+                            f"Adaptive SHA-256 stage timeout ({stage_timeouts['sha_stage_max_fmt']}): remaining "
+                            "duplicate groups left unverified, never quarantined.",
+                        )
+                    except Exception:
+                        pass
 
         # Step 3: exact duplicate clusters by verified full SHA-256.
         sha_groups: Dict[str, List[IndexedFile]] = defaultdict(list)

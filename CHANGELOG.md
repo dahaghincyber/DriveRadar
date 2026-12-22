@@ -3,6 +3,16 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.4.1] - 2026-12-22
+
+### Fixed
+- **Startup Freeze With Large Existing Catalogs:** Added `verify_sha: bool = True` to `RadarEngine.analyze_fleet()` in `radar_core/radar_engine.py`. When `verify_sha=False`, Step 2 disk reads and full SHA-256 hashing (plus `os.path.exists` probes and live drive enumeration) are skipped completely, restoring cached `full_sha256` duplicate clusters, unverified quick-hash candidates, collect-folder unique assets, suspected trim/camera collisions, and single-copy folders directly from SQLite in milliseconds.
+- **Non-Blocking `AppController.__init__()`:** Updated `AppController.__init__()` and `_analyze_now()` in `DriveRadar.py` to call `analyze_fleet(..., verify_sha=False)` on startup so the local HTTP server and desktop window open immediately even with huge indexed drives (~980,000+ files). Full SHA-256 disk hashing runs only in background worker threads (`start_analyze()`, `start_verify_sha()`, or post-scan background job).
+- **Tests:** Added `tests/test_startup_no_sha.py` verifying `AppController.__init__()` restores cached findings quickly with zero SHA-256 disk reads while default `analyze_fleet(verify_sha=True)` continues to verify candidates.
+
+### Changed
+- Version bumped to `v3.4.1`.
+
 ## [3.4.0] - 2026-12-21
 
 ### Added

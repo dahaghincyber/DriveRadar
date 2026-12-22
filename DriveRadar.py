@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.4.0 - Entry Point.
+"""DriveRadar v3.4.1 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.4.0"
+APP_VERSION = "3.4.1"
 
 
 def _code_dir() -> str:
@@ -225,11 +225,12 @@ class AppController:
 
         self._load_settings()
 
-        # Auto-restore radar findings from the existing catalog on startup so
-        # reopening the app shows the previous analysis without a manual click.
+        # Auto-restore radar findings from the existing catalog on startup using
+        # cached SQLite data only (verify_sha=False) so reopening never blocks
+        # on disk reads or full SHA-256 hashing.
         try:
             if self.catalog.list_drives():
-                self._analyze_now()
+                self._analyze_now(verify_sha=False)
         except Exception:
             self.findings = None
 
@@ -915,13 +916,21 @@ class AppController:
         self._run_scan_wrapper(serial, lambda: self._scan_job(serial, scan_path, drive_info, used_bytes, display_name))
 
     # -- scanning & analysis ---------------------------------------------
-    def _analyze_now(self, progress_cb=None, target_serials=None, ignore_skip_flag=False) -> RadarFindings:
+    def _analyze_now(
+        self,
+        progress_cb=None,
+        target_serials=None,
+        ignore_skip_flag=False,
+        verify_sha: bool = True,
+    ) -> RadarFindings:
         threshold_gb = float(self.settings.get("large_folder_gb", 50.0))
         threshold_bytes = int(threshold_gb * (1024 ** 3))
-        try:
-            live = drive_identity.list_drives()
-        except Exception:
-            live = []
+        live = []
+        if verify_sha:
+            try:
+                live = drive_identity.list_drives()
+            except Exception:
+                live = []
         findings = self.engine.analyze_fleet(
             online_drives=live,
             large_folder_threshold=threshold_bytes,
@@ -930,6 +939,7 @@ class AppController:
             progress_cb=progress_cb,
             target_serials=target_serials,
             ignore_skip_flag=ignore_skip_flag,
+            verify_sha=verify_sha,
         )
         self.findings = findings
         return findings
