@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.4.1</title>
+  <title>DriveRadar v3.4.2</title>
   <script>
     (function () {
       try {
@@ -40,7 +40,7 @@
           </svg>
         </span>
         <span class="brand-name">DriveRadar</span>
-        <span class="brand-ver num-ltr">v3.4.1</span>
+        <span class="brand-ver num-ltr">v3.4.2</span>
       </div>
 
       <div class="sidebar-scroll">
@@ -384,7 +384,7 @@
         <section id="aiSection" class="section" hidden>
           <div class="ai-grid">
             <div class="panel">
-              <h2><span class="step-badge">1</span> <span data-i18n="aiExportTitle">ساخت گزارش برای هوش مصنوعی</span></h2>
+              <h2><span class="step-badge num-ltr">1</span> <span data-i18n="aiExportTitle">ساخت گزارش برای هوش مصنوعی</span></h2>
               <p class="panel-desc" data-i18n="aiExportDesc">گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.</p>
               <div class="row wrap">
                 <button type="button" class="btn accent" id="exportBriefBtn">
@@ -418,7 +418,7 @@
               </details>
             </div>
             <div class="panel">
-              <h2><span class="step-badge">2</span> <span data-i18n="aiImportTitle">ورود نقشه اقدام (JSON)</span></h2>
+              <h2><span class="step-badge num-ltr">2</span> <span data-i18n="aiImportTitle">ورود نقشه اقدام (JSON)</span></h2>
               <p class="panel-desc" data-i18n="aiImportDesc">پاسخ LLM شامل بلوک JSON نقشه اقدام DriveRadar را جای‌گذاری کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.</p>
               <div class="row wrap">
                 <input type="file" id="planFileInput" accept=".json,.txt" hidden>
@@ -468,7 +468,7 @@
       </main>
 
       <footer class="footer">
-        <span class="num-ltr">DriveRadar v3.4.1</span>
+        <span class="num-ltr">DriveRadar v3.4.2</span>
         <span aria-hidden="true">·</span>
         <span data-i18n="footerTagline">رادار آرشیو ویندوزی محلی · مجوز MIT · بدون نیاز به نصب ابزار جانبی</span>
       </footer>
@@ -615,7 +615,7 @@
           </div>
         </div>
         <div class="field">
-          <span data-i18n="theme">موضوع</span>
+          <span data-i18n="theme">پوسته</span>
           <div class="seg" id="settingsThemeSeg">
             <button type="button" data-theme="dark" data-i18n="themeDark">تیره</button>
             <button type="button" data-theme="light" data-i18n="themeLight">روشن</button>
@@ -659,7 +659,7 @@
   <div class="modal-backdrop" id="registerModal" hidden>
     <div class="modal">
       <div class="modal-head">
-        <h2 data-i18n="registerDrive">ثبت نام هارد آفلاین</h2>
+        <h2 id="registerModalTitle" data-i18n="registerDrive">ثبت نام هارد آفلاین</h2>
         <button type="button" class="close-btn" data-close-modal="registerModal" aria-label="Close">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
@@ -718,7 +718,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="hint" data-i18n="scanHistoryHint">تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.</p>
+        <p class="hint" data-i18n="scanHistoryHint">تاریخچه اسکن‌ها، مدت‌ها، سرعت‌ها (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.</p>
         <div class="table-wrap">
           <table class="history-table">
             <thead>
@@ -756,6 +756,10 @@
       </div>
       <div class="modal-body">
         <div id="mapModalInfo" class="meta-line"></div>
+        <div id="mapTruncateBar" class="map-truncate-bar" hidden>
+          <span id="mapTruncateText"></span>
+          <button type="button" class="btn ghost small" id="mapShowFullBtn"></button>
+        </div>
         <pre id="mapModalBody" class="code-box tree-box"></pre>
         <div class="row wrap" id="mapModalActions" style="margin-top:6px">
           <button type="button" class="btn ghost small" id="mapRevealBtn">
@@ -796,7 +800,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.4.1</span></p>
+        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.4.2</span></p>
         <p data-i18n="aboutP1">رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.</li>

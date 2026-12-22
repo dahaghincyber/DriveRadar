@@ -3,6 +3,19 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.4.2] - 2026-12-22
+
+### Fixed
+- **Automatic Tree Map `.txt` Persistence & SQLite Variable Limit (>32,766 Files):** Replaced the `DELETE ... WHERE rel_path NOT IN (?, ...)` cleanup query in `radar_core/radar_engine.py` with a set-diff `executemany` delete so large drives (>32,766 files) finish cleanly instead of aborting before writing `maps/Map_*.txt`. `index_drive()` now writes the `utf-8-sig` tree map file atomically right after folder discovery (before file hashing starts) and again on completion; `AppController` also syncs missing map files on startup, when opening the Tree Maps folder, when switching calendar (`shamsi`/`gregorian`), and when renaming a drive (removing the old serial duplicate).
+- **Stale `in_progress` Recovery & Per-Drive Resume:** Added `recover_stale_in_progress_drives()` on startup to promote 100%-indexed drives to `complete` and mark interrupted drives as `incomplete`. Fixed per-drive Resume from drive cards, kept explicit subfolder paths in `_resolve_drive()`, prevented Pause during `analyze`/`verify_sha` from prematurely draining the next queued item, and protected `current_job` when `start_analyze()` is rejected while busy.
+- **SQLite Performance & Orchestrator Fixes:** Scoped `update_full_sha256()` counter updates to the single modified `volume_serial`, sped up `get_files()` using tuple fetches, and replaced the `IN (...)` query in `orchestrator._batch_result()` with a SQL `JOIN`. Fixed Windows Explorer `/select,` quoting for paths with spaces, guarded `print` under windowless `EXE`/`pythonw`, and avoided premature shutdown when Edge/Chrome hands off to an existing process.
+- **UI, RTL & Large-Catalog Responsiveness:** Added `incomplete` and `queued` card states with `Restart from Scratch` menu action, 100-item pagination across all Findings tabs, 3,000-line instant preview for huge tree maps (with `Show Full Map` button and full-map Copy/Save), live SHA-256 progress updates, Explorer reveal buttons on Single-Copy Risk and Unverified tabs, non-scan job titles/elapsed timers in the Activity popover, dynamic Rename modal title, `Enter` submit shortcuts, localized reasons/errors, Persian copy fixes (`پوسته`, `سرعت‌ها`, etc.), light-mode tab counter contrast, RTL `align-self: flex-start` alignment for `.summary-metric-val`/`.shade-metric-val`, `.path-row` vertical centering, and `.ai-grid` `minmax(0, ...)` / `.code-box` `max-width: 100%` fix so opening the AI Brief preview never pushes the Plan JSON panel off-screen.
+- **Localized Real README Screenshots:** Replaced the outdated `v3.3.0` placeholder SVGs (whose `rx="9999"` progress bars rendered as stretched ellipses in SVG viewers) with real high-DPI screenshots of the live `v3.4.2` UI — Persian RTL (`Vazirmatn`) screenshots in `README.md` (`docs/screenshots/fa/*.png`) and English LTR screenshots in `README.en.md` (`docs/screenshots/en/*.png`).
+- **Tests:** Added `tests/test_tree_map_and_audit_fixes.py` covering immediate tree map writes, >32,766-file pruning, stale `in_progress` recovery, calendar re-rendering, subfolder preservation, and busy-job isolation; stabilized queue race tests in `tests/test_scan_queue_eta.py`.
+
+### Changed
+- Version bumped to `v3.4.2`.
+
 ## [3.4.1] - 2026-12-22
 
 ### Fixed

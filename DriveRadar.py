@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.4.1 - Entry Point.
+"""DriveRadar v3.4.2 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -45,7 +45,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.4.1"
+APP_VERSION = "3.4.2"
 
 
 def _code_dir() -> str:
@@ -216,6 +216,7 @@ class AppController:
         self.scanning_serials: set = set()
         self.pause_event = threading.Event()
         self.current_job: Dict[str, Any] = {}
+        self.job_started_at: Optional[float] = None
         self._pending_analyze_serials: set = set()
 
         # Sequential scan queue (persisted in SQLite settings under "scan_queue").
@@ -224,6 +225,17 @@ class AppController:
         self._next_queue_id = 1
 
         self._load_settings()
+
+        # Heal drives left in scan_state='in_progress' by an earlier crash/cancel,
+        # and ensure every mapped drive in SQLite already has its .txt file in maps/.
+        try:
+            self.catalog.recover_stale_in_progress_drives()
+        except Exception:
+            pass
+        try:
+            self.sync_drive_map_files(force=False)
+        except Exception:
+            pass
 
         # Auto-restore radar findings from the existing catalog on startup using
         # cached SQLite data only (verify_sha=False) so reopening never blocks
@@ -329,7 +341,7 @@ class AppController:
         cp = self._checkpoint_for_serial(serial)
         if not cp:
             return job
-        if cp["scan_state"] == "paused" or job.get("percent") is None:
+        if cp["scan_state"] in ("paused", "incomplete") or job.get("percent") is None:
             synced = dict(job)
             synced["percent"] = cp["percent"]
             if cp["completed_files"] is not None:
@@ -385,19 +397,45 @@ class AppController:
         # scan_queue stays intact in SQLite (it is persisted on every mutation).
         return {"ok": True, "paused": True, "paused_job": paused_job}
 
-    def resume(self) -> Dict[str, Any]:
-        """Clear ``paused_job`` and resume the exact interrupted job."""
+    def resume(self, volume_serial: Optional[str] = None) -> Dict[str, Any]:
+        """Clear ``paused_job`` and resume the interrupted job (or a specific drive)."""
+        target_serial = (volume_serial or "").strip().upper()
+        # If a pause was just requested and the worker is finishing its final
+        # microsecond of teardown, wait briefly so an immediate Resume click succeeds.
+        if self.busy and self.pause_event.is_set():
+            deadline = time.time() + 2.0
+            while self.busy and time.time() < deadline:
+                time.sleep(0.01)
         with self.lock:
-            job = dict(self._paused_job or {})
-            self._persist_paused_job(None)
             busy = self.busy
+            if busy:
+                return {"ok": False, "error": "Another operation is already running.", "resumed": False}
+            saved = dict(self._paused_job or {})
+            if target_serial:
+                saved_serial = str(saved.get("volume_serial") or "").strip().upper()
+                if saved and saved_serial == target_serial:
+                    job = saved
+                    self._persist_paused_job(None)
+                else:
+                    cat = self.catalog.get_drive(target_serial)
+                    if not cat:
+                        return {"ok": True, "resumed": False}
+                    job = {
+                        "job_type": "scan",
+                        "volume_serial": target_serial,
+                        "display_name": self._resolve_display_name(target_serial),
+                        "path": cat.get("root_path") or "",
+                    }
+            else:
+                job = saved
+                self._persist_paused_job(None)
         if not job:
             return {"ok": True, "resumed": False}
-        if busy:
-            return {"ok": False, "error": "Another operation is already running.", "resumed": False}
         job_type = str(job.get("job_type", "scan"))
         if job_type == "analyze":
             self.start_analyze()
+        elif job_type == "verify_sha":
+            self.start_verify_sha(str(job.get("volume_serial") or ""))
         else:
             self.start_scan(
                 path=job.get("path") or None,
@@ -408,12 +446,22 @@ class AppController:
 
     def discard_paused(self, clear_queue: bool = False) -> Dict[str, Any]:
         """Drop the saved ``paused_job`` (optionally also the scan queue)."""
+        discarded_serial = ""
         with self.lock:
             had = self._paused_job is not None
+            if isinstance(self._paused_job, dict):
+                discarded_serial = str(self._paused_job.get("volume_serial") or "").strip().upper()
             self._persist_paused_job(None)
             if clear_queue:
                 self.scan_queue.clear()
                 self._persist_scan_queue()
+        if discarded_serial:
+            try:
+                cat = self.catalog.get_drive(discarded_serial)
+                if cat and cat.get("scan_state") == "paused":
+                    self.catalog.set_drive_scan_state(discarded_serial, "incomplete")
+            except Exception:
+                pass
         return {"ok": True, "discarded": had, "clear_queue": bool(clear_queue)}
 
     def prepare_shutdown(self) -> None:
@@ -442,10 +490,13 @@ class AppController:
         }
 
     def update_settings(self, data: Dict[str, Any]) -> Dict:
+        calendar_changed = False
         if "language" in data and data["language"] in ("fa", "en"):
             self.settings["language"] = data["language"]
             self.catalog.set_setting("language", data["language"])
         if "calendar" in data and data["calendar"] in ("shamsi", "gregorian"):
+            if self.settings.get("calendar") != data["calendar"]:
+                calendar_changed = True
             self.settings["calendar"] = data["calendar"]
             self.catalog.set_setting("calendar", data["calendar"])
         if "large_folder_gb" in data:
@@ -475,6 +526,11 @@ class AppController:
                 self.catalog.set_setting("font_size_px", str(val))
             except (TypeError, ValueError) as exc:
                 raise ValueError("font_size_px must be a number between 12 and 18") from exc
+        if calendar_changed:
+            try:
+                self.sync_drive_map_files(force=True)
+            except Exception:
+                pass
         return self.get_settings()
 
     # -- background job handling -----------------------------------------
@@ -505,6 +561,13 @@ class AppController:
             base["paused_job"] = self._sync_paused_job_from_checkpoint(paused_job)
 
         now = time.time()
+        with self.lock:
+            cur_job = dict(self.current_job or {})
+            j_started = self.job_started_at
+        base["current_job"] = cur_job if busy_now else None
+        base["job_elapsed_sec"] = (
+            round(max(0.0, now - float(j_started)), 1) if (busy_now and j_started) else None
+        )
         active_remaining_sec: Optional[float] = None
         active_scan: Optional[Dict[str, Any]] = None
         with self.lock:
@@ -585,7 +648,7 @@ class AppController:
         base["queue_total_remaining_sec"] = round(queue_remaining_sec, 1)
         return base
 
-    def _run_bg(self, fn, action_name: str = ""):
+    def _run_bg(self, fn, action_name: str = "", current_job: Optional[Dict[str, Any]] = None):
         with self.lock:
             if self.busy:
                 raise RuntimeError("Another operation is already running.")
@@ -596,6 +659,8 @@ class AppController:
             self.percent = 0.0
             self.stage = "Preparing..."
             self.detail = ""
+            self.current_job = dict(current_job or {"job_type": action_name or "job"})
+            self.job_started_at = time.time()
             self.cancel_event.clear()
             self.pause_event.clear()
 
@@ -608,7 +673,13 @@ class AppController:
                 with self.lock:
                     self.last_error = str(exc)
             finally:
-                self._process_scan_queue(release_if_empty=True)
+                if self.pause_event.is_set():
+                    with self.lock:
+                        self.busy = False
+                        self.current_job = {}
+                        self.job_started_at = None
+                else:
+                    self._process_scan_queue(release_if_empty=True)
 
         threading.Thread(target=wrapper, daemon=True).start()
 
@@ -640,7 +711,8 @@ class AppController:
         for d in live:
             if d.volume_serial.upper() == serial:
                 drive_info = d
-                scan_path = d.mount_point
+                if not scan_path:
+                    scan_path = d.mount_point
                 break
         if scan_path is None:
             cat = self.catalog.get_drive(serial)
@@ -714,6 +786,12 @@ class AppController:
                 file_count=int(res.get("file_count", 0)),
                 total_indexed_bytes=int(res.get("total_bytes", 0)),
             )
+            # Save the .txt tree map file immediately after indexing + fleet registration,
+            # BEFORE SHA-256 verification (_analyze_now) runs!
+            try:
+                self.save_drive_map_file(serial, calendar=calendar)
+            except Exception:
+                pass
             duration = float(res.get("elapsed_sec", 0.0) or 0.0)
             fc = int(res.get("file_count", 0))
             tib = int(res.get("total_bytes", 0))
@@ -789,11 +867,12 @@ class AppController:
         with self.lock:
             if not release_if_empty and self.busy:
                 return
-            if not self.scan_queue:
-                if release_if_empty:
-                    self.busy = False
-                    self.current_job = None
-                return
+                if not self.scan_queue:
+                    if release_if_empty:
+                        self.busy = False
+                        self.current_job = {}
+                        self.job_started_at = None
+                    return
             # Hold busy=True across queue pop + persist so waiters never observe
             # busy=False with an empty queue before the next job starts.
             self.busy = True
@@ -813,7 +892,8 @@ class AppController:
             if target is None:
                 self._persist_scan_queue()
                 self.busy = False
-                self.current_job = None
+                self.current_job = {}
+                self.job_started_at = None
                 return
             self.scan_queue.pop(0)
             self._persist_scan_queue()
@@ -827,13 +907,17 @@ class AppController:
                 self.percent = 0.0
                 self.stage = "Verifying SHA-256..."
                 self.detail = ""
+                self.cancel_event.clear()
+                self.pause_event.clear()
+                now_started = time.time()
+                self.job_started_at = now_started
                 self.active_scan = {
                     "id": target.get("id"),
                     "volume_serial": serial,
                     "display_name": v_name,
                     "letter": target.get("letter", ""),
                     "path": target.get("path", ""),
-                    "started_at": time.time(),
+                    "started_at": now_started,
                     "initial_eta_sec": 60.0,
                     "adaptive_max_sec": 3600.0,
                     "status": "scanning",
@@ -851,10 +935,15 @@ class AppController:
                             target_serials={serial}, ignore_skip_flag=True, progress_cb=self.set_progress
                         )
                     finally:
+                        was_paused = self.pause_event.is_set()
                         with self.lock:
                             self.active_scan = None
-                            self.current_job = None
-                        self._process_scan_queue(release_if_empty=True)
+                            self.current_job = {}
+                            self.job_started_at = None
+                            if was_paused:
+                                self.busy = False
+                        if not was_paused:
+                            self._process_scan_queue(release_if_empty=True)
 
                 threading.Thread(target=run_verify, daemon=True).start()
                 return
@@ -878,8 +967,10 @@ class AppController:
                 "path": target.get("path", ""),
                 "id": target.get("id"),
             }
+            now_started = time.time()
+            self.job_started_at = now_started
             self.active_scan["status"] = "scanning"
-            self.active_scan["started_at"] = time.time()
+            self.active_scan["started_at"] = now_started
             path = target.get("path") or ""
 
         try:
@@ -1000,13 +1091,18 @@ class AppController:
             self.detail = ""
             self.cancel_event.clear()
             self.pause_event.clear()
+            now_started = time.time()
+            self.job_started_at = now_started
+            if not resume and isinstance(self._paused_job, dict):
+                if str(self._paused_job.get("volume_serial") or "").upper() == serial:
+                    self._persist_paused_job(None)
             self.active_scan = {
                 "id": self._next_queue_id,
                 "volume_serial": serial,
                 "display_name": display_name,
                 "letter": drive_info.letter,
                 "path": scan_path,
-                "started_at": time.time(),
+                "started_at": now_started,
                 "initial_eta_sec": estimate["estimated_sec"],
                 "estimated_fmt": estimate["estimated_fmt"],
                 "eta_source": estimate["source"],
@@ -1028,14 +1124,15 @@ class AppController:
         return {"ok": True, "volume_serial": serial, "path": scan_path, "queued": False}
 
     def start_analyze(self):
-        with self.lock:
-            self.current_job = {"job_type": "analyze", "display_name": "Analyze Fleet"}
-
         def job():
             findings = self._analyze_now(progress_cb=self.set_progress)
             return {"stats": findings.to_dict()["stats"]}
 
-        self._run_bg(job, action_name="analyze")
+        self._run_bg(
+            job,
+            action_name="analyze",
+            current_job={"job_type": "analyze", "display_name": "Analyze Fleet"},
+        )
 
     def start_verify_sha(self, volume_serial: str) -> Dict[str, Any]:
         """Verify full SHA-256 only for ``volume_serial`` without re-walking folders.
@@ -1049,6 +1146,7 @@ class AppController:
             return {"ok": False, "error": "volume_serial required", "queued": False}
         # Opt back in: clear the auto-SHA opt-out so verification runs.
         self.catalog.set_drive_skip_auto_sha(serial, False)
+        v_name = self._resolve_display_name(serial)
 
         def run_verify() -> Dict[str, Any]:
             findings = self._analyze_now(
@@ -1058,12 +1156,16 @@ class AppController:
 
         with self.lock:
             if self.busy:
+                self.scan_queue = [
+                    q for q in self.scan_queue
+                    if not (q.get("volume_serial") == serial and q.get("task_type") == "verify_sha")
+                ]
                 item = {
                     "id": self._next_queue_id,
                     "volume_serial": serial,
                     "task_type": "verify_sha",
-                    "display_name": "",
-                    "label": "",
+                    "display_name": v_name,
+                    "label": v_name,
                     "path": "",
                     "status": "queued",
                     "queued_at": time.time(),
@@ -1085,14 +1187,17 @@ class AppController:
             self.percent = 0.0
             self.stage = "Verifying SHA-256..."
             self.detail = ""
-            v_name = self._resolve_display_name(serial)
+            self.cancel_event.clear()
+            self.pause_event.clear()
+            now_started = time.time()
+            self.job_started_at = now_started
             self.active_scan = {
                 "id": self._next_queue_id,
                 "volume_serial": serial,
                 "display_name": v_name,
                 "letter": "",
                 "path": "",
-                "started_at": time.time(),
+                "started_at": now_started,
                 "initial_eta_sec": 60.0,
                 "adaptive_max_sec": 3600.0,
                 "status": "scanning",
@@ -1109,10 +1214,15 @@ class AppController:
             try:
                 run_verify()
             finally:
+                was_paused = self.pause_event.is_set()
                 with self.lock:
                     self.active_scan = None
-                    self.current_job = None
-                self._process_scan_queue(release_if_empty=True)
+                    self.current_job = {}
+                    self.job_started_at = None
+                    if was_paused:
+                        self.busy = False
+                if not was_paused:
+                    self._process_scan_queue(release_if_empty=True)
 
         threading.Thread(target=job, daemon=True).start()
         return {"ok": True, "queued": False, "volume_serial": serial}
@@ -1168,13 +1278,21 @@ class AppController:
                 batch_id, progress_cb=self.set_progress, cancel_event=self.cancel_event
             )
 
-        self._run_bg(job, action_name=f"batch:{batch_id}")
+        self._run_bg(
+            job,
+            action_name=f"batch:{batch_id}",
+            current_job={"job_type": "batch", "batch_id": batch_id, "display_name": f"Batch #{batch_id}"},
+        )
 
     def start_undo(self, manifest_path: str):
         def job():
             return self.orchestrator.undo_manifest(manifest_path, progress_cb=self.set_progress)
 
-        self._run_bg(job, action_name="undo")
+        self._run_bg(
+            job,
+            action_name="undo",
+            current_job={"job_type": "undo", "display_name": "Undo Quarantine"},
+        )
 
     def start_ffprobe(self):
         findings = self.require_findings()
@@ -1187,7 +1305,11 @@ class AppController:
             count = self.engine.enrich_collisions_with_ffprobe(findings)
             return {"probed": count, "collisions": findings.to_dict()["suspected_collisions"]}
 
-        self._run_bg(job, action_name="ffprobe")
+        self._run_bg(
+            job,
+            action_name="ffprobe",
+            current_job={"job_type": "ffprobe", "display_name": "FFprobe"},
+        )
 
     def start_export_csv(self, path: Optional[str] = None) -> Dict:
         findings = self.require_findings()
@@ -1204,25 +1326,43 @@ class AppController:
         return {"path": out}
 
     # -- live drive / queue payloads -------------------------------------
-    def save_drive_map_file(self, serial: str, calendar: str = "shamsi") -> str:
+    def save_drive_map_file(self, serial: str, calendar: Optional[str] = None) -> str:
         """Render a drive's ASCII tree map and persist it as a utf-8-sig .txt file.
 
         Returns the absolute path of the saved map file.
         """
         serial = (serial or "").strip().upper()
-        tree_text = self.engine.render_drive_map(serial, calendar=calendar) or ""
-        drive = self.catalog.get_drive(serial) or {}
-        label = (drive.get("label") or drive.get("root_path") or serial).strip()
-        safe_label = "".join(ch for ch in label if ch.isalnum() or ch in (" ", "-", "_")).strip() or "Drive"
-        safe_label = safe_label.replace(" ", "_")
-        serial_short = serial[:4] + "-" + serial[4:8] if len(serial) == 8 else serial
-        maps_dir = self.maps_dir
-        os.makedirs(maps_dir, exist_ok=True)
-        file_name = f"Map_{safe_label}_{serial_short}.txt"
-        file_path = os.path.join(maps_dir, file_name)
-        with open(file_path, "w", encoding="utf-8-sig", newline="") as f:
-            f.write(tree_text)
-        return file_path
+        cal = calendar or self.settings.get("calendar", "shamsi")
+        display_name = self._resolve_display_name(serial)
+        return self.engine.save_drive_map_file(serial, calendar=cal, display_name=display_name)
+
+    def sync_drive_map_files(self, force: bool = False) -> List[str]:
+        """Ensure every drive in SQLite with a stored tree map has its .txt file in ``maps/``."""
+        cal = self.settings.get("calendar", "shamsi")
+        os.makedirs(self.maps_dir, exist_ok=True)
+        existing_files: Set[str] = set()
+        if not force:
+            try:
+                existing_files = set(os.listdir(self.maps_dir))
+            except OSError:
+                existing_files = set()
+
+        written: List[str] = []
+        for d in self.catalog.list_drives():
+            serial = str(d.get("volume_serial") or "").strip().upper()
+            if not serial:
+                continue
+            if not (d.get("tree_map") or d.get("tree_json")):
+                continue
+            serial_short = f"{serial[:4]}-{serial[4:8]}" if len(serial) == 8 else serial
+            suffix = f"_{serial_short}.txt"
+            if not force and any(fn.startswith("Map_") and fn.endswith(suffix) for fn in existing_files):
+                continue
+            try:
+                written.append(self.save_drive_map_file(serial, calendar=cal))
+            except Exception:
+                pass
+        return written
 
     def build_drives_payload(self, live: Optional[List[drive_identity.DriveInfo]] = None) -> Dict:
         if live is None:
@@ -1449,6 +1589,7 @@ def make_handler(ctrl: AppController):
             return json.loads(raw.decode("utf-8"))
 
         def _serve_ui_file(self, rel_name: str):
+            ctrl.last_ping = time.time()
             ui_dir = os.path.join(ctrl.bundle_dir, "ui")
             safe_name = os.path.basename(rel_name or "index.html") or "index.html"
             fpath = os.path.join(ui_dir, safe_name)
@@ -1575,6 +1716,14 @@ def make_handler(ctrl: AppController):
                         total_bytes=int(data.get("total_bytes", 0) or 0),
                         free_bytes=int(data.get("free_bytes", 0) or 0),
                     )
+                    reg_serial = str(res.get("volume_serial") or "").strip().upper()
+                    if reg_serial:
+                        cat_d = ctrl.catalog.get_drive(reg_serial)
+                        if cat_d and (cat_d.get("tree_map") or cat_d.get("tree_json")):
+                            try:
+                                ctrl.save_drive_map_file(reg_serial)
+                            except Exception:
+                                pass
                     return self._send_json({"ok": True, "drive": res})
                 if path == "/api/fleet/bind":
                     serial = data.get("volume_serial", "")
@@ -1594,10 +1743,20 @@ def make_handler(ctrl: AppController):
                         data.get("display_name", ""), serial, label=label,
                         total_bytes=total, free_bytes=free,
                     )
+                    bound_serial = str(res.get("volume_serial") or serial or "").strip().upper()
+                    if bound_serial:
+                        cat_d = ctrl.catalog.get_drive(bound_serial)
+                        if cat_d and (cat_d.get("tree_map") or cat_d.get("tree_json")):
+                            try:
+                                ctrl.save_drive_map_file(bound_serial)
+                            except Exception:
+                                pass
                     return self._send_json({"ok": True, "drive": res})
                 if path == "/api/scan/start":
                     res = ctrl.start_scan(
-                        path=data.get("path"), volume_serial=data.get("volume_serial")
+                        path=data.get("path"),
+                        volume_serial=data.get("volume_serial"),
+                        resume=bool(data.get("resume", False)),
                     )
                     return self._send_json({"ok": True, **res})
                 if path == "/api/analyze/start":
@@ -1609,7 +1768,7 @@ def make_handler(ctrl: AppController):
                 if path == "/api/pause":
                     return self._send_json(ctrl.pause())
                 if path == "/api/resume":
-                    return self._send_json(ctrl.resume())
+                    return self._send_json(ctrl.resume(volume_serial=data.get("volume_serial")))
                 if path == "/api/pause/discard":
                     return self._send_json(ctrl.discard_paused(clear_queue=bool(data.get("clear_queue", False))))
                 if path == "/api/verify-sha/start":
@@ -1675,13 +1834,19 @@ def make_handler(ctrl: AppController):
                     return self._send_json({"ok": True, **res})
                 if path == "/api/open-explorer":
                     fp = data.get("path", "")
+                    if fp and os.path.normcase(os.path.abspath(fp)) == os.path.normcase(os.path.abspath(ctrl.maps_dir)):
+                        try:
+                            ctrl.sync_drive_map_files(force=False)
+                        except Exception:
+                            pass
                     if not fp or not os.path.exists(win_long_path(fp)):
                         raise RuntimeError("Path not found on this system.")
                     if os.name == "nt":
-                        if os.path.isdir(fp):
-                            subprocess.Popen(["explorer", os.path.normpath(fp)])
+                        norm_fp = os.path.normpath(os.path.abspath(fp))
+                        if os.path.isdir(win_long_path(fp)):
+                            subprocess.Popen(["explorer.exe", norm_fp])
                         else:
-                            subprocess.Popen(["explorer", "/select,", os.path.normpath(fp)])
+                            subprocess.Popen(["explorer.exe", f"/select,{norm_fp}"])
                     else:
                         target = fp if os.path.isdir(fp) else os.path.dirname(fp)
                         subprocess.Popen(["xdg-open", target])
@@ -1749,11 +1914,18 @@ def launch_desktop_window(url: str, ctrl: AppController, dispatcher: DialogDispa
             "--no-default-browser-check",
         ]
         try:
+            spawn_t0 = time.time()
             proc = subprocess.Popen(cmd)
 
             def watch_browser():
                 proc.wait()
-                time.sleep(1.0)
+                alive_sec = time.time() - spawn_t0
+                # If an existing Edge/Chrome process already holds the profile,
+                # the new process delegates via IPC and exits in <3s; let the
+                # 90s heartbeat_watchdog manage lifecycle in that case.
+                if alive_sec < 3.0:
+                    return
+                time.sleep(1.5)
                 if not ctrl.busy and (time.time() - ctrl.last_ping) > 4.0:
                     ctrl.shutdown_requested.set()
                     dispatcher.shutdown_event.set()
@@ -1782,7 +1954,10 @@ def main():
     server = ReusableThreadingHTTPServer(("127.0.0.1", 0), make_handler(ctrl))
     port = server.server_address[1]
     url = f"http://127.0.0.1:{port}"
-    print(f"DriveRadar v{APP_VERSION} running at {url}")
+    try:
+        print(f"DriveRadar v{APP_VERSION} running at {url}")
+    except Exception:
+        pass
 
     srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
     srv_thread.start()
@@ -1797,6 +1972,7 @@ def main():
                 break
 
     threading.Thread(target=heartbeat_watchdog, daemon=True).start()
+    ctrl.last_ping = time.time()
     launch_desktop_window(url, ctrl, dispatcher)
 
     try:

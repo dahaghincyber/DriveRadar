@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# DriveRadar v3.4.1
+# DriveRadar v3.4.2
 
 **رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیوهای ویدیو و رسانه.**
 
@@ -24,11 +24,11 @@ DriveRadar هاردها را با شماره سریال سخت‌افزاری و
 
 | هاردها و درایوها | یافته‌های رادار |
 |---|---|
-| ![رابط هاردها و درایوها](docs/screenshots/fleet.svg) | ![رابط یافته‌های رادار](docs/screenshots/findings.svg) |
+| ![رابط هاردها و درایوها](docs/screenshots/fa/fleet.png) | ![رابط یافته‌های رادار](docs/screenshots/fa/findings.png) |
 
 | مشاوره با هوش مصنوعی | صف اجرا |
 |---|---|
-| ![رابط مشاوره با هوش مصنوعی](docs/screenshots/ai-bridge.svg) | ![رابط صف اجرا](docs/screenshots/queue.svg) |
+| ![رابط مشاوره با هوش مصنوعی](docs/screenshots/fa/ai-bridge.png) | ![رابط صف اجرا](docs/screenshots/fa/queue.png) |
 
 ---
 

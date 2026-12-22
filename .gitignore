@@ -10,3 +10,4 @@ manifests/
 .pytest_cache/
 *.log
 Map_*.txt
+DriveRadar_AI_Brief.txt

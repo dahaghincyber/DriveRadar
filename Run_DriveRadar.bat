@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title DriveRadar v3.0.0
+title DriveRadar
 cd /d "%~dp0"
 
 where pythonw >nul 2>nul

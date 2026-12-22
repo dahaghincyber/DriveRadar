@@ -938,9 +938,12 @@ class CatalogDB:
         return result
 
     def get_drive(self, volume_serial: str) -> Optional[Dict]:
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            return None
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM drives WHERE volume_serial = ?", (volume_serial,)
+                "SELECT * FROM drives WHERE volume_serial = ?", (serial,)
             ).fetchone()
         if row is None:
             return None
@@ -950,6 +953,50 @@ class CatalogDB:
         except Exception:
             d["scan_errors"] = []
         return d
+
+    def set_drive_scan_state(self, volume_serial: str, scan_state: str) -> None:
+        serial = (volume_serial or "").strip().upper()
+        if not serial or not scan_state:
+            return
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE drives SET scan_state = ? WHERE volume_serial = ?",
+                (str(scan_state), serial),
+            )
+
+    def recover_stale_in_progress_drives(self) -> int:
+        """Heal drives left in ``scan_state='in_progress'`` from a previous run.
+
+        Must only be called on startup while no scan worker is active:
+        * If ``checkpoint_json`` shows ``total > 0`` and ``done >= total``, all
+          files were already indexed, so promote the drive to ``'complete'``.
+        * Otherwise mark it ``'incomplete'`` so the UI never shows a partially
+          cancelled/interrupted drive as fully indexed, while keeping its
+          checkpointed hashes available for resume.
+        """
+        healed = 0
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT volume_serial, file_count, checkpoint_json FROM drives WHERE scan_state = 'in_progress'"
+            ).fetchall()
+            for row in rows:
+                serial = row["volume_serial"]
+                new_state = "incomplete"
+                try:
+                    cj = json.loads(row["checkpoint_json"] or "{}")
+                except Exception:
+                    cj = {}
+                if isinstance(cj, dict):
+                    done = int(cj.get("done") or 0)
+                    total = int(cj.get("total") or 0)
+                    if total > 0 and done >= total:
+                        new_state = "complete"
+                conn.execute(
+                    "UPDATE drives SET scan_state = ? WHERE volume_serial = ?",
+                    (new_state, serial),
+                )
+                healed += 1
+        return healed
 
     def set_drive_skip_auto_sha(self, volume_serial: str, skip: bool) -> None:
         """Persist per-drive opt-out of automatic full SHA-256 verification.
@@ -968,40 +1015,47 @@ class CatalogDB:
             conn.execute("UPDATE drives SET skip_auto_sha = ? WHERE volume_serial = ?", (1 if skip else 0, serial))
 
     def delete_drive(self, volume_serial: str) -> None:
+        serial = (volume_serial or "").strip().upper()
         with self._connect() as conn:
-            conn.execute("DELETE FROM files WHERE volume_serial = ?", (volume_serial,))
-            conn.execute("DELETE FROM folders WHERE volume_serial = ?", (volume_serial,))
-            conn.execute("DELETE FROM drives WHERE volume_serial = ?", (volume_serial,))
+            conn.execute("DELETE FROM files WHERE volume_serial = ?", (serial,))
+            conn.execute("DELETE FROM folders WHERE volume_serial = ?", (serial,))
+            conn.execute("DELETE FROM drives WHERE volume_serial = ?", (serial,))
 
     def get_files(self, volume_serial: Optional[str] = None) -> List[IndexedFile]:
         query = (
-            "SELECT f.*, COALESCE(d.label, '') AS drive_label "
+            "SELECT f.id, f.volume_serial, f.rel_path, f.full_path, f.name, f.ext, "
+            "f.size, f.mtime, f.quick_hash, f.full_sha256, COALESCE(d.label, '') "
             "FROM files f LEFT JOIN drives d ON d.volume_serial = f.volume_serial"
         )
         params: Tuple = ()
         if volume_serial is not None:
             query += " WHERE f.volume_serial = ?"
-            params = (volume_serial,)
+            params = ((volume_serial or "").strip().upper(),)
         query += " ORDER BY f.volume_serial, f.rel_path"
-        with self._connect() as conn:
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        try:
             rows = conn.execute(query, params).fetchall()
+        finally:
+            conn.close()
         out: List[IndexedFile] = []
-        for row in rows:
-            ext = row["ext"] or os.path.splitext(row["name"])[1].lower()
+        prot = DEFAULT_PROTECTED_EXTS
+        splitext = os.path.splitext
+        for fid, vol, rel, full, name, raw_ext, size, mtime, qh, fh, dlabel in rows:
+            ext = raw_ext or splitext(name)[1].lower()
             out.append(
                 IndexedFile(
-                    file_id=row["id"],
-                    volume_serial=row["volume_serial"],
-                    rel_path=row["rel_path"],
-                    full_path=row["full_path"],
-                    name=row["name"],
+                    file_id=fid,
+                    volume_serial=vol,
+                    rel_path=rel,
+                    full_path=full,
+                    name=name,
                     ext=ext,
-                    size=int(row["size"]),
-                    mtime=float(row["mtime"]),
-                    quick_hash=row["quick_hash"] or "",
-                    full_sha256=row["full_sha256"] or "",
-                    is_protected=ext in DEFAULT_PROTECTED_EXTS,
-                    drive_label=row["drive_label"] or "",
+                    size=int(size),
+                    mtime=float(mtime),
+                    quick_hash=qh or "",
+                    full_sha256=fh or "",
+                    is_protected=ext in prot,
+                    drive_label=dlabel or "",
                 )
             )
         return out
@@ -1010,18 +1064,23 @@ class CatalogDB:
         if not file_id or not sha256:
             return
         with self._connect() as conn:
+            row = conn.execute("SELECT volume_serial FROM files WHERE id = ?", (file_id,)).fetchone()
             conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
-            conn.execute(
-                "UPDATE drives SET full_sha_count = "
-                "(SELECT COUNT(*) FROM files WHERE volume_serial = drives.volume_serial AND full_sha256 <> '')"
-            )
+            if row and row["volume_serial"]:
+                serial = row["volume_serial"]
+                conn.execute(
+                    "UPDATE drives SET full_sha_count = "
+                    "(SELECT COUNT(*) FROM files WHERE volume_serial = ? AND full_sha256 <> '') "
+                    "WHERE volume_serial = ?",
+                    (serial, serial),
+                )
 
     def get_folders(self, volume_serial: Optional[str] = None) -> List[Dict]:
         query = "SELECT * FROM folders"
         params: Tuple = ()
         if volume_serial is not None:
             query += " WHERE volume_serial = ?"
-            params = (volume_serial,)
+            params = ((volume_serial or "").strip().upper(),)
         query += " ORDER BY volume_serial, depth, rel_path"
         with self._connect() as conn:
             rows = conn.execute(query, params).fetchall()
@@ -1406,12 +1465,14 @@ class SingleCopyFolder:
     backup_pct: float = 0.0
     backed_up_bytes: int = 0
     risk: str = "zero_backup"
+    full_path: str = ""
 
     def to_dict(self) -> Dict:
         return {
             "volume_serial": self.volume_serial,
             "drive_label": self.drive_label,
             "rel_path": self.rel_path,
+            "full_path": self.full_path,
             "name": self.name,
             "size": int(self.size),
             "size_fmt": format_size(self.size),
@@ -1667,25 +1728,42 @@ class RadarEngine:
 
         # Persist preliminary drive metadata + folder tree immediately after
         # directory discovery, so a pause/reboot before any file is hashed is still
-        # resumable.
+        # resumable — and save the .txt tree map file to maps/ right away!
         tree_map = mapper.render_tree(scan.root, calendar=calendar)
         tree_json = json.dumps(scan.tree_to_json(), ensure_ascii=False) if scan.root else ""
         folders = mapper.collect_folder_records(scan.root)
         drive_partial["tree_json"] = tree_json
         drive_partial["tree_map"] = tree_map
         self.catalog.upsert_files_checkpoint(drive_partial, [], tree_json=tree_json, tree_map=tree_map, folders=folders)
+        if tree_map:
+            try:
+                self.save_drive_map_file(serial, calendar=calendar)
+            except Exception:
+                pass
+
+        def persist_cancelled() -> Dict:
+            flush_buffer()
+            pct = 100.0 * (done / max(1, total_files)) if total_files else 0.0
+            drive_partial["scan_state"] = "incomplete"
+            drive_partial["checkpoint_json"] = {
+                "done": done,
+                "total": total_files,
+                "percent": round(pct, 1),
+                "cancelled_at": datetime.now().isoformat(),
+            }
+            self.catalog.upsert_files_checkpoint(drive_partial, [])
+            return {
+                "cancelled": True,
+                "volume_serial": serial,
+                "errors": errors,
+                "elapsed_sec": time.time() - t0,
+            }
 
         for sf in scan.files:
             if pause_event is not None and pause_event.is_set():
                 return persist_paused()
             if cancel_event is not None and cancel_event.is_set():
-                flush_buffer()
-                return {
-                    "cancelled": True,
-                    "volume_serial": serial,
-                    "errors": errors,
-                    "elapsed_sec": time.time() - t0,
-                }
+                return persist_cancelled()
             if time.time() > scan_deadline and not timed_out:
                 # Graceful adaptive timeout recovery: everything indexed so far is
                 # already checkpointed; keep the drive resumable (not 'complete').
@@ -1740,12 +1818,7 @@ class RadarEngine:
                             drive_type=info.drive_type,
                         )
                         if got is None:
-                            return {
-                                "cancelled": True,
-                                "volume_serial": serial,
-                                "errors": errors,
-                                "elapsed_sec": time.time() - t0,
-                            }
+                            return persist_cancelled()
                         fh = got
                     except FileStallTimeoutError as exc:
                         errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
@@ -1778,7 +1851,14 @@ class RadarEngine:
         flush_buffer()
 
         if timed_out:
-            drive_partial["scan_state"] = "in_progress"
+            pct = 100.0 * (done / max(1, total_files)) if total_files else 0.0
+            drive_partial["scan_state"] = "incomplete"
+            drive_partial["checkpoint_json"] = {
+                "done": done,
+                "total": total_files,
+                "percent": round(pct, 1),
+                "timed_out_at": datetime.now().isoformat(),
+            }
             self.catalog.upsert_files_checkpoint(drive_partial, [], tree_json=tree_json, tree_map=tree_map)
             return {
                 "cancelled": False,
@@ -1800,13 +1880,20 @@ class RadarEngine:
                 "sha_stage_max_sec": sha_stage_max,
             }
 
-        # Drive finished cleanly: prune deleted files no longer on disk and mark complete.
-        if on_disk_rel:
-            placeholders = ",".join("?" * len(on_disk_rel))
-            with self.catalog._connect() as conn:
-                conn.execute(
-                    f"DELETE FROM files WHERE volume_serial = ? AND rel_path NOT IN ({placeholders})",
-                    (serial, *sorted(on_disk_rel)),
+        # Drive finished cleanly: prune deleted files no longer on disk without
+        # hitting SQLite's SQLITE_MAX_VARIABLE_NUMBER limit on large drives (>32,766 files).
+        with self.catalog._connect() as conn:
+            existing_rels = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT rel_path FROM files WHERE volume_serial = ?", (serial,)
+                ).fetchall()
+            }
+            stale_rels = list(existing_rels - on_disk_rel)
+            if stale_rels:
+                conn.executemany(
+                    "DELETE FROM files WHERE volume_serial = ? AND rel_path = ?",
+                    [(serial, r) for r in stale_rels],
                 )
 
         now_iso = datetime.now().isoformat()
@@ -1835,6 +1922,11 @@ class RadarEngine:
         self.catalog.upsert_files_checkpoint(
             drive_partial, [], tree_json=tree_json, tree_map=tree_map, folders=folders
         )
+        if tree_map:
+            try:
+                self.save_drive_map_file(serial, calendar=calendar)
+            except Exception:
+                pass
         if progress_cb:
             progress_cb("Scan complete", 100.0, info.label or serial)
 
@@ -1996,9 +2088,19 @@ class RadarEngine:
                 cat = drives_by_serial.get((volume_serial or "").upper()) or {}
                 return str(cat.get("drive_type") or "removable")
 
+            last_sha_progress = [0.0]
+            current_sha_name = [""]
+
             def progress_bytes(n: int) -> None:
                 nonlocal hashed_bytes
                 hashed_bytes += n
+                if progress_cb and total_candidate_bytes > 0:
+                    now_t = time.time()
+                    if now_t - last_sha_progress[0] >= 0.25:
+                        last_sha_progress[0] = now_t
+                        pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                        detail = f"{done:,} / {total_candidates:,} · {current_sha_name[0]}"
+                        progress_cb("Verifying full SHA-256", min(80.0, pct), detail)
 
             def opt_out_cancelled(current_serial: Optional[str] = None) -> None:
                 # Opt out affected drives so future scans do not restart SHA-256
@@ -2060,6 +2162,11 @@ class RadarEngine:
                     if not path:
                         group_unverified.append(f)
                         continue
+                    current_sha_name[0] = f.name
+                    if progress_cb and (done == 1 or time.time() - last_sha_progress[0] >= 0.25):
+                        last_sha_progress[0] = time.time()
+                        pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                        progress_cb("Verifying full SHA-256", min(80.0, pct), f"{done:,} / {total_candidates:,} · {f.name}")
                     try:
                         sha = compute_full_sha256(
                             path,
@@ -2084,6 +2191,7 @@ class RadarEngine:
                         group_unverified.append(f)
                         continue
                     if progress_cb and (done == 1 or done % 8 == 0 or done == total_candidates):
+                        last_sha_progress[0] = time.time()
                         pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
                         detail = f"{done:,} / {total_candidates:,} · {f.name}"
                         progress_cb("Verifying full SHA-256", min(80.0, pct), detail)
@@ -2369,6 +2477,8 @@ class RadarEngine:
             backup_pct = round((backed_up / total) * 100.0, 1) if total > 0 else 0.0
             if backed_up == 0 and total > 0:
                 d = drives_by_serial.get(serial, {})
+                base_root = d.get("root_path") or d.get("mount_point") or ""
+                full_p = os.path.join(base_root, *[p for p in rel.split("/") if p]) if base_root else ""
                 results.append(
                     SingleCopyFolder(
                         volume_serial=serial,
@@ -2380,6 +2490,7 @@ class RadarEngine:
                         backup_pct=0.0,
                         backed_up_bytes=0,
                         risk="zero_backup",
+                        full_path=full_p,
                     )
                 )
         results.sort(key=lambda r: (-r.size, r.rel_path.lower()))
@@ -2387,6 +2498,61 @@ class RadarEngine:
 
     def render_drive_map(self, volume_serial: str, calendar: str = "shamsi") -> str:
         return self.catalog.get_tree_map(volume_serial, calendar=calendar)
+
+    def save_drive_map_file(
+        self,
+        volume_serial: str,
+        calendar: Optional[str] = None,
+        display_name: str = "",
+    ) -> str:
+        """Render a drive's ASCII tree map and persist it atomically as utf-8-sig .txt."""
+        serial = (volume_serial or "").strip().upper()
+        if not serial:
+            raise ValueError("volume_serial is required")
+        cal = calendar or self.catalog.get_setting("calendar", "shamsi") or "shamsi"
+        tree_text = self.render_drive_map(serial, calendar=cal) or ""
+        drive = self.catalog.get_drive(serial) or {}
+        custom = (display_name or "").strip()
+        raw_label = (
+            (custom if custom and custom.upper() != serial else "")
+            or (drive.get("label") or "").strip()
+            or (drive.get("root_path") or "").strip()
+            or serial
+        )
+        safe_label = "".join(ch for ch in raw_label if ch.isalnum() or ch in (" ", "-", "_")).strip() or "Drive"
+        safe_label = safe_label.replace(" ", "_")
+        serial_short = f"{serial[:4]}-{serial[4:8]}" if len(serial) == 8 else serial
+        maps_dir = os.path.join(self.app_dir, "maps")
+        os.makedirs(maps_dir, exist_ok=True)
+        file_name = f"Map_{safe_label}_{serial_short}.txt"
+        file_path = os.path.join(maps_dir, file_name)
+
+        # Remove older duplicate map files for the same serial when a drive is renamed.
+        suffix = f"_{serial_short}.txt"
+        try:
+            for existing in os.listdir(maps_dir):
+                if existing != file_name and existing.startswith("Map_") and existing.endswith(suffix):
+                    try:
+                        os.remove(os.path.join(maps_dir, existing))
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+        tmp_path = f"{file_path}.tmp_{os.getpid()}_{threading.get_ident()}"
+        try:
+            with open(tmp_path, "w", encoding="utf-8-sig", newline="") as f:
+                f.write(tree_text)
+            os.replace(tmp_path, file_path)
+        except OSError:
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
+            with open(file_path, "w", encoding="utf-8-sig", newline="") as f:
+                f.write(tree_text)
+        return file_path
 
     def enrich_collisions_with_ffprobe(self, findings: RadarFindings) -> int:
         if not find_ffprobe():

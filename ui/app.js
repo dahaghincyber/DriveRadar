@@ -1,4 +1,4 @@
-/* DriveRadar v3.4.1 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.4.2 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const ICONS = {
   radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,
@@ -190,7 +190,21 @@ const I18N = {
     resumeBannerLabel: "Saved paused job:",
     resumeBannerQueued: "more in scan queue:",
     badgePaused: "Paused ({pct}%)",
+    badgeIncomplete: "Incomplete ({pct}%)",
+    badgeQueued: "Queued #{n}",
     btnResumeScan: "Resume Scan ({pct}%)",
+    menuRestartScan: "Rescan from Scratch",
+    verifyShaStarted: "SHA-256 verification started for this drive.",
+    verifyShaDone: "SHA-256 verification complete. Radar findings updated.",
+    mapCopied: "Tree map copied to clipboard.",
+    mapTruncatedNotice: "Showing first {shown} of {total} lines for instant preview (saved file & Copy contain the full map).",
+    showFullMap: "Show Full Map ({total} lines)",
+    showMoreFindings: "Show {more} More ({shown} of {total})",
+    jobAnalyzeTitle: "Analyze Fleet",
+    jobBatchTitle: "Execution Batch #{id}",
+    jobUndoTitle: "Undo Quarantine",
+    jobFfprobeTitle: "Video Duration Probe",
+    shaTaskBadge: "SHA-256",
     aboutP1: "Public open-source Windows archival radar, AI-assisted organizer and multi-drive orchestrator for video/media archives.",
     aboutP2: "Hardware drive identity via Windows Volume Serial Number — never drive letters.",
     aboutP3: "Zero hard deletes. Duplicates move to _DRIVERADAR_QUARANTINE_ with 1-click JSON Undo.",
@@ -281,7 +295,7 @@ const I18N = {
     shadeQueueAll: "افزودن همه هاردها به صف", shadeClear: "پاک کردن صف",
     queueAllQueued: "{n} هارد متصل به صف اسکن اضافه شد.", queueAllNone: "هارد متصلی برای افزودن به صف وجود ندارد.",
     queueMoveUp: "انتقال به بالا", queueMoveDown: "انتقال به پایین", queueItemRemove: "حذف از صف",
-    scanHistoryHint: "تاریخچه اسکن‌ها، مدت‌ها، سرعات (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.",
+    scanHistoryHint: "تاریخچه اسکن‌ها، مدت‌ها، سرعت‌ها (MB/s) و پرچم‌های تایم‌وت. برای تخمین هوشمند اسکن‌های بعدی استفاده می‌شود.",
     scanHistoryEmpty: "هنوز تاریخچه اسکنی ثبت نشده است.",
     shHistoryDrive: "هارد", shHistorySerial: "سریال", shHistoryDuration: "مدت", shHistoryFiles: "فایل‌ها",
     shHistorySpeed: "سرعت", shHistoryTimedOut: "تایم‌وت", shHistoryAt: "تاریخ اسکن",
@@ -380,13 +394,27 @@ const I18N = {
     cancelDone: "درخواست لغو ثبت شد.",
     toastPaused: "پیشرفت ذخیره شد — می‌توانید کامپیوتر را خاموش کنید و بعداً ادامه دهید.",
     toastResumed: "از نقطه قبلی ادامه داده شد.",
-    toastDiscarded: "نقشه متوقف‌شده حذف شد.",
+    toastDiscarded: "عملیات متوقف‌شده لغو و پاک شد.",
     resumeBanner: "عملیات ناتمام ذخیره شده است: «{name}» ({pct} انجام شده)",
     resumeBannerQueuedSuffix: "، {n} مورد هم در صف اسکن هستند",
     resumeBannerLabel: "عملیات ناتمام ذخیره‌شده:",
     resumeBannerQueued: "مورد دیگر در صف اسکن:",
     badgePaused: "متوقف‌شده ({pct}%)",
+    badgeIncomplete: "اسکن ناتمام ({pct}%)",
+    badgeQueued: "در صف #{n}",
     btnResumeScan: "ادامه اسکن ({pct}%)",
+    menuRestartScan: "اسکن مجدد از ابتدا",
+    verifyShaStarted: "تایید کامل SHA-256 برای این هارد شروع شد.",
+    verifyShaDone: "تایید کامل SHA-256 کامل شد و یافته‌های رادار به‌روز شد.",
+    mapCopied: "نقشه درختی در کلیپ‌بورد کپی شد.",
+    mapTruncatedNotice: "نمایش {shown} خط اول از مجموع {total} خط برای باز شدن فوری (فایل ذخیره‌شده و کپی شامل کل نقشه هستند).",
+    showFullMap: "نمایش کل نقشه ({total} خط)",
+    showMoreFindings: "نمایش {more} مورد بعدی ({shown} از {total})",
+    jobAnalyzeTitle: "تحلیل کل هاردها",
+    jobBatchTitle: "اجرای مرحله #{id}",
+    jobUndoTitle: "بازگردانی از قرنطینه",
+    jobFfprobeTitle: "محاسبه مدت‌زمان ویدیوها",
+    shaTaskBadge: "SHA-256",
     aboutP1: "رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.",
     aboutP2: "شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.",
     aboutP3: "صفر حذف دائم. تکراری‌ها به _DRIVERADAR_QUARANTINE_ با Undo یک‌کلیکی JSON منتقل می‌شوند.",
@@ -445,6 +473,7 @@ const state = {
   openMenuSerial: null,
   shadeOpen: false,
   lastQueueSig: "",
+  findingsLimit: 100,
 };
 
 function t(key, params = {}) {
@@ -475,6 +504,9 @@ function localizeError(msg) {
     "font_size_px must be a number between 12 and 18": "اندازه فونت باید عددی بین ۱۲ تا ۱۸ پیکسل باشد.",
     "queue item not found or invalid direction": "آیتم صف پیدا نشد یا جهت جابه‌جایی نامعتبر است.",
     "cannot move further in the queue": "جابه‌جایی بیشتر در این جهت ممکن نیست.",
+    "Empty AI plan input.": "متن نقشه هوش مصنوعی خالی است.",
+    "No valid DriveRadar Plan JSON block found in AI output.": "بلوک معتبر JSON نقشه اقدام DriveRadar در پاسخ هوش مصنوعی پیدا نشد.",
+    "display_name is required": "نام نمایشی هارد الزامی است.",
   };
   if (exact[raw]) return exact[raw];
   const low = raw.toLowerCase();
@@ -490,8 +522,40 @@ function localizeError(msg) {
   if (low.includes("another operation is already running")) {
     return "عملیات دیگری در حال اجرا است. لطفاً تا پایان آن صبر کنید.";
   }
+  if (low.startsWith("required drive(s) not connected:")) {
+    return "هارد(های) موردنیاز متصل نیستند: " + raw.split(":").slice(1).join(":").trim();
+  }
+  if (low.startsWith("drive disconnected")) {
+    return "اتصال هارد قطع شده یا متصل نیست: " + raw.split(":").slice(1).join(":").trim();
+  }
+  if (low.includes("is already bound to")) {
+    return "این شماره سریال قبلاً به نام دیگری ثبت شده است.";
+  }
+  if (low.includes("unsupported or missing schema_version")) {
+    return "نسخه قالب JSON نقشه هوش مصنوعی نامعتبر است (باید schema_version برابر 1.0 باشد).";
+  }
   if (low.includes("http 500")) return "خطای داخلی سرور محلی DriveRadar رخ داد.";
   if (low.includes("http 404")) return "مسیر درخواستی در سرور محلی پیدا نشد.";
+  return raw;
+}
+
+function localizeReason(reason) {
+  const raw = String(reason ?? "").trim();
+  if (!raw || state.lang !== "fa") return raw;
+  if (raw === "byte-identical SHA-256 match; shallower/original path kept as master") {
+    return "تطابق دقیق بایت‌به‌بایت SHA-256؛ مسیر اصلی/کوتاه‌تر به‌عنوان نسخه اصلی نگه داشته شد";
+  }
+  if (raw === "Verified byte-identical SHA-256 match") {
+    return "تطابق دقیق بایت‌به‌بایت تاییدشده با SHA-256";
+  }
+  if (raw.startsWith("cleanup folder marker:")) {
+    const kw = raw.slice("cleanup folder marker:".length).trim();
+    return `نشانگر پوشه پاک‌سازی/کالکت: ${kw}`;
+  }
+  if (raw.startsWith("master folder marker:")) {
+    const kw = raw.slice("master folder marker:".length).trim();
+    return `نشانگر پوشه اصلی (Master): ${kw}`;
+  }
   return raw;
 }
 
@@ -545,11 +609,21 @@ function formatDate(iso) {
   if (Number.isNaN(d.getTime())) return String(iso).replace("T", " ").slice(0, 19);
   try {
     const useShamsi = state.calendar === "shamsi";
-    const loc = state.lang === "fa" ? "fa-IR" : "en-US";
-    const opts = useShamsi
-      ? { calendar: "persian", year: "numeric", month: "2-digit", day: "2-digit" }
-      : { calendar: "gregory", year: "numeric", month: "2-digit", day: "2-digit" };
-    return new Intl.DateTimeFormat(loc + "-u-ca-" + (useShamsi ? "persian" : "gregory"), opts).format(d);
+    const loc = state.lang === "fa" ? "fa-IR" : "en-CA";
+    const fmt = new Intl.DateTimeFormat(loc + "-u-ca-" + (useShamsi ? "persian" : "gregory"), {
+      calendar: useShamsi ? "persian" : "gregory",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const parts = {};
+    for (const p of fmt.formatToParts(d)) {
+      if (p.type === "year" || p.type === "month" || p.type === "day") parts[p.type] = p.value;
+    }
+    if (parts.year && parts.month && parts.day) {
+      return `${parts.year}/${parts.month}/${parts.day}`;
+    }
+    return fmt.format(d);
   } catch (e) {
     return d.toISOString().slice(0, 10);
   }
@@ -917,9 +991,19 @@ function renderQueuePopover(status) {
     if (busy) {
       activeCard.hidden = false;
       activeCard.classList.remove("is-paused");
+      const curJob = status.current_job || {};
+      const jobType = String((active && active.task_type) || curJob.job_type || status.last_action || "scan");
       const rawName = (active && active.display_name) ? String(active.display_name).trim() : "";
       const rawSerial = (active && active.volume_serial) ? String(active.volume_serial).trim() : "";
-      const resolvedName = rawName || (rawSerial ? serialDisplayName(rawSerial) : "") || translateStage(status.stage);
+      let fallbackJobTitle = "";
+      if (jobType === "analyze") fallbackJobTitle = t("jobAnalyzeTitle");
+      else if (jobType === "undo") fallbackJobTitle = t("jobUndoTitle");
+      else if (jobType === "ffprobe") fallbackJobTitle = t("jobFfprobeTitle");
+      else if (jobType === "batch" || jobType.startsWith("batch:")) {
+        const bid = curJob.batch_id || jobType.split(":")[1] || "";
+        fallbackJobTitle = t("jobBatchTitle", { id: bid });
+      }
+      const resolvedName = rawName || (rawSerial ? serialDisplayName(rawSerial) : "") || fallbackJobTitle || translateStage(status.stage);
       const rawLetter = active && active.letter ? String(active.letter).replace(/\\+$/, "").trim().toUpperCase() : "";
       const letterFmt = rawLetter ? (rawLetter.endsWith(":") ? rawLetter : `${rawLetter}:`) : "";
 
@@ -943,7 +1027,9 @@ function renderQueuePopover(status) {
       if (metricsRow) metricsRow.hidden = false;
       const elapsedSec = active && active.elapsed_sec != null
         ? safeNum(active.elapsed_sec)
-        : (active && active.started_at ? Math.max(0, Date.now() / 1000 - safeNum(active.started_at)) : 0);
+        : (status.job_elapsed_sec != null
+          ? safeNum(status.job_elapsed_sec)
+          : (active && active.started_at ? Math.max(0, Date.now() / 1000 - safeNum(active.started_at)) : 0));
       if (elapsedEl) elapsedEl.textContent = fmtDuration(elapsedSec);
       const remSec = status.active_remaining_sec != null
         ? status.active_remaining_sec
@@ -953,10 +1039,16 @@ function renderQueuePopover(status) {
       const maxSec = status.adaptive_max_sec != null
         ? status.adaptive_max_sec
         : (active && active.adaptive_max_sec != null ? active.adaptive_max_sec : null);
-      if (timeoutRow) timeoutRow.hidden = false;
+      if (timeoutRow) timeoutRow.hidden = maxSec == null;
       if (timeoutEl) timeoutEl.textContent = maxSec != null ? fmtDuration(maxSec) : "—";
 
-      if (activeActions) activeActions.hidden = false;
+      const pauseBtnEl = document.getElementById("pauseBtn");
+      const canPause = jobType === "scan" || jobType === "analyze" || jobType === "verify_sha" || jobType.startsWith("scan:") || jobType.startsWith("verify_sha:");
+      if (pauseBtnEl) pauseBtnEl.hidden = !canPause;
+      if (activeActions) {
+        activeActions.hidden = false;
+        activeActions.style.gridTemplateColumns = canPause ? "1fr 1fr" : "1fr";
+      }
       if (pausedActions) pausedActions.hidden = true;
     } else if (pausedJob) {
       activeCard.hidden = false;
@@ -1000,7 +1092,7 @@ function renderQueuePopover(status) {
   if (qListEl) {
     const qSig = JSON.stringify({
       lang: state.lang,
-      items: queue.map(q => [q.id, q.volume_serial, q.display_name, q.letter, q.estimated_sec, q.estimated_fmt]),
+      items: queue.map(q => [q.id, q.volume_serial, q.display_name, q.letter, q.task_type, q.estimated_sec, q.estimated_fmt]),
     });
     if (qSig !== state.lastQueueSig) {
       state.lastQueueSig = qSig;
@@ -1008,7 +1100,10 @@ function renderQueuePopover(status) {
         const name = q.display_name || serialDisplayName(q.volume_serial || "") || t("localDisk");
         const rawL = String(q.letter || "").replace(/\\+$/, "").trim().toUpperCase();
         const lFmt = rawL ? (rawL.endsWith(":") ? rawL : `${rawL}:`) : "";
-        const etaText = q.estimated_sec != null ? `~${fmtDuration(q.estimated_sec)}` : (q.estimated_fmt ? `~${q.estimated_fmt}` : "—");
+        const isVerifyTask = q.task_type === "verify_sha";
+        const etaText = isVerifyTask
+          ? ""
+          : (q.estimated_sec != null ? `~${fmtDuration(q.estimated_sec)}` : (q.estimated_fmt ? `~${q.estimated_fmt}` : "—"));
         const upDis = idx === 0 ? "disabled" : "";
         const downDis = idx === queue.length - 1 ? "disabled" : "";
         return `<div class="shade-queue-row" data-qid="${esc(q.id)}">
@@ -1016,8 +1111,9 @@ function renderQueuePopover(status) {
           <div class="shade-queue-info">
             <span class="shade-queue-name" title="${esc(name)}">${esc(name)}</span>
             ${lFmt ? `<span class="drive-letter-pill num-ltr">${esc(lFmt)}</span>` : ""}
+            ${isVerifyTask ? `<span class="badge dim num-ltr">${esc(t("shaTaskBadge"))}</span>` : ""}
           </div>
-          <span class="shade-queue-eta num-ltr">${esc(etaText)}</span>
+          ${etaText ? `<span class="shade-queue-eta num-ltr">${esc(etaText)}</span>` : ""}
           <div class="shade-queue-actions">
             <button type="button" class="shade-icon-btn" data-qaction="up" data-qid="${esc(q.id)}" title="${esc(t("queueMoveUp"))}" ${upDis}>${iconSvg("chevronUp", 13)}</button>
             <button type="button" class="shade-icon-btn" data-qaction="down" data-qid="${esc(q.id)}" title="${esc(t("queueMoveDown"))}" ${downDis}>${iconSvg("chevronDown", 13)}</button>
@@ -1050,6 +1146,8 @@ function applyBusy(status) {
       const action = status.last_action || "";
       if (action.startsWith("scan:")) {
         toast(t("toastScanDone"), "info");
+      } else if (action.startsWith("verify_sha:")) {
+        toast(t("verifyShaDone"), "info");
       } else if (action === "analyze") {
         toast(t("toastAnalyzeDone"), "info");
       } else if (action.startsWith("batch:")) {
@@ -1176,6 +1274,11 @@ function openCardContextMenu(btn, serial) {
   const items = [];
 
   if (!isPending) {
+    if (c.online && (c.scan_state === "paused" || c.scan_state === "incomplete")) {
+      items.push(
+        `<button type="button" class="card-menu-item" role="menuitem" data-action="restart-scan" data-serial="${esc(c.volume_serial)}"><span class="menu-ico">${iconSvg("radar", 15)}</span><span>${esc(t("menuRestartScan"))}</span></button>`
+      );
+    }
     items.push(
       `<button type="button" class="card-menu-item" role="menuitem" data-action="verify-sha" data-serial="${esc(c.volume_serial)}"><span class="menu-ico">${iconSvg("shield", 15)}</span><span>${esc(t("menuVerifySha"))}</span></button>`,
       `<button type="button" class="card-menu-item" role="menuitem" data-action="toggle-auto-sha" data-serial="${esc(c.volume_serial)}" data-skip="${skipAuto ? 1 : 0}"><span class="menu-ico">${iconSvg(skipAuto ? "play" : "pause", 15)}</span><span>${esc(skipAuto ? t("toggleAutoShaOn") : t("toggleAutoShaOff"))}</span></button>`,
@@ -1183,7 +1286,7 @@ function openCardContextMenu(btn, serial) {
     );
     if (c.has_tree_map) {
       items.push(
-        `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">${iconSvg("folder", 15)}</span><span>${esc(t("menuViewMap"))}</span></button>`
+        `<button type="button" class="card-menu-item" role="menuitem" data-action="map" data-serial="${esc(c.volume_serial)}" data-name="${esc(titleText)}"><span class="menu-ico">${iconSvg("tree", 15)}</span><span>${esc(t("menuViewMap"))}</span></button>`
       );
     }
   } else {
@@ -1264,9 +1367,19 @@ function renderFleet() {
   const navBadge = document.getElementById("navFleetBadge");
   if (navBadge) navBadge.textContent = String(cards.filter(c => c.online && !c.pending_registration).length);
 
+  const scanQueue = (state.status && Array.isArray(state.status.scan_queue)) ? state.status.scan_queue : [];
+  const queuePosBySerial = new Map();
+  scanQueue.forEach((q, idx) => {
+    const qs = String(q.volume_serial || "").toUpperCase();
+    if (qs && q.task_type !== "verify_sha" && !queuePosBySerial.has(qs)) {
+      queuePosBySerial.set(qs, { pos: idx + 1, eta: q.estimated_sec != null ? fmtDuration(q.estimated_sec) : (q.estimated_fmt || "—") });
+    }
+  });
+
   const fleetSig = JSON.stringify({
     lang: state.lang,
     cal: state.calendar,
+    q: Array.from(queuePosBySerial.entries()),
     cards: cards.map(c => [
       c.volume_serial || "",
       c.display_name || "",
@@ -1302,18 +1415,26 @@ function renderFleet() {
     const isPending = !!c.pending_registration;
     const classes = ["drive-card"];
     classes.push(isPending ? "pending" : (c.online ? "online" : "offline"));
+    const isPaused = !c.scanning && c.scan_state === "paused";
+    const isIncomplete = !c.scanning && (c.scan_state === "incomplete" || c.scan_state === "in_progress");
+    const qInfo = !isPending && c.volume_serial ? queuePosBySerial.get(String(c.volume_serial).toUpperCase()) : null;
     if (c.scanning) classes.push("scanning");
-    if (c.scan_state === "paused") classes.push("paused");
+    if (isPaused || isIncomplete) classes.push("paused");
 
     const badges = [];
     if (isPending) badges.push(`<span class="badge pending">${esc(t("badgePending"))}</span>`);
     else if (c.online) badges.push(`<span class="badge online"><span class="status-dot"></span>${esc(t("badgeOnline"))}</span>`);
     else badges.push(`<span class="badge offline"><span class="status-dot"></span>${esc(t("badgeOffline"))}</span>`);
     if (c.scanning) badges.push(`<span class="badge warn">${esc(t("badgeScanning"))}</span>`);
-    else if (c.indexed && c.scan_state !== "paused") badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
-    if (c.scan_state === "paused") {
+    else if (qInfo) badges.push(`<span class="badge pending num-ltr">${esc(t("badgeQueued", { n: qInfo.pos }))}</span>`);
+    else if (isPaused) {
       const pausedPctText = safeNum(c.paused_pct).toFixed(1);
       badges.push(`<span class="badge-paused num-ltr">${esc(t("badgePaused", { pct: pausedPctText }))}</span>`);
+    } else if (isIncomplete) {
+      const incPctText = safeNum(c.paused_pct).toFixed(1);
+      badges.push(`<span class="badge-paused num-ltr">${esc(t("badgeIncomplete", { pct: incPctText }))}</span>`);
+    } else if (c.indexed) {
+      badges.push(`<span class="badge dim">${esc(t("badgeIndexed"))}</span>`);
     }
     if (Number(c.skip_auto_sha || 0) === 1) badges.push(`<span class="badge sha-auto-off">${esc(t("shaAutoOff"))}</span>`);
 
@@ -1357,7 +1478,9 @@ function renderFleet() {
       actions.push(`<button type="button" class="btn accent small" data-action="bind-pending" data-name="${esc(c.display_name)}">${iconSvg("link", 14)}<span>${esc(t("bindDrive"))}</span></button>`);
     } else {
       if (c.online) {
-        if (c.scan_state === "paused") {
+        if (qInfo && !c.scanning) {
+          actions.push(`<button type="button" class="btn ghost small" data-action="open-queue">${iconSvg("clock", 14)}<span>${esc(t("queuedBtn", { n: qInfo.pos, eta: qInfo.eta }))}</span></button>`);
+        } else if (isPaused || isIncomplete) {
           const pausedPctText = safeNum(c.paused_pct).toFixed(1);
           actions.push(`<button type="button" class="btn accent small" data-action="resume-scan" data-serial="${esc(c.volume_serial)}">${iconSvg("play", 14)}<span>${esc(t("btnResumeScan", { pct: pausedPctText }))}</span></button>`);
         } else {
@@ -1399,19 +1522,24 @@ function renderFleet() {
 
 async function handleDriveAction(action, el) {
   const serial = el.dataset.serial || "";
-  if (action === "scan") {
+  if (action === "scan" || action === "restart-scan") {
     try {
-      await api("/api/scan/start", { body: { volume_serial: serial } });
+      await api("/api/scan/start", { body: { volume_serial: serial, resume: false } });
       toast(t("toastScanStarted"), "info");
       await poll();
     } catch (e) { toastError(e); }
   } else if (action === "resume-scan") {
     try {
-      const res = await api("/api/resume", { method: "POST", body: {} });
+      const res = await api("/api/resume", { method: "POST", body: { volume_serial: serial } });
       if (res && res.resumed) toast(t("toastResumed"), "info");
-      else toast(t("toastDiscarded"), "info");
+      else {
+        await api("/api/scan/start", { body: { volume_serial: serial, resume: true } });
+        toast(t("toastResumed"), "info");
+      }
       await poll();
     } catch (e) { toastError(e); }
+  } else if (action === "open-queue") {
+    openScanShade();
   } else if (action === "map") {
     await openMapModal(serial, el.dataset.name || serial);
   } else if (action === "rename") {
@@ -1419,7 +1547,7 @@ async function handleDriveAction(action, el) {
   } else if (action === "verify-sha") {
     try {
       const res = await api("/api/verify-sha/start", { method: "POST", body: { volume_serial: serial } });
-      toast(res.queued ? t("verifyShaBusy") : t("toastScanStarted"), "info");
+      toast(res.queued ? t("verifyShaBusy") : t("verifyShaStarted"), "info");
       await poll();
     } catch (e) { toastError(e); }
   } else if (action === "toggle-auto-sha") {
@@ -1497,13 +1625,20 @@ function renderFindings() {
 
   const panel = document.getElementById("findingsPanel");
   const empty = !f.generated_at && !(stats.file_count > 0);
+  const limit = Math.max(100, state.findingsLimit || 100);
+  const moreFooter = (total, shown) => {
+    if (total <= shown) return "";
+    const step = Math.min(100, total - shown);
+    return `<div class="findings-more-wrap"><button type="button" class="btn ghost small" data-action="more-findings">${esc(t("showMoreFindings", { more: step, shown, total }))}</button></div>`;
+  };
   let html = "";
   if (state.activeTab === "clusters") {
     const clusters = f.clusters || [];
     if (!clusters.length) {
       html = `<div class="empty-state">${esc(empty ? t("emptyFindings") : t("emptyClusters"))}</div>`;
     } else {
-      html = clusters.map(c => {
+      const visible = clusters.slice(0, limit);
+      html = visible.map(c => {
         const master = c.master || {};
         const dups = c.duplicates || [];
         return `<div class="finding-card">
@@ -1533,91 +1668,108 @@ function renderFindings() {
               <span class="path-text">${ltr(file.full_path || "")}</span>
               <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
             </div>
-            <div class="finding-note">${esc(t("reason"))}: ${esc(d.reason || c.reason || "")}</div>`;
+            <div class="finding-note">${esc(t("reason"))}: ${esc(localizeReason(d.reason || c.reason || ""))}</div>`;
           }).join("")}
         </div>`;
-      }).join("");
+      }).join("") + moreFooter(clusters.length, visible.length);
     }
   } else if (state.activeTab === "unique") {
     const assets = f.unique_collect_assets || [];
     if (!assets.length) html = `<div class="empty-state">${esc(t("emptyUnique"))}</div>`;
-    else html = assets.map(a => {
-      const file = a.file || {};
-      return `<div class="finding-card">
-        <div class="finding-head">
-          <div class="finding-title">
-            <span class="badge ok">${esc(t("protectedBadge"))}</span>
-            <span>${esc(file.name || "")}</span>
-            <span class="pill num-ltr">${esc(file.size_fmt || "")}</span>
-            <span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>
+    else {
+      const visible = assets.slice(0, limit);
+      html = visible.map(a => {
+        const file = a.file || {};
+        return `<div class="finding-card">
+          <div class="finding-head">
+            <div class="finding-title">
+              <span class="badge ok">${esc(t("protectedBadge"))}</span>
+              <span>${esc(file.name || "")}</span>
+              <span class="pill num-ltr">${esc(file.size_fmt || "")}</span>
+              <span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>
+            </div>
+            <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
           </div>
-          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path || "")}">${esc(t("openInExplorer"))}</button>
-        </div>
-        <div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>
-        <div class="finding-note">${esc(t("uniqueNote"))}</div>
-      </div>`;
-    }).join("");
+          <div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>
+          <div class="finding-note">${esc(t("uniqueNote"))}</div>
+        </div>`;
+      }).join("") + moreFooter(assets.length, visible.length);
+    }
   } else if (state.activeTab === "collisions") {
     const collisions = f.suspected_collisions || [];
     if (!collisions.length) html = `<div class="empty-state">${esc(t("emptyCollisions"))}</div>`;
-    else html = collisions.map(c => {
-      const master = c.master_file || {};
-      const other = c.other_file || {};
-      const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.master_duration_fmt)}` : "";
-      const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.other_duration_fmt)}` : "";
-      return `<div class="finding-card">
-        <div class="finding-head">
-          <div class="finding-title">
-            <span class="badge warn">${esc(t("readOnlyBadge"))}</span>
-            <span class="mono">${ltr(c.filename || "")}</span>
-            <span class="badge danger">${esc(categoryLabel(c.category))}</span>
-            <span class="pill warn num-ltr">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
+    else {
+      const visible = collisions.slice(0, limit);
+      html = visible.map(c => {
+        const master = c.master_file || {};
+        const other = c.other_file || {};
+        const durMaster = c.master_duration_fmt && c.master_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.master_duration_fmt)}` : "";
+        const durOther = c.other_duration_fmt && c.other_duration_fmt !== "—" ? ` · ${esc(t("duration"))}: ${numLtr(c.other_duration_fmt)}` : "";
+        return `<div class="finding-card">
+          <div class="finding-head">
+            <div class="finding-title">
+              <span class="badge warn">${esc(t("readOnlyBadge"))}</span>
+              <span class="mono">${ltr(c.filename || "")}</span>
+              <span class="badge danger">${esc(categoryLabel(c.category))}</span>
+              <span class="pill warn num-ltr">${esc(t("ratio", { pct: c.size_ratio_pct }))}</span>
+            </div>
           </div>
-        </div>
-        <div class="path-row master">
-          <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
-          <span class="path-text">${ltr(c.larger_path || master.full_path || "")}${durMaster}</span>
-          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
-        </div>
-        <div class="path-row other">
-          <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${ltr(other.drive_label || other.volume_serial || "")}</span></div>
-          <span class="path-text">${ltr(c.smaller_path || other.full_path || "")}${durOther}</span>
-          <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
-        </div>
-        <div class="finding-note">${esc(t("collisionNote"))}</div>
-      </div>`;
-    }).join("");
+          <div class="path-row master">
+            <div class="path-badges"><span class="badge ok">${esc(t("masterLarger"))}</span><span class="badge dim">${ltr(master.drive_label || master.volume_serial || "")}</span></div>
+            <span class="path-text">${ltr(c.larger_path || master.full_path || "")}${durMaster}</span>
+            <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.larger_path || master.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          </div>
+          <div class="path-row other">
+            <div class="path-badges"><span class="badge warn">${esc(t("smallerOther"))}</span><span class="badge dim">${ltr(other.drive_label || other.volume_serial || "")}</span></div>
+            <span class="path-text">${ltr(c.smaller_path || other.full_path || "")}${durOther}</span>
+            <button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(c.smaller_path || other.full_path || "")}">${esc(t("openInExplorer"))}</button>
+          </div>
+          <div class="finding-note">${esc(t("collisionNote"))}</div>
+        </div>`;
+      }).join("") + moreFooter(collisions.length, visible.length);
+    }
   } else if (state.activeTab === "single") {
     const folders = f.single_copy_folders || [];
     if (!folders.length) html = `<div class="empty-state">${esc(t("emptySingleCopy"))}</div>`;
-    else html = folders.map(fo => `<div class="finding-card risk-card">
-      <div class="finding-head">
-        <div class="finding-title">
-          <span class="badge danger">${esc(t("highRisk"))}</span>
-          <span>${esc(fo.name || fo.rel_path || "")}</span>
-          <span class="pill num-ltr">${esc(fo.size_fmt || "")}</span>
-          <span class="pill danger">${esc(t("backupZero"))}</span>
-          <span class="badge dim">${ltr(fo.drive_label || fo.volume_serial || "")}</span>
+    else {
+      const visible = folders.slice(0, limit);
+      html = visible.map(fo => `<div class="finding-card risk-card">
+        <div class="finding-head">
+          <div class="finding-title">
+            <span class="badge danger">${esc(t("highRisk"))}</span>
+            <span>${esc(fo.name || fo.rel_path || "")}</span>
+            <span class="pill num-ltr">${esc(fo.size_fmt || "")}</span>
+            <span class="pill danger">${esc(t("backupZero"))}</span>
+            <span class="badge dim">${ltr(fo.drive_label || fo.volume_serial || "")}</span>
+          </div>
+          ${fo.full_path ? `<button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(fo.full_path)}">${esc(t("openInExplorer"))}</button>` : ""}
         </div>
-      </div>
-      <div class="path-row other"><span class="path-text">${ltr(fo.rel_path || "")} · ${esc(t("folderFiles", { n: fo.file_count ?? 0 }))}</span></div>
-      <div class="finding-note">${esc(t("singleCopyNote"))}</div>
-    </div>`).join("");
+        <div class="path-row other"><span class="path-text">${ltr(fo.full_path || fo.rel_path || "")} · ${esc(t("folderFiles", { n: fo.file_count ?? 0 }))}</span></div>
+        <div class="finding-note">${esc(t("singleCopyNote"))}</div>
+      </div>`).join("") + moreFooter(folders.length, visible.length);
+    }
   } else if (state.activeTab === "unverified") {
     const items = f.unverified_clusters || [];
     if (!items.length) html = `<div class="empty-state">${esc(t("emptyUnverified"))}</div>`;
-    else html = items.map(u => `<div class="finding-card">
-      <div class="finding-head">
-        <div class="finding-title">
-          <span class="badge danger">${esc(t("unverifiedBadge"))}</span>
-          <span class="pill num-ltr">${esc(u.size_fmt || "")}</span>
-          <span class="mono muted">${ltr(`quick: ${(u.quick_hash || "").slice(0, 12)}…`)}</span>
-          <span class="badge dim">${esc(t("folderFiles", { n: (u.files || []).length }))}</span>
+    else {
+      const visible = items.slice(0, limit);
+      html = visible.map(u => `<div class="finding-card">
+        <div class="finding-head">
+          <div class="finding-title">
+            <span class="badge danger">${esc(t("unverifiedBadge"))}</span>
+            <span class="pill num-ltr">${esc(u.size_fmt || "")}</span>
+            <span class="mono muted">${ltr(`quick: ${(u.quick_hash || "").slice(0, 12)}…`)}</span>
+            <span class="badge dim">${esc(t("folderFiles", { n: (u.files || []).length }))}</span>
+          </div>
         </div>
-      </div>
-      ${(u.files || []).map(file => `<div class="path-row other"><span class="path-text">${ltr(file.full_path || "")}</span></div>`).join("")}
-      <div class="finding-note">${esc(t("unverifiedNote"))}</div>
-    </div>`).join("");
+        ${(u.files || []).map(file => `<div class="path-row other">
+          <span class="badge dim">${ltr(file.drive_label || file.volume_serial || "")}</span>
+          <span class="path-text">${ltr(file.full_path || "")}</span>
+          ${file.full_path ? `<button type="button" class="btn small ghost" data-action="reveal" data-path="${esc(file.full_path)}">${esc(t("openInExplorer"))}</button>` : ""}
+        </div>`).join("")}
+        <div class="finding-note">${esc(t("unverifiedNote"))}</div>
+      </div>`).join("") + moreFooter(items.length, visible.length);
+    }
   }
   panel.innerHTML = html;
 }
@@ -1920,17 +2072,41 @@ async function openMapModal(serial, name) {
   const body = document.getElementById("mapModalBody");
   const info = document.getElementById("mapModalInfo");
   const actions = document.getElementById("mapModalActions");
+  const truncBar = document.getElementById("mapTruncateBar");
+  const truncText = document.getElementById("mapTruncateText");
+  const showFullBtn = document.getElementById("mapShowFullBtn");
   body.textContent = t("mapLoading");
   info.textContent = "";
   actions.hidden = true;
+  if (truncBar) truncBar.hidden = true;
   openModal("mapModal");
   let mapFilePath = "";
   let mapText = "";
+  const PREVIEW_MAX_LINES = 3000;
   try {
     const res = await api(`/api/drive-map?serial=${encodeURIComponent(serial)}&calendar=${encodeURIComponent(state.calendar)}`);
-    mapText = res.tree_map || t("mapEmpty");
+    mapText = res.tree_map || "";
     mapFilePath = res.file_path || "";
-    body.textContent = mapText;
+    if (!mapText) {
+      body.textContent = t("mapEmpty");
+    } else {
+      const lines = mapText.split(/\r?\n/);
+      if (lines.length > PREVIEW_MAX_LINES && truncBar && truncText && showFullBtn) {
+        body.textContent = lines.slice(0, PREVIEW_MAX_LINES).join("\n") + `\n... (${lines.length - PREVIEW_MAX_LINES} more lines)`;
+        truncText.textContent = t("mapTruncatedNotice", {
+          shown: PREVIEW_MAX_LINES.toLocaleString(),
+          total: lines.length.toLocaleString(),
+        });
+        showFullBtn.textContent = t("showFullMap", { total: lines.length.toLocaleString() });
+        truncBar.hidden = false;
+        showFullBtn.onclick = () => {
+          body.textContent = mapText;
+          truncBar.hidden = true;
+        };
+      } else {
+        body.textContent = mapText;
+      }
+    }
     if (mapFilePath) {
       info.innerHTML = `${esc(t("mapSavedTo"))} <span class="mono ltr">${esc(mapFilePath)}</span>`;
       actions.hidden = false;
@@ -1944,10 +2120,21 @@ async function openMapModal(serial, name) {
     catch (err) { toastError(err); }
   };
   document.getElementById("mapCopyBtn").onclick = async () => {
+    const textToCopy = mapText || body.textContent || "";
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(mapText);
-      toast(t("mapCopy"), "info");
-    } catch (e) { toast(t("briefCopyFailed"), "warn"); }
+      await navigator.clipboard.writeText(textToCopy);
+      copied = true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = textToCopy;
+      document.body.appendChild(ta);
+      ta.select();
+      try { copied = document.execCommand("copy"); } catch (err) { copied = false; }
+      ta.remove();
+    }
+    if (copied) toast(t("mapCopied"), "info");
+    else toast(t("briefCopyFailed"), "warn");
   };
   document.getElementById("mapSaveAsBtn").onclick = async () => {
     try {
@@ -1959,6 +2146,11 @@ async function openMapModal(serial, name) {
 }
 
 function openRegisterModal(prefillName = "", prefillSerial = "") {
+  const isRename = !!prefillSerial;
+  const titleEl = document.getElementById("registerModalTitle");
+  const saveBtn = document.getElementById("saveRegisterBtn");
+  if (titleEl) titleEl.textContent = isRename ? t("menuRename") : t("registerDrive");
+  if (saveBtn) saveBtn.textContent = isRename ? t("save") : t("register");
   const nameInput = document.getElementById("registerNameInput");
   nameInput.value = prefillName || "";
   const select = document.getElementById("registerSerialSelect");
@@ -2242,8 +2434,13 @@ function wireEvents() {
   });
   document.getElementById("shadeCloseBtn").addEventListener("click", () => closeScanShade());
   document.getElementById("shadeQueueAllBtn").addEventListener("click", async () => {
+    const alreadyQueued = new Set(
+      (((state.status && state.status.scan_queue) || [])
+        .filter(q => q.task_type !== "verify_sha")
+        .map(q => String(q.volume_serial || "").toUpperCase()))
+    );
     const drives = ((state.drivesData && state.drivesData.drives) || [])
-      .filter(d => d.online && !d.pending_registration && d.volume_serial && !d.scanning);
+      .filter(d => d.online && !d.pending_registration && d.volume_serial && !d.scanning && !alreadyQueued.has(String(d.volume_serial).toUpperCase()));
     if (!drives.length) {
       toast(t("queueAllNone"), "info");
       return;
@@ -2456,9 +2653,16 @@ function wireEvents() {
     const b = e.target.closest("button[data-tab]");
     if (!b) return;
     state.activeTab = b.dataset.tab;
+    state.findingsLimit = 100;
     renderFindings();
   });
   document.getElementById("findingsPanel").addEventListener("click", async (e) => {
+    const moreBtn = e.target.closest("button[data-action='more-findings']");
+    if (moreBtn) {
+      state.findingsLimit = (state.findingsLimit || 100) + 100;
+      renderFindings();
+      return;
+    }
     const b = e.target.closest("button[data-action='reveal']");
     if (!b) return;
     try { await api("/api/open-explorer", { body: { path: b.dataset.path } }); }
@@ -2506,6 +2710,18 @@ function wireEvents() {
   });
   document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
   document.getElementById("saveRegisterBtn").addEventListener("click", saveRegister);
+  document.getElementById("registerNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveRegister();
+    }
+  });
+  document.getElementById("settingLargeFolder").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveSettings();
+    }
+  });
   document.getElementById("browseManifestBtn").addEventListener("click", async () => {
     try {
       const res = await api("/api/browse-manifest", { body: { title: t("undoHistory") } });

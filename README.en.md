@@ -1,4 +1,4 @@
-# DriveRadar v3.4.1
+# DriveRadar v3.4.2
 
 **Public open-source Windows archival radar, AI-assisted organizer, and multi-drive orchestrator for video/media archives.**
 
@@ -22,11 +22,11 @@ Download the standalone `DriveRadar.exe` from the [latest release](https://githu
 
 | Drives | Radar Findings |
 |---|---|
-| ![Drives UI](docs/screenshots/fleet.svg) | ![Radar Findings UI](docs/screenshots/findings.svg) |
+| ![Drives UI](docs/screenshots/en/fleet.png) | ![Radar Findings UI](docs/screenshots/en/findings.png) |
 
 | AI Assistant | Execution Queue |
 |---|---|
-| ![AI Assistant UI](docs/screenshots/ai-bridge.svg) | ![Execution Queue UI](docs/screenshots/queue.svg) |
+| ![AI Assistant UI](docs/screenshots/en/ai-bridge.png) | ![Execution Queue UI](docs/screenshots/en/queue.png) |
 
 ---
 

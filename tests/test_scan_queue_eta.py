@@ -141,6 +141,8 @@ def test_append_scan_error(tmp_path):
 
 def test_start_scan_enqueues_when_busy_and_dedupes(tmp_path, monkeypatch):
     """start_scan auto-enqueues when busy; dedupes by volume serial."""
+    import threading
+
     ctrl = DriveRadar.AppController(app_dir=str(tmp_path / "app"))
     monkeypatch.setattr(DriveRadar.drive_identity, "list_drives", lambda: [])
     monkeypatch.setattr(DriveRadar.drive_identity, "get_volume_info", lambda p: DriveRadar.drive_identity.DriveInfo(
@@ -150,33 +152,40 @@ def test_start_scan_enqueues_when_busy_and_dedupes(tmp_path, monkeypatch):
     monkeypatch.setattr(DriveRadar.os.path, "exists", lambda p: True)
     monkeypatch.setattr(DriveRadar, "win_long_path", lambda p: p)
 
-    # First scan starts immediately (not busy).
-    r1 = ctrl.start_scan(volume_serial="Q001", path="Q:\\")
-    assert r1["queued"] is False
-    assert ctrl.busy is True
-    assert len(ctrl.scan_queue) == 0
+    gate = threading.Event()
+    monkeypatch.setattr(ctrl, "_scan_job", lambda *args, **kwargs: (gate.wait(2.0), {"cancelled": True})[1])
+    try:
+        # First scan starts immediately (not busy).
+        r1 = ctrl.start_scan(volume_serial="Q001", path="Q:\\")
+        assert r1["queued"] is False
+        assert ctrl.busy is True
+        assert len(ctrl.scan_queue) == 0
 
-    # Second scan for a different serial while busy -> enqueued.
-    r2 = ctrl.start_scan(volume_serial="Q002", path="Q:\\")
-    assert r2["queued"] is True
-    assert r2["position"] == 1
-    assert len(ctrl.scan_queue) == 1
+        # Second scan for a different serial while busy -> enqueued.
+        r2 = ctrl.start_scan(volume_serial="Q002", path="Q:\\")
+        assert r2["queued"] is True
+        assert r2["position"] == 1
+        assert len(ctrl.scan_queue) == 1
 
-    # Re-enqueue same serial while busy -> dedupes (still 1 item, updated).
-    r3 = ctrl.start_scan(volume_serial="Q002", path="Q:\\")
-    assert r3["queued"] is True
-    assert len(ctrl.scan_queue) == 1
-    assert r3["id"] != r2["id"] or True  # id reassigned on re-enqueue
+        # Re-enqueue same serial while busy -> dedupes (still 1 item, updated).
+        r3 = ctrl.start_scan(volume_serial="Q002", path="Q:\\")
+        assert r3["queued"] is True
+        assert len(ctrl.scan_queue) == 1
+        assert r3["id"] != r2["id"] or True  # id reassigned on re-enqueue
 
-    # Status reflects queue + ETA.
-    status = ctrl.get_status()
-    assert status["busy"] is True
-    assert len(status["scan_queue"]) == 1
-    assert status["queue_total_remaining_sec"] >= 0
+        # Status reflects queue + ETA.
+        status = ctrl.get_status()
+        assert status["busy"] is True
+        assert len(status["scan_queue"]) == 1
+        assert status["queue_total_remaining_sec"] >= 0
+    finally:
+        gate.set()
 
 
 def test_status_eta_fields_and_active_scan(tmp_path, monkeypatch):
     """get_status returns active_scan remaining_sec + queue totals."""
+    import threading
+
     ctrl = DriveRadar.AppController(app_dir=str(tmp_path / "app"))
     monkeypatch.setattr(DriveRadar.drive_identity, "list_drives", lambda: [])
     serials = {"S:\\": "S001"}
@@ -187,21 +196,26 @@ def test_status_eta_fields_and_active_scan(tmp_path, monkeypatch):
     monkeypatch.setattr(DriveRadar.os.path, "exists", lambda p: True)
     monkeypatch.setattr(DriveRadar, "win_long_path", lambda p: p)
 
-    ctrl.start_scan(volume_serial="S001", path="S:\\")
-    status = ctrl.get_status()
-    assert status["active_scan"] is not None
-    assert status["active_scan"]["volume_serial"] == "S001"
-    assert status["active_scan"]["status"] == "scanning"
-    assert status["active_scan"]["display_name"]
-    assert status["active_scan"]["letter"] == "S:"
-    assert status["active_scan"]["volume_serial"] == "S001"
-    assert "initial_eta_sec" in status["active_scan"]
-    assert status["active_scan"]["adaptive_max_sec"] is not None
-    assert status["active_scan"]["adaptive_max_sec"] > 0
-    assert status["adaptive_max_sec"] is not None
-    assert status["adaptive_max_sec"] > 0
-    assert status["active_remaining_sec"] is not None
-    assert status["queue_total_remaining_sec"] >= 0
+    gate = threading.Event()
+    monkeypatch.setattr(ctrl, "_scan_job", lambda *args, **kwargs: (gate.wait(2.0), {"cancelled": True})[1])
+    try:
+        ctrl.start_scan(volume_serial="S001", path="S:\\")
+        status = ctrl.get_status()
+        assert status["active_scan"] is not None
+        assert status["active_scan"]["volume_serial"] == "S001"
+        assert status["active_scan"]["status"] == "scanning"
+        assert status["active_scan"]["display_name"]
+        assert status["active_scan"]["letter"] == "S:"
+        assert status["active_scan"]["volume_serial"] == "S001"
+        assert "initial_eta_sec" in status["active_scan"]
+        assert status["active_scan"]["adaptive_max_sec"] is not None
+        assert status["active_scan"]["adaptive_max_sec"] > 0
+        assert status["adaptive_max_sec"] is not None
+        assert status["adaptive_max_sec"] > 0
+        assert status["active_remaining_sec"] is not None
+        assert status["queue_total_remaining_sec"] >= 0
+    finally:
+        gate.set()
 
 
 def test_http_status_populates_active_scan_fields(tmp_path, monkeypatch):

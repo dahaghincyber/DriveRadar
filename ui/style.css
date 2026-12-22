@@ -1,4 +1,4 @@
-/* DriveRadar v3.4.1 - WinkAPI-inspired calm indigo-violet dashboard UI */
+/* DriveRadar v3.4.2 - WinkAPI-inspired calm indigo-violet dashboard UI */
 
 @font-face {
   font-family: "Vazirmatn";
@@ -1021,6 +1021,8 @@ html[data-theme="light"] .summary-ico { color: var(--accent); }
 }
 
 .summary-metric-val {
+  align-self: flex-start;
+  max-width: 100%;
   font-size: 1.25rem;
   font-weight: 800;
   color: var(--text);
@@ -1526,6 +1528,10 @@ html[data-theme="light"] .tab-btn.active { color: var(--accent-deep); }
   font-variant-numeric: tabular-nums;
 }
 .tab-btn.active .tab-count { color: var(--accent-vivid); }
+html[data-theme="light"] .tab-btn.active .tab-count {
+  background: rgba(124, 58, 237, 0.14);
+  color: var(--accent-deep);
+}
 
 .findings-panel { min-height: 140px; }
 .finding-card {
@@ -1554,7 +1560,7 @@ html[data-theme="light"] .tab-btn.active { color: var(--accent-deep); }
 }
 .path-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   padding: 6px 0;
   font-size: 0.8rem;
@@ -1562,6 +1568,7 @@ html[data-theme="light"] .tab-btn.active { color: var(--accent-deep); }
   text-align: left;
   word-break: break-all;
 }
+.path-row > .btn { flex-shrink: 0; }
 .path-row .path-badges { display: flex; gap: 4px; flex: none; flex-wrap: wrap; }
 .path-row.master .path-text { color: var(--ok); }
 .path-row.other .path-text { color: var(--text); }
@@ -1575,14 +1582,33 @@ html[data-theme="light"] .tab-btn.active { color: var(--accent-deep); }
   border: 1px dashed var(--line);
   border-radius: var(--radius-card);
 }
+.findings-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+.map-truncate-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+  border-radius: var(--radius-control);
+  font-size: 0.82rem;
+}
 .risk-card { border-inline-start: 3px solid var(--danger); }
 
 /* ----------------------------------------------------------- AI Bridge */
 .ai-grid {
   display: grid;
-  grid-template-columns: 1fr 1.15fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 16px;
 }
+.ai-grid > .panel { min-width: 0; }
 .plan-textarea {
   width: 100%;
   min-height: 170px;
@@ -1615,6 +1641,7 @@ html[dir="ltr"] .plan-textarea:placeholder-shown {
   color: #E4E2F0;
   font-size: 0.78rem;
   overflow: auto;
+  max-width: 100%;
   max-height: 280px;
   white-space: pre;
   direction: ltr;
@@ -1970,7 +1997,7 @@ html[dir="ltr"] .plan-textarea:placeholder-shown {
   border: 1px solid var(--line-soft);
   border-radius: 9px;
 }
-.shade-metric-val { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+.shade-metric-val { align-self: flex-start; max-width: 100%; font-size: 0.88rem; font-weight: 700; color: var(--text); }
 .shade-timeout-line {
   display: flex;
   align-items: center;

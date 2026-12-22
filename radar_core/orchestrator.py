@@ -1493,16 +1493,13 @@ class Orchestrator:
         with self._connect() as conn:
             batch = conn.execute("SELECT * FROM batches WHERE id = ?", (batch_id,)).fetchone()
             ops = conn.execute("SELECT id, status FROM operations WHERE batch_id = ?", (batch_id,)).fetchall()
-            op_ids = [r["id"] for r in ops]
-            total_files = 0
-            done_files = 0
-            if op_ids:
-                marks = ",".join("?" for _ in op_ids)
-                fr = conn.execute(
-                    f"SELECT status FROM operation_files WHERE op_id IN ({marks})", tuple(op_ids)
-                ).fetchall()
-                total_files = len(fr)
-                done_files = sum(1 for r in fr if r["status"] in ("done", "skipped"))
+            fr = conn.execute(
+                "SELECT of.status FROM operation_files of "
+                "JOIN operations o ON o.id = of.op_id WHERE o.batch_id = ?",
+                (batch_id,),
+            ).fetchall()
+            total_files = len(fr)
+            done_files = sum(1 for r in fr if r["status"] in ("done", "skipped"))
         return BatchRunResult(
             batch_id=batch_id,
             status=status,
