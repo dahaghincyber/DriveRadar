@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DriveRadar v3.6.0</title>
+  <title>DriveRadar v3.7.0</title>
   <script>
     (function () {
       try {
@@ -40,7 +40,7 @@
           </svg>
         </span>
         <span class="brand-name">DriveRadar</span>
-        <span class="brand-ver num-ltr">v3.6.0</span>
+        <span class="brand-ver num-ltr">v3.7.0</span>
       </div>
 
       <div class="sidebar-scroll">
@@ -385,7 +385,14 @@
           <div class="ai-grid">
             <div class="panel">
               <h2><span class="step-badge num-ltr">1</span> <span data-i18n="aiExportTitle">ساخت گزارش برای هوش مصنوعی</span></h2>
-              <p class="panel-desc" data-i18n="aiExportDesc">گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.</p>
+              <p class="panel-desc" data-i18n="aiExportDesc">یک بسته گزارش چندفایلی (یک فایل خلاصه اصلی + یک فایل جداگانه برای هر هارد) در پوشه انتخاب‌شده می‌سازد؛ شامل جدول ظرفیت، ماتریس تکراری‌های سطح پوشه، خوشه‌های مهم، دارایی‌های محافظت‌شده و درخواست سخت‌گیرانه.</p>
+              <div class="report-mode-block">
+                <div class="seg seg-wrap" id="reportModeSeg" role="group" aria-label="Report mode">
+                  <button type="button" class="active" data-report-mode="summary" data-i18n="reportModeSummary">خلاصه (مناسب هوش مصنوعی آنلاین)</button>
+                  <button type="button" data-report-mode="detailed" data-i18n="reportModeDetailed">مفصل (آرشیو کامل)</button>
+                </div>
+                <div class="helper-hint" id="reportModeHint" data-i18n="reportModeHint">در هر دو حالت، هر هارد یک فایل .txt جداگانه در پوشه گزارش دریافت می‌کند.</div>
+              </div>
               <div class="row wrap">
                 <button type="button" class="btn accent" id="exportBriefBtn">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -393,25 +400,33 @@
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  <span data-i18n="exportBrief">ساخت گزارش</span>
+                  <span data-i18n="exportBrief">ساخت گزارش در پوشه پیش‌فرض</span>
+                </button>
+                <button type="button" class="btn ghost" id="chooseFolderBriefBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    <line x1="12" y1="11" x2="12" y2="17"></line>
+                    <polyline points="9 14 12 11 15 14"></polyline>
+                  </svg>
+                  <span data-i18n="chooseFolderExport">انتخاب پوشه و ذخیره گزارش‌ها…</span>
+                </button>
+                <button type="button" class="btn ghost" id="revealBriefBtn" disabled>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    <circle cx="13" cy="13" r="2.5"></circle>
+                    <line x1="14.8" y1="14.8" x2="17.5" y2="17.5"></line>
+                  </svg>
+                  <span data-i18n="revealBrief">نمایش گزارش در پوشه</span>
                 </button>
                 <button type="button" class="btn ghost" id="copyBriefBtn">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                   </svg>
-                  <span data-i18n="copyBrief">کپی گزارش</span>
-                </button>
-                <button type="button" class="btn ghost" id="saveBriefBtn">
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                    <polyline points="7 3 7 8 15 8"></polyline>
-                  </svg>
-                  <span data-i18n="saveBriefAs">ذخیره به‌عنوان…</span>
+                  <span data-i18n="copyBrief">کپی گزارش خلاصه</span>
                 </button>
               </div>
-              <div class="meta-line" id="briefMeta"></div>
+              <div class="brief-meta-list" id="briefMeta"></div>
               <details class="brief-preview-wrap" id="briefPreviewWrap" hidden>
                 <summary data-i18n="briefPreview">پیش‌نمایش گزارش</summary>
                 <pre id="briefPreview" class="code-box"></pre>
@@ -468,7 +483,7 @@
       </main>
 
       <footer class="footer">
-        <span class="num-ltr">DriveRadar v3.6.0</span>
+        <span class="num-ltr">DriveRadar v3.7.0</span>
         <span aria-hidden="true">·</span>
         <span data-i18n="footerTagline">رادار آرشیو ویندوزی محلی · مجوز MIT · بدون نیاز به نصب ابزار جانبی</span>
       </footer>
@@ -844,7 +859,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.6.0</span></p>
+        <p class="about-brand">DriveRadar <span class="brand-ver num-ltr">v3.7.0</span></p>
         <p data-i18n="aboutP1">رادار آرشیو ویندوزی متن‌باز، سازمان‌دهنده با کمک هوش مصنوعی و هماهنگ‌کننده چند‌هاردی برای آرشیو ویدیو/رسانه.</p>
         <ul class="about-list">
           <li data-i18n="aboutP2">شناسه سخت‌افزاری هارد با شماره سریال والیوم ویندوز — هرگز بر اساس حرف درایو.</li>

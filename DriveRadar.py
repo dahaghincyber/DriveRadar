@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DriveRadar v3.6.0 - Entry Point.
+"""DriveRadar v3.7.0 - Entry Point.
 
 Starts a local HTTP server, opens a clean Edge/Chrome ``--app=`` desktop window
 and exposes native Windows Tk dialogs on the main thread. All core logic lives
@@ -47,7 +47,7 @@ from radar_core.radar_engine import (
     win_long_path,
 )
 
-APP_VERSION = "3.6.0"
+APP_VERSION = "3.7.0"
 
 
 def _code_dir() -> str:
@@ -227,6 +227,14 @@ class AppController:
         self.current_job: Dict[str, Any] = {}
         self.job_started_at: Optional[float] = None
         self._pending_analyze_serials: set = set()
+        # Active full SHA-256 verification intent (used to persist an exact,
+        # resumable ``paused_job`` when Step 2 is interrupted).
+        self._verify_targets: set = set()
+        self._verify_ignore_skip: bool = False
+        self._verify_active: bool = False
+        self.last_brief_dir: str = ""
+        self.last_brief_main_file: str = ""
+        self.last_brief_files: List[Dict[str, Any]] = []
 
         # Sequential scan queue (persisted in SQLite settings under "scan_queue").
         self.scan_queue: List[Dict[str, Any]] = []
@@ -375,11 +383,22 @@ class AppController:
         return job
 
     def _capture_paused_job(self) -> Dict[str, Any]:
-        """Build a persisted ``paused_job`` record from the active job + progress."""
+        """Build a persisted ``paused_job`` record from the active job + progress.
+
+        A pause raised while Step 2 (full SHA-256 verification) of an analyze /
+        verify_sha job is running must never degrade into ``job_type="scan"``:
+        that would make Resume re-walk every already-indexed folder. The exact
+        stage, target serials and skip-flag intent are preserved instead.
+        """
         with self.lock:
             job = dict(self.current_job or {})
             pct = float(self.percent or 0.0)
+            stage = str(self.stage or "")
             res = self.last_result
+            verify_targets = set(self._verify_targets or [])
+            verify_ignore_skip = bool(self._verify_ignore_skip)
+            verify_active = bool(self._verify_active)
+            scan_serials = set(self.scanning_serials or [])
         completed = total = None
         if isinstance(res, dict):
             completed = res.get("completed_files")
@@ -391,8 +410,13 @@ class AppController:
                     pass
         if not job.get("volume_serial") and isinstance(res, dict):
             job["volume_serial"] = res.get("volume_serial", "")
+        job_type = str(job.get("job_type", "scan") or "scan")
+        if job_type not in ("scan", "analyze", "verify_sha"):
+            # Any other background action (batch/csv/ffprobe/aibrief) is not
+            # resumable work; fall back to the drive scan intent.
+            job_type = "scan"
         record = {
-            "job_type": str(job.get("job_type", "scan")),
+            "job_type": job_type,
             "volume_serial": str(job.get("volume_serial", "") or ""),
             "display_name": job.get("display_name", ""),
             "letter": job.get("letter", ""),
@@ -402,7 +426,43 @@ class AppController:
             "total_files": int(total) if total is not None else None,
             "paused_at": datetime.now().isoformat(),
         }
+
+        if job_type in ("analyze", "verify_sha") or verify_active or self._is_sha_stage(stage):
+            # Step 2 (full SHA-256) pause: always persist an analysis-flavoured
+            # resume record so Resume never re-walks the already-indexed folders.
+            targets = sorted({str(s).upper() for s in verify_targets if str(s).strip()})
+            if not targets and job_type == "verify_sha":
+                serial = str(job.get("volume_serial") or "").strip().upper()
+                if serial:
+                    targets = [serial]
+            ignore_skip = verify_ignore_skip or job_type == "verify_sha"
+            record["job_type"] = "verify_sha" if targets else "analyze"
+            record["stage"] = stage or "Verifying full SHA-256"
+            record["target_serials"] = targets
+            record["ignore_skip_flag"] = bool(ignore_skip) if targets else False
+            if not record["volume_serial"] and len(targets) == 1:
+                record["volume_serial"] = targets[0]
+            elif len(targets) > 1 and str(record["volume_serial"]).upper() not in targets:
+                record["volume_serial"] = targets[0]
+            if isinstance(res, dict):
+                if res.get("verified_candidates") is not None:
+                    record["verified_candidates"] = int(res["verified_candidates"])
+                if res.get("total_candidates") is not None:
+                    record["total_candidates"] = int(res["total_candidates"])
+                elif record.get("total_files") is not None:
+                    record["total_candidates"] = int(record["total_files"])
+            if "verified_candidates" not in record:
+                record["verified_candidates"] = int(completed) if completed is not None else None
+            if "total_candidates" not in record:
+                record["total_candidates"] = int(total) if total is not None else None
+            return record
+
         return self._sync_paused_job_from_checkpoint(record) or record
+
+    @staticmethod
+    def _is_sha_stage(stage: str) -> bool:
+        s = (stage or "").strip().lower()
+        return "verifying full sha" in s or "verifying sha-256" in s
 
     def pause(self) -> Dict[str, Any]:
         """Gracefully pause the active scan/analyze job and persist resume state.
@@ -455,10 +515,28 @@ class AppController:
         if not job:
             return {"ok": True, "resumed": False}
         job_type = str(job.get("job_type", "scan"))
-        if job_type == "analyze":
-            self.start_analyze()
-        elif job_type == "verify_sha":
-            self.start_verify_sha(str(job.get("volume_serial") or ""))
+        target_serials = [
+            str(s).strip().upper()
+            for s in (job.get("target_serials") or [])
+            if str(s).strip()
+        ]
+        if not target_serials:
+            legacy_serial = str(job.get("volume_serial") or "").strip().upper()
+            if job_type in ("analyze", "verify_sha") and legacy_serial:
+                target_serials = [legacy_serial]
+        if job_type == "verify_sha":
+            # Resume DIRECTLY into targeted SHA-256 verification: no index_drive()
+            # re-walk, no reset to 0% — persisted hashes are pre-counted.
+            self.start_verify_sha(
+                target_serials[0] if target_serials else str(job.get("volume_serial") or ""),
+                target_serials=target_serials or None,
+                ignore_skip_flag=bool(job.get("ignore_skip_flag", True)),
+            )
+        elif job_type == "analyze":
+            self.start_analyze(
+                target_serials=target_serials or None,
+                ignore_skip_flag=bool(job.get("ignore_skip_flag", False)),
+            )
         else:
             self.start_scan(
                 path=job.get("path") or None,
@@ -1110,20 +1188,68 @@ class AppController:
                 live = drive_identity.list_drives()
             except Exception:
                 live = []
-        findings = self.engine.analyze_fleet(
-            online_drives=live,
-            large_folder_threshold=threshold_bytes,
-            cancel_event=self.cancel_event,
-            pause_event=self.pause_event,
-            progress_cb=progress_cb,
-            target_serials=target_serials,
-            ignore_skip_flag=ignore_skip_flag,
-            verify_sha=verify_sha,
-            verification_mode=verification_mode,
-            smart_sha_max_bytes=smart_sha_max_bytes,
-        )
+        with self.lock:
+            self._verify_targets = {str(s).upper() for s in (target_serials or []) if str(s).strip()}
+            self._verify_ignore_skip = bool(ignore_skip_flag)
+            self._verify_active = bool(verify_sha)
+        try:
+            findings = self.engine.analyze_fleet(
+                online_drives=live,
+                large_folder_threshold=threshold_bytes,
+                cancel_event=self.cancel_event,
+                pause_event=self.pause_event,
+                progress_cb=progress_cb,
+                target_serials=target_serials,
+                ignore_skip_flag=ignore_skip_flag,
+                verify_sha=verify_sha,
+                verification_mode=verification_mode,
+                smart_sha_max_bytes=smart_sha_max_bytes,
+            )
+        finally:
+            with self.lock:
+                self._verify_targets = set()
+                self._verify_ignore_skip = False
+                self._verify_active = False
+        if isinstance(getattr(findings, "verified_candidates", None), int):
+            with self.lock:
+                self.last_result = {
+                    "verified_candidates": findings.verified_candidates,
+                    "total_candidates": findings.total_candidates,
+                    "paused": bool(findings.is_paused),
+                }
+        if findings.is_paused:
+            self._sync_paused_job_after_sha_pause(findings)
         self.findings = findings
         return findings
+
+    def _sync_paused_job_after_sha_pause(self, findings: RadarFindings) -> None:
+        """Persist final verified/total counts and the real progress percentage
+        into the saved ``paused_job`` once the SHA-256 worker has unwound."""
+        with self.lock:
+            job = self._paused_job
+            if not isinstance(job, dict):
+                return
+            updated = dict(job)
+            verified = int(getattr(findings, "verified_candidates", 0) or 0)
+            total = int(getattr(findings, "total_candidates", 0) or 0)
+            updated["verified_candidates"] = verified
+            updated["total_candidates"] = total
+            if self._is_sha_stage(self.stage):
+                updated["percent"] = round(float(self.percent or 0.0), 1)
+            elif total > 0:
+                updated["percent"] = round(
+                    min(80.0, 20.0 + 60.0 * (verified / max(1, total))), 1
+                )
+            updated["stage"] = self.stage or updated.get("stage") or "Verifying full SHA-256"
+            updated["paused_at"] = datetime.now().isoformat()
+            if updated.get("job_type") not in ("verify_sha", "analyze"):
+                targets = [
+                    str(s).strip().upper()
+                    for s in (updated.get("target_serials") or [])
+                    if str(s).strip()
+                ]
+                updated["job_type"] = "verify_sha" if targets else "analyze"
+        self._persist_paused_job(updated)
 
     def start_scan(self, path: Optional[str] = None, volume_serial: Optional[str] = None, resume: bool = False):
         drive_info, scan_path, serial = self._resolve_drive(volume_serial or "", path)
@@ -1213,9 +1339,13 @@ class AppController:
         self._run_scan_wrapper(serial, lambda: self._scan_job(serial, scan_path, drive_info, used_bytes, display_name, resume=resume))
         return {"ok": True, "volume_serial": serial, "path": scan_path, "queued": False}
 
-    def start_analyze(self):
+    def start_analyze(self, target_serials=None, ignore_skip_flag: bool = False):
         def job():
-            findings = self._analyze_now(progress_cb=self.set_progress)
+            findings = self._analyze_now(
+                progress_cb=self.set_progress,
+                target_serials=target_serials,
+                ignore_skip_flag=bool(ignore_skip_flag),
+            )
             return {"stats": findings.to_dict()["stats"]}
 
         self._run_bg(
@@ -1224,7 +1354,12 @@ class AppController:
             current_job={"job_type": "analyze", "display_name": "Analyze Fleet"},
         )
 
-    def start_verify_sha(self, volume_serial: str) -> Dict[str, Any]:
+    def start_verify_sha(
+        self,
+        volume_serial: str,
+        target_serials: Optional[List[str]] = None,
+        ignore_skip_flag: bool = True,
+    ) -> Dict[str, Any]:
         """Verify full SHA-256 only for ``volume_serial`` without re-walking folders.
 
         Clears ``skip_auto_sha`` for the drive, then runs targeted analysis
@@ -1238,9 +1373,14 @@ class AppController:
         self.catalog.set_drive_skip_auto_sha(serial, False)
         v_name = self._resolve_display_name(serial)
 
+        targets = {str(s).strip().upper() for s in (target_serials or []) if str(s).strip()}
+        targets.add(serial)
+
         def run_verify() -> Dict[str, Any]:
             findings = self._analyze_now(
-                target_serials={serial}, ignore_skip_flag=True, progress_cb=self.set_progress
+                target_serials=targets,
+                ignore_skip_flag=bool(ignore_skip_flag),
+                progress_cb=self.set_progress,
             )
             return {"stats": findings.to_dict()["stats"]}
 
@@ -1323,27 +1463,95 @@ class AppController:
             raise RuntimeError("Run Analyze Fleet first to generate radar findings.")
         return self.findings
 
-    def start_export_brief(self, output_path: Optional[str] = None, use_dialog: bool = False):
+    def _pick_report_folder(self, title: str = "Select folder for DriveRadar report bundle") -> Optional[str]:
+        """Open a native folder picker (tkinter.filedialog.askdirectory)."""
+        if self.dialog_dispatcher:
+            return self.dialog_dispatcher.request_dialog("folder", title=title)
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                root.attributes("-topmost", True)
+            except Exception:
+                pass
+            try:
+                chosen = filedialog.askdirectory(parent=root, title=title)
+            finally:
+                try:
+                    root.destroy()
+                except Exception:
+                    pass
+            return os.path.abspath(chosen) if chosen else None
+        except Exception:
+            return None
+
+    def start_export_brief(
+        self,
+        output_path: Optional[str] = None,
+        use_dialog: bool = False,
+        mode: str = "summary",
+        choose_folder: bool = False,
+        output_dir: Optional[str] = None,
+    ):
+        """Export the per-drive multi-file AI report bundle (summary or detailed)."""
         findings = self.require_findings()
-        if not output_path and use_dialog and self.dialog_dispatcher:
-            output_path = self.dialog_dispatcher.request_dialog(
-                "save_brief", title="Save DriveRadar AI Brief",
-                initialfile="DriveRadar_AI_Brief.txt",
-            )
-            if not output_path:
+        mode = (mode or "summary").strip().lower()
+        if mode not in ("summary", "detailed"):
+            raise ValueError(f"Unsupported report mode: {mode}")
+        target_dir = (output_dir or "").strip() or None
+        if choose_folder and not target_dir:
+            target_dir = self._pick_report_folder()
+            if not target_dir:
                 return {"cancelled": True}
-        res = ai_bridge.export_ai_brief(
-            self.engine, findings, output_path=output_path,
+        res = ai_bridge.export_brief_bundle(
+            self.engine,
+            findings,
+            mode=mode,
+            output_dir=target_dir,
+            app_dir=self.app_dir,
             calendar=self.settings.get("calendar", "shamsi"),
         )
-        self.last_brief_path = res["path"]
-        return {"path": res["path"], "bytes": res["bytes"]}
+        self.last_brief_dir = res["output_dir"]
+        self.last_brief_main_file = res["main_file"]
+        self.last_brief_files = res["files"]
+        self.last_brief_path = res["main_file"]
+        return res
 
-    def get_brief_text(self) -> str:
+    def get_brief_preview(self, mode: str = "summary") -> Dict[str, Any]:
+        """Return the compact summary brief text (used by Copy Brief)."""
         findings = self.require_findings()
-        return ai_bridge.build_ai_brief(
+        mode = (mode or "summary").strip().lower()
+        if mode == "detailed":
+            text = ai_bridge.build_detailed_overview(
+                self.engine, findings, calendar=self.settings.get("calendar", "shamsi")
+            )
+            return {"text": text, "path": self.last_brief_main_file or "", "mode": mode}
+        if (
+            self.last_brief_main_file
+            and os.path.basename(self.last_brief_main_file) == "00_Fleet_Summary_AI_Brief.txt"
+            and os.path.isfile(self.last_brief_main_file)
+        ):
+            try:
+                with open(self.last_brief_main_file, "r", encoding="utf-8", errors="replace") as fh:
+                    return {"text": fh.read(), "path": self.last_brief_main_file, "mode": "summary"}
+            except OSError:
+                pass
+        text = ai_bridge.build_summary_fleet_brief(
             self.engine, findings, calendar=self.settings.get("calendar", "shamsi")
         )
+        return {"text": text, "path": self.last_brief_main_file or "", "mode": "summary"}
+
+    def get_brief_text(self) -> str:
+        return self.get_brief_preview("summary")["text"]
+
+    def get_brief_reveal_path(self) -> str:
+        for p in (self.last_brief_main_file, self.last_brief_dir):
+            if p and os.path.exists(win_long_path(p)):
+                return p
+        raise RuntimeError("No report bundle has been exported yet.")
 
     def import_ai_plan(self, text: Optional[str] = None, path: Optional[str] = None) -> Dict:
         findings = self.require_findings()
@@ -1660,7 +1868,23 @@ class AppController:
         out = self.findings.to_dict()
         out["ai_validation"] = self.ai_validation.to_dict() if self.ai_validation else None
         out["last_brief_path"] = self.last_brief_path
+        out["last_brief_dir"] = self.last_brief_dir
+        out["last_brief_main_file"] = self.last_brief_main_file
+        out["last_brief_files"] = list(self.last_brief_files or [])
         return out
+
+
+def reveal_path_in_explorer(fp: str) -> None:
+    """Open Windows Explorer at ``fp`` (folder) or select the file."""
+    if os.name == "nt":
+        norm_fp = os.path.normpath(os.path.abspath(fp))
+        if os.path.isdir(win_long_path(fp)):
+            subprocess.Popen(["explorer.exe", norm_fp])
+        else:
+            subprocess.Popen(["explorer.exe", f"/select,{norm_fp}"])
+    else:
+        target = fp if os.path.isdir(fp) else os.path.dirname(fp)
+        subprocess.Popen(["xdg-open", target])
 
 
 def make_handler(ctrl: AppController):
@@ -1777,7 +2001,11 @@ def make_handler(ctrl: AppController):
                 if path == "/api/undo/list":
                     return self._send_json({"manifests": ctrl.orchestrator.list_manifests()})
                 if path == "/api/ai/brief-text":
-                    return self._send_json({"text": ctrl.get_brief_text(), "path": ctrl.last_brief_path})
+                    prev = ctrl.get_brief_preview("summary")
+                    return self._send_json({"text": prev["text"], "path": prev["path"]})
+                if path == "/api/ai/brief-preview":
+                    mode = (qs.get("mode") or ["summary"])[0]
+                    return self._send_json(ctrl.get_brief_preview(mode))
                 if path == "/api/ffprobe/status":
                     return self._send_json({"available": bool(find_ffprobe())})
                 if path == "/api/db/stats":
@@ -1932,9 +2160,17 @@ def make_handler(ctrl: AppController):
                     return self._send_json({"ok": True})
                 if path == "/api/ai/export-brief":
                     res = ctrl.start_export_brief(
-                        output_path=data.get("path"), use_dialog=bool(data.get("use_dialog", False))
+                        output_path=data.get("path"),
+                        use_dialog=bool(data.get("use_dialog", False)),
+                        mode=str(data.get("mode", "summary") or "summary"),
+                        choose_folder=bool(data.get("choose_folder", False)),
+                        output_dir=data.get("output_dir"),
                     )
                     return self._send_json({"ok": True, **res})
+                if path == "/api/ai/reveal-brief":
+                    fp = ctrl.get_brief_reveal_path()
+                    reveal_path_in_explorer(fp)
+                    return self._send_json({"ok": True, "path": fp})
                 if path == "/api/ai/import-plan":
                     res = ctrl.import_ai_plan(text=data.get("text"), path=data.get("path"))
                     return self._send_json({"ok": True, **res})
@@ -1965,15 +2201,7 @@ def make_handler(ctrl: AppController):
                         os.makedirs(ctrl.catalog.catalogs_dir, exist_ok=True)
                     if not fp or not os.path.exists(win_long_path(fp)):
                         raise RuntimeError("Path not found on this system.")
-                    if os.name == "nt":
-                        norm_fp = os.path.normpath(os.path.abspath(fp))
-                        if os.path.isdir(win_long_path(fp)):
-                            subprocess.Popen(["explorer.exe", norm_fp])
-                        else:
-                            subprocess.Popen(["explorer.exe", f"/select,{norm_fp}"])
-                    else:
-                        target = fp if os.path.isdir(fp) else os.path.dirname(fp)
-                        subprocess.Popen(["xdg-open", target])
+                    reveal_path_in_explorer(fp)
                     return self._send_json({"ok": True})
                 if path == "/api/save-text":
                     text = data.get("text", "")

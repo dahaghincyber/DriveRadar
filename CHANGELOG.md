@@ -3,6 +3,24 @@
 All notable changes to DriveRadar are documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.7.0] - 2026-12-27
+
+### Fixed
+- **SHA-256 Pause/Resume Restarting From 0%:** Fixed all three root causes so full SHA-256 verification resumes exactly where it stopped without re-walking folders or re-hashing verified files:
+  - **Shard-Safe `full_sha256` Persistence:** `CatalogDB.update_full_sha256(volume_serial, file_id, full_sha256, rel_path)` now always targets the exact per-drive shard selected by `volume_serial` (never guessing by `file_id` alone, since row ids restart at `1` in every `Catalog_*.db` shard) and falls back to `rel_path` when the row id drifted. Verified hashes are flushed every 25 files and immediately on pause/cancel/timeout/completion.
+  - **Exact `paused_job` Stage & Target Serials:** Pausing during Step 2 (`Verifying full SHA-256`) from `start_verify_sha()`, `start_analyze()`, or the post-scan analysis stage of `start_scan()` now always persists `job_type` as `verify_sha` (targeted) or `analyze` (fleet-wide) — never `scan` — together with `target_serials`, `ignore_skip_flag`, `percent`, `verified_candidates`, `total_candidates`, and `paused_at`. `POST /api/resume` resumes directly into targeted verification or fleet analysis without re-running `index_drive()`.
+  - **Pre-Counted Resume Progress:** `analyze_fleet()` splits all in-scope candidate files into `already_verified` and `pending_verify`, initializes `done`/`hashed_bytes` from persisted hashes, and emits the initial `Verifying full SHA-256` progress event at the previous percentage (e.g. `64.2%`) with a `Resuming…` detail instead of resetting to `0%`.
+
+### Added
+- **Per-Drive Multi-File AI Report Bundles with Summary vs. Detailed Modes:**
+  - **Summary Mode (`خلاصه — مناسب هوش مصنوعی آنلاین`, default):** Compact LLM-friendly bundle containing `00_Fleet_Summary_AI_Brief.txt` (capacity table, folder-level duplicate rollup matrix, top 200 high-impact clusters `>= 100 MB`, single-copy risks, protected Collect summary, top 30 trim/camera collisions, strict JSON system prompt, and per-drive file index) plus one `Drive_<SafeLabel>_<SerialShort>_Summary.txt` per scanned drive with a complete depth-3 breadth-first project tree (all top-level and second-level folders included, zero mid-drive truncation, 0-byte empty folders skipped, noisy tool/camera leaf folders collapsed into one count line) and drive-specific duplicate/unique/risk summaries.
+  - **Detailed Mode (`مفصل — آرشیو کامل بدون حذفیات`):** Zero-silent-truncation archive split into `00_Fleet_Overview_and_Prompt.txt`, `01_Duplicates_Major_100MB_Plus.txt`, `02_Duplicates_Under_100MB.txt`, `03_Trim_Collisions_Full.txt`, and `Drives/Drive_<SafeLabel>_<SerialShort>_Full_Tree.txt` with the 100% untruncated ASCII tree map for every drive (no 400-line cap).
+  - **Backend Endpoints:** `POST /api/ai/export-brief` now accepts `{"mode": "summary"|"detailed", "choose_folder": bool, "output_dir": str|None}` and can open a native Windows folder picker (`tkinter.filedialog.askdirectory`); returns `output_dir`, `main_file`, per-file `name`/`path`/`size_bytes`/`size_fmt`/`drive_label`, totals, and a preview capped at 120 KB. Added `GET /api/ai/brief-preview?mode=summary` (compact `00_Fleet_Summary_AI_Brief.txt` for instant Copy Brief) and `POST /api/ai/reveal-brief`.
+- **AI Brain Bridge UI Upgrades:** Added a segmented Summary/Detailed report mode selector with helper hint, four action buttons with unified outline SVG icons (`Export Report Bundle`, `Choose Folder & Export…`, `Reveal Report in Folder`, `Copy Summary Brief`), and a compact generated-file list with size badges under the buttons.
+
+### Changed
+- Version bumped to `v3.7.0`.
+
 ## [3.6.0] - 2026-12-22
 
 ### Added

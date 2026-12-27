@@ -1,4 +1,4 @@
-/* DriveRadar v3.6.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
+/* DriveRadar v3.7.0 - bilingual desktop web UI (vanilla JS, zero dependencies) */
 
 const ICONS = {
   radar: `<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="12" x2="17" y2="7"></line>`,
@@ -22,6 +22,10 @@ const ICONS = {
   link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>`,
   clock: `<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline>`,
   trash: `<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>`,
+  download: `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>`,
+  folderOpen: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><polyline points="9 14 12 11 15 14"></polyline>`,
+  reveal: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><circle cx="13" cy="13" r="2.5"></circle><line x1="14.8" y1="14.8" x2="17.5" y2="17.5"></line>`,
+  copy: `<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>`,
 };
 
 function iconSvg(name, size = 16, cls = "") {
@@ -147,8 +151,17 @@ const I18N = {
     aiTitle: "AI Brain Bridge",
     aiSubtitle: "Two-way copy/paste or file-upload workflow with any online LLM. Hard safety guardrails enforced.",
     aiExportTitle: "Export AI Brief",
-    aiExportDesc: "Generates a compact DriveRadar_AI_Brief.txt with fleet capacity, ASCII tree maps, duplicate clusters, protected assets and a strict prompt.",
-    exportBrief: "Export Brief", copyBrief: "Copy Brief", saveBriefAs: "Save As…", briefPreview: "Brief preview",
+    aiExportDesc: "Creates a multi-file report bundle (one main fleet summary + one separate .txt per drive) with capacity, folder-level duplicate matrix, top clusters, protected assets and a strict prompt.",
+    reportModeSummary: "Summary (LLM-Friendly)",
+    reportModeDetailed: "Detailed (Full Archive)",
+    reportModeHint: "In both modes, every drive gets its own separate .txt file inside the exported report folder.",
+    exportBrief: "Export Report Bundle",
+    chooseFolderExport: "Choose Folder & Export…",
+    revealBrief: "Reveal Report in Folder",
+    copyBrief: "Copy Summary Brief",
+    saveBriefAs: "Save As…", briefPreview: "Brief preview",
+    briefExported: "Report bundle saved to {path}",
+    briefRevealEmpty: "Export a report bundle first.",
     aiImportTitle: "Import AI Plan JSON",
     aiImportDesc: "Paste the LLM response containing a DriveRadar Plan JSON block (schema_version 1.0) or upload the file. Unsafe commands are rejected clearly.",
     uploadPlanFile: "Upload Plan File", validatePlan: "Validate Plan",
@@ -379,8 +392,16 @@ const I18N = {
     aiTitle: "مشاوره با هوش مصنوعی",
     aiSubtitle: "گردش کار دوطرفه کپی/جای‌گذاری یا بارگذاری فایل با هر LLM آنلاین و قوانین ایمنی سخت‌گیرانه.",
     aiExportTitle: "ساخت گزارش برای هوش مصنوعی",
-    aiExportDesc: "گزارش فشرده DriveRadar_AI_Brief.txt شامل جدول ظرفیت هاردها، نقشه‌های درختی ASCII، خلاصه خوشه‌های تکراری، دارایی‌های محافظت‌شده و یک درخواست سخت‌گیرانه را می‌سازد.",
-    exportBrief: "ساخت گزارش", copyBrief: "کپی گزارش", saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش گزارش",
+    aiExportDesc: "یک بسته گزارش چندفایلی (یک فایل خلاصه اصلی + یک فایل جداگانه برای هر هارد) در پوشه انتخاب‌شده می‌سازد؛ شامل جدول ظرفیت، ماتریس تکراری‌های سطح پوشه، خوشه‌های مهم، دارایی‌های محافظت‌شده و درخواست سخت‌گیرانه.",
+    reportModeSummary: "خلاصه (مناسب هوش مصنوعی آنلاین)",
+    reportModeDetailed: "مفصل (آرشیو کامل)",
+    reportModeHint: "در هر دو حالت، هر هارد یک فایل .txt جداگانه در پوشه گزارش دریافت می‌کند.",
+    exportBrief: "ساخت گزارش در پوشه پیش‌فرض",
+    chooseFolderExport: "انتخاب پوشه و ذخیره گزارش‌ها…",
+    revealBrief: "نمایش گزارش در پوشه",
+    copyBrief: "کپی گزارش خلاصه",
+    saveBriefAs: "ذخیره به‌عنوان…", briefPreview: "پیش‌نمایش گزارش",
+    briefRevealEmpty: "ابتدا یک بسته گزارش بسازید.",
     aiImportTitle: "ورود نقشه اقدام (JSON)",
     aiImportDesc: "پاسخ LLM شامل بلوک JSON نقشه اقدام DriveRadar را جای‌گذاری کنید یا فایل را بارگذاری کنید. دستورات ناامن واضح رد می‌شوند.",
     uploadPlanFile: "بارگذاری فایل نقشه", validatePlan: "بررسی و تایید نقشه",
@@ -512,6 +533,7 @@ const state = {
   activeTab: "clusters",
   briefMeta: null,
   briefText: "",
+  reportMode: "summary",
   wasBusy: false,
   pollTimer: null,
   connectedLost: false,
@@ -1673,6 +1695,17 @@ async function loadFindings() {
     const data = await api("/api/findings");
     state.findings = data;
     if (data.ai_validation) state.validation = data.ai_validation;
+    if (!state.briefMeta && data.last_brief_dir) {
+      state.briefMeta = {
+        dir: data.last_brief_dir || "",
+        main_file: data.last_brief_main_file || "",
+        files: data.last_brief_files || [],
+        total_bytes: (data.last_brief_files || []).reduce((s, f) => s + (f.size_bytes || 0), 0),
+        total_size_fmt: "",
+        mode: "summary",
+      };
+      renderBriefMeta();
+    }
     updateSummaryCard();
     renderFindings();
     renderPlanResult();
@@ -1887,28 +1920,82 @@ function renderFindings() {
 }
 
 /* ---------------------------------------------------------------- AI bridge */
+function updateRevealBriefButton() {
+  const btn = document.getElementById("revealBriefBtn");
+  if (!btn) return;
+  const ready = !!(state.briefMeta && (state.briefMeta.dir || state.briefMeta.main_file));
+  btn.disabled = !ready;
+}
+
 function renderBriefMeta() {
   const el = document.getElementById("briefMeta");
   if (!el) return;
-  if (state.briefMeta) {
-    el.innerHTML = `<span class="mono">${ltr(state.briefMeta.path || "")}</span> · ${numLtr(state.briefMeta.bytes ?? 0)} ${esc(t("bytesWord"))}`;
-  } else {
+  updateRevealBriefButton();
+  if (!state.briefMeta) {
     el.innerHTML = "";
+    return;
   }
+  const files = state.briefMeta.files || [];
+  const dirLine = state.briefMeta.dir
+    ? `<div class="brief-dir-line"><span class="mono">${ltr(state.briefMeta.dir)}</span></div>`
+    : "";
+  const rows = files.map(f => `<div class="brief-file-row">
+      <span class="brief-file-name mono">${esc(f.name || "")}</span>
+      <span class="brief-file-size badge dim num-ltr">${esc(f.size_fmt || "")}</span>
+    </div>`).join("");
+  const total = state.briefMeta.total_size_fmt
+    ? `<div class="brief-total-line">${esc(t("bytesWord"))}: <span class="num-ltr">${esc(state.briefMeta.total_size_fmt)}</span></div>`
+    : "";
+  el.innerHTML = `${dirLine}<div class="brief-files">${rows}</div>${total}`;
 }
 
-async function exportBrief(useDialog = false) {
+function renderReportModeSeg() {
+  const seg = document.getElementById("reportModeSeg");
+  if (!seg) return;
+  seg.querySelectorAll("button[data-report-mode]").forEach(b => {
+    b.classList.toggle("active", b.dataset.reportMode === state.reportMode);
+  });
+}
+
+async function exportBrief(chooseFolder = false) {
   try {
-    const res = await api("/api/ai/export-brief", { body: useDialog ? { use_dialog: true } : {} });
+    const body = { mode: state.reportMode || "summary" };
+    if (chooseFolder) body.choose_folder = true;
+    const res = await api("/api/ai/export-brief", { body });
     if (res.cancelled) return;
-    state.briefMeta = { path: res.path, bytes: res.bytes };
+    state.briefMeta = {
+      dir: res.output_dir || "",
+      main_file: res.main_file || "",
+      files: res.files || [],
+      total_bytes: res.total_bytes || 0,
+      total_size_fmt: res.total_size_fmt || "",
+      mode: res.mode || body.mode,
+    };
     renderBriefMeta();
-    toast(t("briefExported", { path: lri(res.path) }), "info", 6000);
+    if (res.preview) {
+      const wrap = document.getElementById("briefPreviewWrap");
+      const pre = document.getElementById("briefPreview");
+      if (wrap && pre) {
+        pre.textContent = res.preview;
+        wrap.hidden = false;
+      }
+    }
+    toast(t("briefExported", { path: lri(res.output_dir || res.main_file || "") }), "info", 7000);
+  } catch (e) { toastError(e); }
+}
+
+async function revealBrief() {
+  if (!state.briefMeta) {
+    toast(t("briefRevealEmpty"), "warn");
+    return;
+  }
+  try {
+    await api("/api/ai/reveal-brief", { body: {} });
   } catch (e) { toastError(e); }
 }
 
 async function loadBriefText(showPreview = false) {
-  const res = await api("/api/ai/brief-text");
+  const res = await api("/api/ai/brief-preview?mode=summary");
   state.briefText = res.text || "";
   if (showPreview && state.briefText) {
     const wrap = document.getElementById("briefPreviewWrap");
@@ -2529,6 +2616,7 @@ function renderAll() {
   renderFindings();
   renderPlanResult();
   renderBriefMeta();
+  renderReportModeSeg();
   applyStaticI18n();
   applyTheme();
   renderQueuePopover(state.status || {});
@@ -2855,8 +2943,18 @@ function wireEvents() {
 
   // AI bridge events
   document.getElementById("exportBriefBtn").addEventListener("click", () => exportBrief(false));
-  document.getElementById("saveBriefBtn").addEventListener("click", () => exportBrief(true));
+  document.getElementById("chooseFolderBriefBtn").addEventListener("click", () => exportBrief(true));
+  document.getElementById("revealBriefBtn").addEventListener("click", revealBrief);
   document.getElementById("copyBriefBtn").addEventListener("click", copyBrief);
+  const reportModeSeg = document.getElementById("reportModeSeg");
+  if (reportModeSeg) {
+    reportModeSeg.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-report-mode]");
+      if (!b) return;
+      state.reportMode = b.dataset.reportMode === "detailed" ? "detailed" : "summary";
+      renderReportModeSeg();
+    });
+  }
   document.getElementById("importPlanBtn").addEventListener("click", importPlan);
   document.getElementById("clearPlanBtn").addEventListener("click", () => {
     document.getElementById("planText").value = "";
@@ -3020,6 +3118,7 @@ async function init() {
   } catch (e) { }
   applyStaticI18n();
   applyTheme();
+  renderReportModeSeg();
   applyMainTab();
   await poll();
   await loadFindings();

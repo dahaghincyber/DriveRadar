@@ -313,7 +313,7 @@ def test_settings_persistence_and_validation(tmp_path: Path):
     s = ctrl.get_settings()
     assert s["verification_mode"] == "smart_hybrid"
     assert s["smart_sha_max_mb"] == 500.0
-    assert s["version"] == DriveRadar.APP_VERSION == "3.6.0"
+    assert s["version"] == DriveRadar.APP_VERSION == "3.7.0"
 
     updated = ctrl.update_settings({"verification_mode": "quick_hash", "smart_sha_max_mb": 250})
     assert updated["verification_mode"] == "quick_hash"

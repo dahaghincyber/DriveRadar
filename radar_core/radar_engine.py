@@ -85,6 +85,9 @@ DEFAULT_VERIFICATION_MODE = "smart_hybrid"
 DEFAULT_SMART_SHA_MAX_BYTES = 500 * 1024 * 1024  # 500 MB
 VALID_VERIFICATION_MODES = ("smart_hybrid", "quick_hash", "strict_sha256")
 ALLOWED_CLUSTER_VERIFICATIONS = ("full_sha256", "quick_hash_large", "quick_hash")
+# Verified full SHA-256 hashes are flushed to the per-drive shard every N files
+# (and always immediately on pause / cancel / timeout / completion).
+SHA_PERSIST_FLUSH_EVERY = 25
 
 
 class FileStallTimeoutError(Exception):
@@ -1694,55 +1697,82 @@ class CatalogDB:
 
     def update_full_sha256(
         self,
-        file_id: int,
-        sha256: str,
-        volume_serial: Optional[str] = None,
-        rel_path: Optional[str] = None,
-    ) -> None:
-        if not sha256:
-            return
-        if not file_id and not rel_path:
-            return
-        serial = (volume_serial or "").strip().upper()
-        if serial:
-            path = self._find_shard_path(serial)
-            if not path:
-                return
-            with self._lock, open_sqlite_connection(path) as conn:
-                if file_id:
-                    cur = conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
-                    if cur.rowcount == 0 and rel_path:
-                        conn.execute(
-                            "UPDATE files SET full_sha256 = ? WHERE volume_serial = ? AND rel_path = ?",
-                            (sha256, serial, rel_path),
-                        )
-                elif rel_path:
-                    conn.execute(
-                        "UPDATE files SET full_sha256 = ? WHERE volume_serial = ? AND rel_path = ?",
-                        (sha256, serial, rel_path),
+        volume_serial: str,
+        file_id: int = 0,
+        full_sha256: str = "",
+        rel_path: str = "",
+    ) -> bool:
+        """Persist a verified full SHA-256 hash inside the exact drive shard.
+
+        ``file_id`` is only unique *within* one per-drive shard (row ids restart at
+        1 in every ``Catalog_*.db``), so the volume serial must always select the
+        shard and every ``UPDATE`` must be constrained by it. ``rel_path`` is the
+        authoritative fallback when the row id drifted (re-index / resume).
+        Returns ``True`` when a row was updated and committed.
+        """
+        # Backward compatibility: legacy call style update_full_sha256(file_id, sha, ...)
+        if isinstance(volume_serial, int) and not isinstance(volume_serial, bool):
+            legacy_id = int(volume_serial)
+            legacy_sha = str(file_id or "")
+            legacy_serial = str(full_sha256 or "").strip().upper()
+            legacy_rel = str(rel_path or "")
+            volume_serial = legacy_serial  # type: ignore[assignment]
+            file_id = legacy_id  # type: ignore[assignment]
+            full_sha256 = legacy_sha  # type: ignore[assignment]
+            rel_path = legacy_rel  # type: ignore[assignment]
+
+        sha = str(full_sha256 or "").strip()
+        if not sha:
+            return False
+        try:
+            fid = int(file_id or 0)
+        except (TypeError, ValueError):
+            fid = 0
+        rel = str(rel_path or "").replace("\\", "/").strip()
+        serial = str(volume_serial or "").strip().upper()
+        if not serial or (fid <= 0 and not rel):
+            return False
+
+        path = self._find_shard_path(serial)
+        if not path:
+            return False
+        updated = False
+        with self._lock:
+            with open_sqlite_connection(path) as conn:
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                except sqlite3.DatabaseError:
+                    pass
+                if fid > 0:
+                    cur = conn.execute(
+                        "UPDATE files SET full_sha256 = ? "
+                        "WHERE id = ? AND volume_serial = ? AND (full_sha256 = '' OR full_sha256 IS NULL)",
+                        (sha, fid, serial),
                     )
+                    updated = cur.rowcount > 0
+                    if not updated:
+                        # Row already had a hash (resume) or id drifted: still make
+                        # sure the canonical value is stored for this exact row.
+                        cur = conn.execute(
+                            "UPDATE files SET full_sha256 = ? WHERE id = ? AND volume_serial = ?",
+                            (sha, fid, serial),
+                        )
+                        updated = cur.rowcount > 0
+                if not updated and rel:
+                    cur = conn.execute(
+                        "UPDATE files SET full_sha256 = ? "
+                        "WHERE volume_serial = ? AND rel_path = ? COLLATE NOCASE",
+                        (sha, serial, rel),
+                    )
+                    updated = cur.rowcount > 0
                 conn.execute(
                     "UPDATE drives SET full_sha_count = "
                     "(SELECT COUNT(*) FROM files WHERE volume_serial = ? AND full_sha256 <> '') "
                     "WHERE volume_serial = ?",
                     (serial, serial),
                 )
-            return
-
-        # Backward-compat fallback when only a single shard exists.
-        shards = self._list_shard_paths()
-        if len(shards) == 1:
-            with self._lock, open_sqlite_connection(shards[0]) as conn:
-                row = conn.execute("SELECT volume_serial FROM files WHERE id = ?", (file_id,)).fetchone()
-                conn.execute("UPDATE files SET full_sha256 = ? WHERE id = ?", (sha256, file_id))
-                if row and row["volume_serial"]:
-                    s = row["volume_serial"]
-                    conn.execute(
-                        "UPDATE drives SET full_sha_count = "
-                        "(SELECT COUNT(*) FROM files WHERE volume_serial = ? AND full_sha256 <> '') "
-                        "WHERE volume_serial = ?",
-                        (s, s),
-                    )
+                conn.commit()
+        return updated
 
     def get_folders(self, volume_serial: Optional[str] = None) -> List[Dict]:
         if volume_serial is not None:
@@ -2888,19 +2918,33 @@ class RadarEngine:
                         if int(d.get("skip_auto_sha") or 0) == 1:
                             skip_serials.add(str(d["volume_serial"]).upper())
 
-                hash_needed: List[IndexedFile] = []
-                for group in sha_candidate_groups:
+                # Split ALL in-scope candidate files (including groups that are
+                # already fully verified from a previous/paused run) into
+                # already_verified (non-empty f.full_sha256 in SQLite) and
+                # pending_verify (empty f.full_sha256). Already-verified files
+                # are NEVER re-read, and pre-counting them makes the progress bar
+                # resume at the exact previous percentage instead of 0%.
+                scoped_files: List[IndexedFile] = []
+                for group in candidate_groups:
+                    if any(id(gf) in quick_promoted_file_ids for gf in group):
+                        continue
                     if target_serials_up is not None and not group_matches_target(group):
                         continue
-                    for f in group:
-                        if f.full_sha256:
+                    force_full_scope = ignore_skip_flag and group_matches_target(group)
+                    if not force_full_scope:
+                        tier = quick_tier_for(group)
+                        if tier is not None and not has_conflicting_known_sha(group):
                             continue
+                    for f in group:
                         if str(f.volume_serial).upper() in skip_serials:
                             continue
-                        if resolve_path(f):
-                            hash_needed.append(f)
-                total_candidate_bytes = sum(int(f.size or 0) for f in hash_needed)
-                total_candidates = len(hash_needed)
+                        scoped_files.append(f)
+                already_verified = [f for f in scoped_files if f.full_sha256]
+                hash_needed = [f for f in scoped_files if not f.full_sha256 and resolve_path(f)]
+                total_candidate_bytes = sum(int(f.size or 0) for f in already_verified) + sum(
+                    int(f.size or 0) for f in hash_needed
+                )
+                total_candidates = len(already_verified) + len(hash_needed)
 
                 # Adaptive SHA stage budget proportional ONLY to candidate bytes requiring full SHA-256.
                 agg_used = 0
@@ -2960,8 +3004,35 @@ class RadarEngine:
                         except Exception:
                             pass
 
-                done = 0
+                done = len(already_verified)
                 paused = False
+                # Pre-count persisted hashes so the bar resumes at the previous
+                # percentage instead of restarting at 0%.
+                hashed_bytes = sum(int(f.size or 0) for f in already_verified)
+                # Buffered, shard-aware persistence: hashes are flushed in batches
+                # of SHA_PERSIST_FLUSH_EVERY, and immediately on pause/cancel/end.
+                batch_sha: Dict[str, List[Tuple[int, str, str]]] = defaultdict(list)
+                newly_hashed = 0
+
+                def _flush_sha_batch(pending=batch_sha) -> None:
+                    for batch_serial, rows in list(pending.items()):
+                        for row_id, row_sha, row_rel in rows:
+                            try:
+                                self.catalog.update_full_sha256(batch_serial, row_id, row_sha, row_rel)
+                            except Exception:
+                                continue
+                        rows.clear()
+                    pending.clear()
+
+                # Pre-count every persisted hash so the bar resumes at the
+                # previous percentage (e.g. 64.2%) instead of restarting at 0%.
+                if progress_cb and total_candidates > 0:
+                    initial_pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                    progress_cb(
+                        "Verifying full SHA-256",
+                        min(80.0, initial_pct),
+                        f"{done:,} / {total_candidates:,} · Resuming…",
+                    )
                 for group in sha_candidate_groups:
                     if paused:
                         break
@@ -2980,8 +3051,10 @@ class RadarEngine:
                     for f in group:
                         if pause_event is not None and pause_event.is_set():
                             paused = True
+                            _flush_sha_batch()
                             break
                         if cancel_event is not None and cancel_event.is_set():
+                            _flush_sha_batch()
                             opt_out_cancelled(str(f.volume_serial))
                             return findings
                         if timed_out or time.time() > sha_deadline:
@@ -3012,15 +3085,18 @@ class RadarEngine:
                                 progress_bytes_cb=progress_bytes,
                             )
                             if sha is None:
+                                _flush_sha_batch()
                                 opt_out_cancelled(str(f.volume_serial))
                                 return findings
                             f.full_sha256 = sha
-                            self.catalog.update_full_sha256(
-                                f.file_id or 0,
-                                sha,
-                                volume_serial=f.volume_serial,
-                                rel_path=f.rel_path,
-                            )
+                            # Persist inside the EXACT drive shard (volume_serial),
+                            # never by file_id alone: ids restart at 1 per shard.
+                            # Buffered so hashes are flushed every 25 files AND
+                            # immediately on pause/cancel/completion.
+                            batch_sha[f.volume_serial.upper()].append((int(f.file_id or 0), sha, f.rel_path))
+                            newly_hashed += 1
+                            if newly_hashed % SHA_PERSIST_FLUSH_EVERY == 0:
+                                _flush_sha_batch()
                         except FileStallTimeoutError as exc:
                             findings.errors.append(f"Stall timeout on {exc.filepath}: file skipped, kept unverified.")
                             timeout_serials.add(f.volume_serial.upper())
@@ -3040,6 +3116,9 @@ class RadarEngine:
                         for f in group:
                             timeout_serials.add(f.volume_serial.upper())
 
+                    if timed_out:
+                        _flush_sha_batch()
+
                     if group_unverified:
                         unverified.append(
                             UnverifiedCluster(
@@ -3050,10 +3129,21 @@ class RadarEngine:
                             )
                         )
 
+                # Final flush: pause / cancel / timeout / completion must never
+                # lose an already-computed hash.
+                _flush_sha_batch()
+
                 if paused:
                     findings.is_paused = True
                     findings.verified_candidates = done
                     findings.total_candidates = total_candidates
+                    if progress_cb and total_candidates > 0:
+                        paused_pct = 20.0 + 60.0 * (hashed_bytes / max(1, total_candidate_bytes))
+                        progress_cb(
+                            "Verifying full SHA-256",
+                            min(80.0, paused_pct),
+                            f"{done:,} / {total_candidates:,} · Paused",
+                        )
 
                 if timed_out:
                     findings._timed_out = True
@@ -3218,7 +3308,7 @@ class RadarEngine:
             drives_by_serial, files, key_locations, content_key, large_folder_threshold
         )
 
-        if progress_cb:
+        if progress_cb and not findings.is_paused:
             progress_cb("Radar analysis complete", 100.0, "")
         return findings
 

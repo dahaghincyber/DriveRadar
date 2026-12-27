@@ -1,4 +1,4 @@
-/* DriveRadar v3.6.0 - WinkAPI-inspired calm indigo-violet dashboard UI */
+/* DriveRadar v3.7.0 - WinkAPI-inspired calm indigo-violet dashboard UI */
 
 @font-face {
   font-family: "Vazirmatn";
@@ -1678,6 +1678,29 @@ html[dir="ltr"] .plan-textarea:placeholder-shown {
   margin-top: 12px;
   padding: 6px 2px;
 }
+.report-mode-block { margin: 12px 0 14px; display: flex; flex-direction: column; gap: 8px; }
+.helper-hint { font-size: 0.78rem; color: var(--muted); line-height: 1.6; }
+.brief-meta-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.brief-dir-line { font-size: 0.76rem; color: var(--muted); word-break: break-all; }
+.brief-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+  background: var(--bg-2);
+  padding: 8px 10px;
+}
+.brief-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+}
+.brief-file-name { color: var(--text); overflow-wrap: anywhere; }
+.brief-file-size { flex-shrink: 0; }
+.brief-total-line { font-size: 0.76rem; color: var(--muted); }
 .plan-result { margin-top: 14px; }
 .validation-banner {
   display: flex;

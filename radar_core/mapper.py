@@ -12,6 +12,7 @@ Ports the legacy PowerShell mapping logic into a loop-protected iterative scanne
 from __future__ import annotations
 
 import os
+import re
 import stat as stat_module
 import threading
 import time
@@ -811,3 +812,154 @@ def collect_folder_records(root: Optional[TreeNode]) -> List[Dict]:
             }
         )
     return records
+
+
+# ---------------------------------------------------------------------------
+# Smart summary tree (depth-limited, breadth-first, noisy/empty collapsed)
+# ---------------------------------------------------------------------------
+
+NOISY_FOLDER_PATTERNS = (
+    "adobe premiere pro auto-save",
+    "audio previews",
+    "video previews",
+    "peak files",
+    "cacheclip",
+    "zoom00*",
+    "folder0*",
+    "m4root",
+    "avchd",
+    "bdmv",
+    "clipinf",
+    "thumbnl",
+    "nls",
+    "locales",
+)
+
+_TREE_LINE_RE = re.compile(
+    r"^(?P<prefix>(?:(?:│   |    ))*)(?:├── |└── )"
+    r"(?:\[[^\]]*\]\s*)?\((?P<size>[^)]*)\)\s*(?P<name>.*)$"
+)
+
+
+def is_noisy_folder_name(name: str) -> bool:
+    """True for noisy tool/camera cache leaf folders that should be collapsed."""
+    low = (name or "").strip().lower()
+    if not low:
+        return False
+    from fnmatch import fnmatchcase
+
+    for pat in NOISY_FOLDER_PATTERNS:
+        if pat == low:
+            return True
+        if "*" in pat or "?" in pat:
+            if fnmatchcase(low, pat):
+                return True
+        elif pat in low:
+            # e.g. "Adobe Premiere Pro Audio Previews" contains "audio previews"
+            return True
+    return False
+
+
+def _parse_fmt_size(text: str) -> int:
+    raw = (text or "").strip()
+    if not raw:
+        return 0
+    parts = raw.split()
+    try:
+        val = float(parts[0])
+    except (ValueError, IndexError):
+        return 0
+    unit = (parts[1] if len(parts) > 1 else "B").upper()
+    mult = {"B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4, "PB": 1024 ** 5}.get(unit, 1)
+    return int(val * mult)
+
+
+def tree_from_tree_map(tree_map: str) -> Optional[TreeNode]:
+    """Reconstruct a lightweight ``TreeNode`` hierarchy from rendered ASCII lines."""
+    if not tree_map or not tree_map.strip():
+        return None
+    root = TreeNode(name="", full_path="")
+    stack: Dict[int, TreeNode] = {0: root}
+    for line in tree_map.splitlines():
+        m = _TREE_LINE_RE.match(line)
+        if not m:
+            continue
+        prefix = m.group("prefix") or ""
+        depth = (len(prefix) // 4) + 1
+        size = _parse_fmt_size(m.group("size"))
+        node = TreeNode(
+            name=(m.group("name") or "").strip(),
+            full_path="",
+            size=size,
+            file_count=1 if size > 0 else 0,
+        )
+        parent = stack.get(depth - 1, root)
+        parent.children.append(node)
+        stack[depth] = node
+        for k in [k for k in stack if k > depth]:
+            del stack[k]
+    return root
+
+
+def render_summary_tree(
+    tree,
+    calendar: str = "shamsi",
+    max_depth: int = 3,
+) -> str:
+    """Render a compact breadth-first project tree for online-LLM briefs.
+
+    * Breadth-first order guarantees EVERY top-level and second-level folder is
+      included with zero mid-drive truncation.
+    * ``max_depth=3`` keeps root projects + two sub-levels.
+    * 0-byte empty folders are skipped.
+    * Noisy tool/camera leaf folders are collapsed into one summary count line.
+    """
+    if tree is None:
+        return ""
+    if isinstance(tree, str):
+        root = tree_from_tree_map(tree)
+    else:
+        root = tree
+    if root is None or not root.children:
+        return ""
+
+    from collections import deque
+
+    queue: deque = deque()
+    for child in sorted(root.children, key=lambda n: n.name.lower()):
+        queue.append((child, 1))
+
+    lines: List[str] = []
+    noisy_count = 0
+    noisy_names: List[str] = []
+    empty_count = 0
+    while queue:
+        node, depth = queue.popleft()
+        if depth > max_depth:
+            continue
+        if is_noisy_folder_name(node.name):
+            noisy_count += 1
+            if len(noisy_names) < 8:
+                noisy_names.append(node.name)
+            continue
+        if int(node.size or 0) <= 0 and int(node.file_count or 0) <= 0:
+            empty_count += 1
+            continue
+        indent = "    " * (depth - 1)
+        label = _date_label(node, calendar)
+        lines.append(f"{indent}├── {label} ({format_size(node.size)}) {node.name}")
+        if depth < max_depth and not node.folded:
+            for child in sorted(node.children, key=lambda n: n.name.lower()):
+                queue.append((child, depth + 1))
+
+    if noisy_count or empty_count:
+        parts: List[str] = []
+        if noisy_count:
+            sample = ", ".join(noisy_names)
+            if noisy_count > len(noisy_names):
+                sample += ", …"
+            parts.append(f"{noisy_count} noisy tool/camera folder(s) collapsed: {sample}")
+        if empty_count:
+            parts.append(f"{empty_count} empty 0-byte folder(s) skipped")
+        lines.append("... (" + "; ".join(parts) + ")")
+    return "\n".join(lines)

@@ -17,6 +17,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from fnmatch import fnmatch
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import mapper
@@ -29,6 +30,8 @@ from .radar_engine import (
     RadarFindings,
     format_size,
     norm_path_key,
+    format_serial_short,
+    sanitize_drive_label,
 )
 
 SCHEMA_VERSION = "1.0"
@@ -265,8 +268,13 @@ def build_ai_brief(
     lines.append("=" * 72)
     lines.append("## 7. STRICT SYSTEM PROMPT FOR THE ONLINE AI")
     lines.append("=" * 72)
-    lines.extend(
-        [
+    lines.extend(strict_prompt_lines())
+    return "\n".join(lines) + "\n"
+
+
+def strict_prompt_lines() -> List[str]:
+    """Return the strict, non-negotiable system prompt given to the online AI."""
+    return [
             "You are DriveRadar's archival planning assistant for Windows video/media archives.",
             "Read the fleet table, tree maps, duplicate clusters, protected assets and warnings above.",
             "Return TWO things:",
@@ -297,8 +305,6 @@ def build_ai_brief(
             "",
             "Return the human advice first, then the DriveRadar Plan JSON code block.",
         ]
-    )
-    return "\n".join(lines) + "\n"
 
 
 def export_ai_brief(
@@ -317,6 +323,699 @@ def export_ai_brief(
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     return {"path": out, "content": text, "bytes": len(text.encode("utf-8"))}
+
+
+# ---------------------------------------------------------------------------
+# Multi-file report bundles (Summary vs Detailed)
+# ---------------------------------------------------------------------------
+
+SUMMARY_MAJOR_CLUSTER_MIN_BYTES = 100 * 1024 * 1024  # 100 MB
+SUMMARY_TOP_CLUSTERS = 200
+SUMMARY_TOP_COLLISIONS = 30
+SUMMARY_TREE_MAX_DEPTH = 3
+BRIEF_PREVIEW_MAX_BYTES = 120 * 1024  # 120 KB preview cap for the browser UI
+SUMMARY_MAX_DUPS_PER_CLUSTER = 50
+
+
+def _top_folder(rel_path: str) -> str:
+    rel = (rel_path or "").replace("\\", "/").strip("/")
+    if "/" in rel:
+        return rel.split("/", 1)[0]
+    return "(root)"
+
+
+def _serial_short_safe(serial: str) -> str:
+    cleaned = "".join(ch for ch in (serial or "").upper() if ch.isalnum())
+    return cleaned[:8] or "SERIAL"
+
+
+def drive_file_stem(label: str, serial: str) -> str:
+    """Return ``Drive_<SafeLabel>_<SerialShort>`` used for per-drive report files."""
+    safe = sanitize_drive_label(label or "", serial)
+    return f"Drive_{safe}_{_serial_short_safe(serial)}"
+
+
+def _drive_label(drive: Dict[str, Any]) -> str:
+    serial = str(drive.get("volume_serial", "") or "").upper()
+    label = (drive.get("label") or "").strip()
+    return label or serial or "(no label)"
+
+
+def _capacity_lines(drives: List[Dict[str, Any]]) -> List[str]:
+    lines = [
+        "| Drive Label | Volume Serial | Total | Used | Free | Files | Last Scan |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for d in drives:
+        used = max(0, int(d.get("total_bytes", 0)) - int(d.get("free_bytes", 0)))
+        lines.append(
+            "| {label} | {serial} | {total} | {used} | {free} | {files} | {scan} |".format(
+                label=_drive_label(d),
+                serial=d.get("volume_serial", ""),
+                total=format_size(int(d.get("total_bytes", 0))),
+                used=format_size(used),
+                free=format_size(int(d.get("free_bytes", 0))),
+                files=int(d.get("file_count", 0)),
+                scan=(d.get("last_scan_at", "") or "")[:19].replace("T", " "),
+            )
+        )
+    return lines
+
+
+def compute_folder_duplicate_rollup(findings: RadarFindings) -> List[Dict[str, Any]]:
+    """Aggregate verified duplicate files by (master drive/top folder) <-> (dup drive/top folder)."""
+    groups: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
+    for c in findings.clusters:
+        if not c.verified:
+            continue
+        m = c.master
+        m_serial = str(m.volume_serial or "").upper()
+        m_label = (m.drive_label or m_serial or "(no label)").strip()
+        m_top = _top_folder(m.rel_path)
+        for cand in c.duplicates:
+            f = cand.file
+            d_serial = str(f.volume_serial or "").upper()
+            d_label = (f.drive_label or d_serial or "(no label)").strip()
+            d_top = _top_folder(f.rel_path)
+            key = (m_serial, m_top, d_serial, d_top)
+            g = groups.get(key)
+            if g is None:
+                g = {
+                    "master_drive": m_label,
+                    "master_serial": m_serial,
+                    "master_top_folder": m_top,
+                    "dup_drive": d_label,
+                    "dup_serial": d_serial,
+                    "dup_top_folder": d_top,
+                    "duplicate_file_count": 0,
+                    "reclaimable_bytes": 0,
+                    "samples": [],
+                }
+                groups[key] = g
+            g["duplicate_file_count"] += 1
+            if cand.can_quarantine:
+                g["reclaimable_bytes"] += int(f.size or 0)
+            if len(g["samples"]) < 3:
+                name = f.name or os.path.basename(f.rel_path or "")
+                if name and name not in g["samples"]:
+                    g["samples"].append(name)
+    rows = list(groups.values())
+    rows.sort(
+        key=lambda r: (
+            -int(r["reclaimable_bytes"]),
+            -int(r["duplicate_file_count"]),
+            r["master_drive"].lower(),
+            r["master_top_folder"].lower(),
+        )
+    )
+    return rows
+
+
+def _rollup_matrix_lines(rows: List[Dict[str, Any]]) -> List[str]:
+    lines = [
+        "| Master Drive | Master Top Folder | Duplicate Drive | Duplicate Top Folder | Files | Reclaimable | Sample Filenames |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    if not rows:
+        lines.append("| (none) | - | - | - | 0 | 0 B | - |")
+        return lines
+    for r in rows:
+        lines.append(
+            "| {md} | {mf} | {dd} | {df} | {cnt} | {rec} | {samples} |".format(
+                md=r["master_drive"],
+                mf=r["master_top_folder"],
+                dd=r["dup_drive"],
+                df=r["dup_top_folder"],
+                cnt=int(r["duplicate_file_count"]),
+                rec=format_size(int(r["reclaimable_bytes"])),
+                samples=", ".join(r.get("samples") or []) or "-",
+            )
+        )
+    return lines
+
+
+def _cluster_block_lines(c: DuplicateCluster, max_dups: Optional[int] = None) -> List[str]:
+    lines: List[str] = []
+    v_method = c.verification_method or c.verification
+    hash_part = f"sha256={c.sha256}" if c.sha256 else f"quick_hash={c.quick_hash}"
+    lines.append(
+        f"### CLUSTER {c.cluster_id} | size={format_size(c.size)} ({c.size} B) | "
+        f"{hash_part} | verification_method={v_method} | verified={c.verified} | "
+        f"reclaimable={format_size(c.reclaimable_bytes)}"
+    )
+    lines.append(
+        f"MASTER: {c.master.full_path}  [drive={c.master.volume_serial} label={c.master.drive_label}]"
+    )
+    dups = c.duplicates
+    shown = dups if max_dups is None else dups[:max_dups]
+    for cand in shown:
+        flags = []
+        if cand.is_collect:
+            flags.append("collect")
+        if cand.is_protected or not cand.can_quarantine:
+            flags.append("PROTECTED_DO_NOT_QUARANTINE")
+        lines.append(
+            f"DUPLICATE: {cand.file.full_path}  [drive={cand.file.volume_serial} "
+            f"label={cand.file.drive_label}] flags={','.join(flags) or 'quarantinable'}"
+        )
+    if max_dups is not None and len(dups) > max_dups:
+        lines.append(f"... ({len(dups) - max_dups} more duplicate file(s) in this cluster; see detailed archive mode)")
+    return lines
+
+
+def _collect_summary_lines(findings: RadarFindings) -> List[str]:
+    if not findings.unique_collect_assets:
+        return ["(none)"]
+    groups: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for a in findings.unique_collect_assets:
+        key = (str(a.file.volume_serial or "").upper(), a.folder or "(root)")
+        g = groups.setdefault(key, {"count": 0, "bytes": 0, "samples": [], "label": a.file.drive_label})
+        g["count"] += 1
+        g["bytes"] += int(a.file.size or 0)
+        if len(g["samples"]) < 3 and a.file.name not in g["samples"]:
+            g["samples"].append(a.file.name)
+    rows = sorted(groups.items(), key=lambda kv: (-kv[1]["bytes"], kv[0]))
+    lines: List[str] = []
+    for (serial, folder), g in rows:
+        label = g.get("label") or serial
+        lines.append(
+            f"- {label} [{serial}] :: {folder} — {g['count']} protected file(s), "
+            f"{format_size(g['bytes'])} (NEVER QUARANTINE; samples: {', '.join(g['samples']) or '-'})"
+        )
+    return lines
+
+
+def _single_copy_lines(findings: RadarFindings) -> List[str]:
+    if not findings.single_copy_folders:
+        return ["(none)"]
+    lines: List[str] = []
+    for fo in findings.single_copy_folders:
+        lines.append(
+            f"- {fo.rel_path}  [drive={fo.volume_serial} label={fo.drive_label} "
+            f"size={format_size(fo.size)} files={fo.file_count} backup=0%]"
+        )
+    return lines
+
+
+def _collision_line(coll: Any) -> str:
+    return (
+        f"- {coll.filename} | category={coll.category} | read_only=true | "
+        f"master(larger)={coll.master_file.full_path} [{format_size(coll.master_file.size)}] | "
+        f"other={coll.other_file.full_path} [{format_size(coll.other_file.size)}] | "
+        f"ratio={coll.size_ratio_pct}%"
+    )
+
+
+def _default_drive_index(drives: List[Dict[str, Any]], suffix: str, prefix: str = "") -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for d in drives:
+        serial = str(d.get("volume_serial", "") or "").upper()
+        label = _drive_label(d)
+        name = f"{prefix}{drive_file_stem(label, serial)}_{suffix}.txt"
+        out.append({"name": name, "drive_label": label, "volume_serial": serial, "size_fmt": ""})
+    return out
+
+
+def _drive_index_lines(index: List[Dict[str, Any]]) -> List[str]:
+    if not index:
+        return ["(no per-drive files)"]
+    lines: List[str] = []
+    for item in index:
+        size_part = f" ({item['size_fmt']})" if item.get("size_fmt") else ""
+        serial_part = f" [{item.get('volume_serial', '')}]" if item.get("volume_serial") else ""
+        lines.append(f"- {item['name']} — {item.get('drive_label', '')}{serial_part}{size_part}")
+    return lines
+
+
+def _drive_tree_summary(engine: RadarEngine, serial: str, calendar: str, max_depth: int = SUMMARY_TREE_MAX_DEPTH) -> str:
+    folders = engine.catalog.get_folders(serial)
+    if folders:
+        try:
+            root = mapper.tree_from_folder_records(folders)
+            if root is not None and root.children:
+                return mapper.render_summary_tree(root, calendar=calendar, max_depth=max_depth)
+        except Exception:
+            pass
+    tree_map = engine.catalog.get_tree_map(serial, calendar=calendar)
+    if not tree_map:
+        return ""
+    return mapper.render_summary_tree(tree_map, calendar=calendar, max_depth=max_depth)
+
+
+def _drive_full_tree(engine: RadarEngine, serial: str, calendar: str) -> str:
+    """Return the 100% untruncated ASCII tree map for one drive."""
+    folders = engine.catalog.get_folders(serial)
+    if folders:
+        try:
+            root = mapper.tree_from_folder_records(folders)
+            if root is not None and root.children:
+                rendered = mapper.render_tree(root, calendar=calendar)
+                if rendered:
+                    return rendered
+        except Exception:
+            pass
+    return engine.catalog.get_tree_map(serial, calendar=calendar) or ""
+
+
+def build_summary_fleet_brief(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    calendar: Optional[str] = None,
+    drive_file_index: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    """Build the compact ``00_Fleet_Summary_AI_Brief.txt`` (LLM-friendly)."""
+    cal = calendar or engine.catalog.get_setting("calendar", "shamsi") or "shamsi"
+    drives = engine.catalog.list_drives()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if drive_file_index is None:
+        drive_file_index = _default_drive_index(drives, "Summary")
+
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append("DRIVERADAR AI BRIEF — SUMMARY MODE  |  schema_version: 1.0")
+    lines.append(f"Generated: {now}  |  Calendar: {cal}  |  Mode: summary (LLM-friendly)")
+    lines.append("=" * 72)
+    lines.append("")
+
+    lines.append("## 1. FLEET CAPACITY TABLE")
+    lines.extend(_capacity_lines(drives))
+    lines.append("")
+
+    lines.append("## 2. FOLDER-LEVEL DUPLICATE ROLLUP MATRIX")
+    lines.append("Verified duplicate files grouped by master/duplicate drive + top-level folder (sorted by reclaimable size).")
+    lines.extend(_rollup_matrix_lines(compute_folder_duplicate_rollup(findings)))
+    lines.append("")
+
+    lines.append("## 3. HIGH-IMPACT INDIVIDUAL CLUSTERS (>= 100 MB, top 200)")
+    verified = [c for c in findings.clusters if c.verified]
+    major = sorted(
+        [c for c in verified if int(c.size) >= SUMMARY_MAJOR_CLUSTER_MIN_BYTES],
+        key=lambda c: (-c.reclaimable_bytes, -c.size, c.cluster_id),
+    )
+    top_clusters = major[:SUMMARY_TOP_CLUSTERS]
+    if not top_clusters:
+        lines.append("(no verified clusters >= 100 MB)")
+    for c in top_clusters:
+        lines.append("")
+        lines.extend(_cluster_block_lines(c, max_dups=SUMMARY_MAX_DUPS_PER_CLUSTER))
+    remaining = major[SUMMARY_TOP_CLUSTERS:] + [
+        c for c in verified if int(c.size) < SUMMARY_MAJOR_CLUSTER_MIN_BYTES
+    ]
+    if remaining:
+        rem_bytes = sum(c.reclaimable_bytes for c in remaining)
+        lines.append("")
+        lines.append(
+            f"... {len(remaining)} smaller/remaining verified cluster(s) (< 100 MB or beyond top "
+            f"{SUMMARY_TOP_CLUSTERS}) summarized: reclaimable={format_size(rem_bytes)}. "
+            "See detailed archive mode for every individual record."
+        )
+    lines.append("")
+
+    lines.append("## 4. SINGLE-COPY HIGH-RISK FOLDERS (zero backup on any other drive)")
+    lines.extend(_single_copy_lines(findings))
+    lines.append("")
+
+    lines.append("## 5. PROTECTED COLLECT ASSETS (summary by folder)")
+    lines.extend(_collect_summary_lines(findings))
+    lines.append("")
+
+    lines.append("## 6. SUSPECTED TRIMMED CLIPS & CAMERA COLLISIONS (top 30 largest, READ-ONLY)")
+    if not findings.suspected_collisions:
+        lines.append("(none)")
+    else:
+        for coll in findings.suspected_collisions[:SUMMARY_TOP_COLLISIONS]:
+            lines.append(_collision_line(coll))
+        if len(findings.suspected_collisions) > SUMMARY_TOP_COLLISIONS:
+            lines.append(
+                f"... ({len(findings.suspected_collisions) - SUMMARY_TOP_COLLISIONS} more collision(s) omitted; "
+                "see detailed archive mode)"
+            )
+    lines.append("")
+
+    lines.append("## 7. PER-DRIVE SUMMARY FILES INDEX (each drive has its own .txt file)")
+    lines.extend(_drive_index_lines(drive_file_index))
+    lines.append("")
+
+    lines.append("=" * 72)
+    lines.append("## 8. STRICT SYSTEM PROMPT FOR THE ONLINE AI")
+    lines.append("=" * 72)
+    lines.extend(strict_prompt_lines())
+    return "\n".join(lines) + "\n"
+
+
+def build_drive_summary_brief(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    drive: Dict[str, Any],
+    calendar: Optional[str] = None,
+) -> str:
+    """Build one ``Drive_<SafeLabel>_<SerialShort>_Summary.txt`` file."""
+    cal = calendar or engine.catalog.get_setting("calendar", "shamsi") or "shamsi"
+    serial = str(drive.get("volume_serial", "") or "").upper()
+    label = _drive_label(drive)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append(f"DRIVERADAR DRIVE SUMMARY — {label}  [{serial}]")
+    lines.append(f"Generated: {now}  |  Calendar: {cal}  |  Depth: {SUMMARY_TREE_MAX_DEPTH}")
+    lines.append("=" * 72)
+    used = max(0, int(drive.get("total_bytes", 0)) - int(drive.get("free_bytes", 0)))
+    lines.append(
+        f"Capacity: total={format_size(int(drive.get('total_bytes', 0)))} "
+        f"used={format_size(used)} free={format_size(int(drive.get('free_bytes', 0)))} "
+        f"files={int(drive.get('file_count', 0))} root={drive.get('root_path', '')}"
+    )
+    lines.append("")
+
+    lines.append("## 1. SMART PROJECT TREE (depth 3, breadth-first, noisy/empty collapsed)")
+    tree_text = _drive_tree_summary(engine, serial, cal, SUMMARY_TREE_MAX_DEPTH)
+    lines.append(tree_text if tree_text else "(empty tree map)")
+    lines.append("")
+
+    lines.append("## 2. DRIVE DUPLICATE SUMMARY")
+    drive_clusters: List[Tuple[DuplicateCluster, int, int]] = []
+    for c in findings.clusters:
+        if not c.verified:
+            continue
+        dups_here = [d for d in c.duplicates if str(d.file.volume_serial or "").upper() == serial]
+        master_here = str(c.master.volume_serial or "").upper() == serial
+        if master_here or dups_here:
+            reclaim_here = sum(int(d.file.size or 0) for d in dups_here if d.can_quarantine)
+            drive_clusters.append((c, len(dups_here), reclaim_here))
+    if not drive_clusters:
+        lines.append("(no verified duplicate clusters involving this drive)")
+    else:
+        total_dup_files = sum(n for _, n, _ in drive_clusters)
+        total_reclaim = sum(r for _, _, r in drive_clusters)
+        lines.append(
+            f"Involved in {len(drive_clusters)} verified cluster(s); duplicate files on this drive: "
+            f"{total_dup_files}; reclaimable here: {format_size(total_reclaim)}."
+        )
+        drive_clusters.sort(key=lambda t: (-t[2], -t[0].size, t[0].cluster_id))
+        for c, n_here, reclaim_here in drive_clusters[:25]:
+            lines.append(
+                f"- CLUSTER {c.cluster_id} | size={format_size(c.size)} | duplicates_on_this_drive={n_here} | "
+                f"reclaimable_here={format_size(reclaim_here)} | master={c.master.rel_path} "
+                f"[{c.master.volume_serial}]"
+            )
+        if len(drive_clusters) > 25:
+            lines.append(f"... ({len(drive_clusters) - 25} more cluster(s) involving this drive)")
+    lines.append("")
+
+    lines.append("## 3. PROTECTED COLLECT ASSETS ON THIS DRIVE")
+    assets = [a for a in findings.unique_collect_assets if str(a.file.volume_serial or "").upper() == serial]
+    if not assets:
+        lines.append("(none)")
+    else:
+        by_folder: Dict[str, List[Any]] = {}
+        for a in assets:
+            by_folder.setdefault(a.folder or "(root)", []).append(a)
+        for folder, items in sorted(by_folder.items(), key=lambda kv: -sum(x.file.size for x in kv[1])):
+            total = sum(int(x.file.size or 0) for x in items)
+            lines.append(f"- {folder}: {len(items)} protected file(s), {format_size(total)} (NEVER QUARANTINE)")
+    lines.append("")
+
+    lines.append("## 4. SINGLE-COPY HIGH-RISK FOLDERS ON THIS DRIVE")
+    scoped = [fo for fo in findings.single_copy_folders if str(fo.volume_serial or "").upper() == serial]
+    if not scoped:
+        lines.append("(none)")
+    else:
+        for fo in scoped:
+            lines.append(
+                f"- {fo.rel_path} — {format_size(fo.size)}, {fo.file_count} files, backup=0%"
+            )
+    lines.append("")
+
+    lines.append("## 5. TRIM / CAMERA COLLISIONS INVOLVING THIS DRIVE")
+    colls = [
+        c for c in findings.suspected_collisions
+        if str(c.master_file.volume_serial or "").upper() == serial
+        or str(c.other_file.volume_serial or "").upper() == serial
+    ]
+    if not colls:
+        lines.append("(none)")
+    else:
+        for coll in colls[:15]:
+            lines.append(_collision_line(coll))
+        if len(colls) > 15:
+            lines.append(f"... ({len(colls) - 15} more collision(s) involving this drive)")
+    return "\n".join(lines) + "\n"
+
+
+def build_detailed_overview(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    calendar: Optional[str] = None,
+    detailed_index: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    cal = calendar or engine.catalog.get_setting("calendar", "shamsi") or "shamsi"
+    drives = engine.catalog.list_drives()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append("DRIVERADAR AI BRIEF — DETAILED ARCHIVE OVERVIEW  |  schema_version: 1.0")
+    lines.append(f"Generated: {now}  |  Calendar: {cal}  |  Mode: detailed (zero silent truncation)")
+    lines.append("=" * 72)
+    lines.append("")
+
+    lines.append("## 1. FLEET CAPACITY TABLE")
+    lines.extend(_capacity_lines(drives))
+    lines.append("")
+
+    lines.append("## 2. FOLDER-LEVEL DUPLICATE ROLLUP MATRIX")
+    lines.extend(_rollup_matrix_lines(compute_folder_duplicate_rollup(findings)))
+    lines.append("")
+
+    lines.append("## 3. PROTECTED UNIQUE ASSETS INSIDE COLLECT/CLEANUP FOLDERS")
+    if not findings.unique_collect_assets:
+        lines.append("(none)")
+    for a in findings.unique_collect_assets:
+        lines.append(
+            f"- PROTECTED UNIQUE: {a.file.full_path}  [drive={a.file.volume_serial} "
+            f"size={format_size(a.file.size)}]  NEVER QUARANTINE — rescue/backup only"
+        )
+    lines.append("")
+
+    lines.append("## 4. SINGLE-COPY HIGH-RISK FOLDERS (zero backup on any other drive)")
+    lines.extend(_single_copy_lines(findings))
+    lines.append("")
+
+    lines.append("## 5. BUNDLE FILE INDEX")
+    if detailed_index:
+        lines.extend(_drive_index_lines(detailed_index))
+    else:
+        lines.append("- 01_Duplicates_Major_100MB_Plus.txt")
+        lines.append("- 02_Duplicates_Under_100MB.txt")
+        lines.append("- 03_Trim_Collisions_Full.txt")
+        lines.append("- Drives/Drive_<SafeLabel>_<SerialShort>_Full_Tree.txt (one per drive)")
+    lines.append("")
+
+    lines.append("=" * 72)
+    lines.append("## 6. STRICT SYSTEM PROMPT FOR THE ONLINE AI")
+    lines.append("=" * 72)
+    lines.extend(strict_prompt_lines())
+    return "\n".join(lines) + "\n"
+
+
+def build_duplicates_section(
+    findings: RadarFindings,
+    title: str,
+    min_bytes: Optional[int] = None,
+    max_bytes: Optional[int] = None,
+) -> str:
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append(title)
+    lines.append("=" * 72)
+    lines.append("")
+    selected: List[DuplicateCluster] = []
+    for c in findings.clusters:
+        if not c.verified:
+            continue
+        size = int(c.size)
+        if min_bytes is not None and size < min_bytes:
+            continue
+        if max_bytes is not None and size >= max_bytes:
+            continue
+        selected.append(c)
+    selected.sort(key=lambda c: (-c.size, -c.reclaimable_bytes, c.cluster_id))
+    if not selected:
+        lines.append("(none)")
+    for c in selected:
+        lines.append("")
+        lines.extend(_cluster_block_lines(c))
+    return "\n".join(lines) + "\n"
+
+
+def build_collisions_section(findings: RadarFindings) -> str:
+    lines: List[str] = []
+    lines.append("=" * 72)
+    lines.append("SUSPECTED TRIMMED CLIPS & CAMERA FILENAME COLLISIONS (READ-ONLY, FULL LIST)")
+    lines.append("=" * 72)
+    lines.append("")
+    if not findings.suspected_collisions:
+        lines.append("(none)")
+    for coll in findings.suspected_collisions:
+        lines.append(_collision_line(coll))
+    return "\n".join(lines) + "\n"
+
+
+def _write_text(path: str, text: str) -> int:
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return len(text.encode("utf-8"))
+
+
+def _bundle_file_entry(path: str, bundle_dir: str, drive_label: str = "Fleet", drive_serial: str = "") -> Dict[str, Any]:
+    size_bytes = os.path.getsize(path)
+    return {
+        "name": os.path.relpath(path, bundle_dir).replace("\\", "/"),
+        "path": path,
+        "size_bytes": int(size_bytes),
+        "size_fmt": format_size(size_bytes),
+        "drive_label": drive_label,
+        "volume_serial": drive_serial,
+    }
+
+
+def export_brief_bundle(
+    engine: RadarEngine,
+    findings: RadarFindings,
+    mode: str = "summary",
+    output_dir: Optional[str] = None,
+    app_dir: Optional[str] = None,
+    calendar: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Export the per-drive multi-file report bundle in ``summary`` or ``detailed`` mode."""
+    mode = (mode or "summary").strip().lower()
+    if mode not in ("summary", "detailed"):
+        raise ValueError(f"Unsupported report mode: {mode}")
+    cal = calendar or engine.catalog.get_setting("calendar", "shamsi") or "shamsi"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    base_dir = (
+        os.path.abspath(output_dir)
+        if output_dir
+        else os.path.join(os.path.abspath(app_dir or engine.app_dir), "reports")
+    )
+    folder_name = (
+        f"DriveRadar_Summary_{stamp}" if mode == "summary" else f"DriveRadar_Detailed_{stamp}"
+    )
+    bundle_dir = os.path.join(base_dir, folder_name)
+    os.makedirs(bundle_dir, exist_ok=True)
+    drives = engine.catalog.list_drives()
+
+    files: List[Dict[str, Any]] = []
+    main_name = (
+        "00_Fleet_Summary_AI_Brief.txt"
+        if mode == "summary"
+        else "00_Fleet_Overview_and_Prompt.txt"
+    )
+    main_path = os.path.join(bundle_dir, main_name)
+
+    if mode == "summary":
+        drive_entries: List[Dict[str, Any]] = []
+        for d in drives:
+            serial = str(d.get("volume_serial", "") or "").upper()
+            label = _drive_label(d)
+            content = build_drive_summary_brief(engine, findings, d, calendar=cal)
+            fname = f"{drive_file_stem(label, serial)}_Summary.txt"
+            fpath = os.path.join(bundle_dir, fname)
+            _write_text(fpath, content)
+            entry = _bundle_file_entry(fpath, bundle_dir, drive_label=label, drive_serial=serial)
+            drive_entries.append(entry)
+        index = [
+            {
+                "name": e["name"],
+                "drive_label": e["drive_label"],
+                "volume_serial": e["volume_serial"],
+                "size_fmt": e["size_fmt"],
+            }
+            for e in drive_entries
+        ]
+        main_content = build_summary_fleet_brief(
+            engine, findings, calendar=cal, drive_file_index=index
+        )
+        _write_text(main_path, main_content)
+        files.append(_bundle_file_entry(main_path, bundle_dir))
+        files.extend(drive_entries)
+    else:
+        major_text = build_duplicates_section(
+            findings,
+            "VERIFIED DUPLICATE CLUSTERS — MAJOR (>= 100 MB)",
+            min_bytes=SUMMARY_MAJOR_CLUSTER_MIN_BYTES,
+        )
+        small_text = build_duplicates_section(
+            findings,
+            "VERIFIED DUPLICATE CLUSTERS — UNDER 100 MB",
+            max_bytes=SUMMARY_MAJOR_CLUSTER_MIN_BYTES,
+        )
+        coll_text = build_collisions_section(findings)
+        p01 = os.path.join(bundle_dir, "01_Duplicates_Major_100MB_Plus.txt")
+        p02 = os.path.join(bundle_dir, "02_Duplicates_Under_100MB.txt")
+        p03 = os.path.join(bundle_dir, "03_Trim_Collisions_Full.txt")
+        _write_text(p01, major_text)
+        _write_text(p02, small_text)
+        _write_text(p03, coll_text)
+
+        drives_dir = os.path.join(bundle_dir, "Drives")
+        drive_entries = []
+        for d in drives:
+            serial = str(d.get("volume_serial", "") or "").upper()
+            label = _drive_label(d)
+            full_tree = _drive_full_tree(engine, serial, cal)
+            header = [
+                "=" * 72,
+                f"DRIVERADAR FULL TREE MAP — {label}  [{serial}]",
+                f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  |  Calendar: {cal}",
+                "100% UNTRUNCATED — every folder recorded by DriveRadar.",
+                "=" * 72,
+                "",
+            ]
+            content = "\n".join(header) + (full_tree if full_tree else "(empty tree map)") + "\n"
+            fname = f"{drive_file_stem(label, serial)}_Full_Tree.txt"
+            fpath = os.path.join(drives_dir, fname)
+            _write_text(fpath, content)
+            entry = _bundle_file_entry(fpath, bundle_dir, drive_label=label, drive_serial=serial)
+            drive_entries.append(entry)
+
+        index = [
+            {
+                "name": e["name"],
+                "drive_label": e["drive_label"],
+                "volume_serial": e["volume_serial"],
+                "size_fmt": e["size_fmt"],
+            }
+            for e in drive_entries
+        ]
+        overview = build_detailed_overview(engine, findings, calendar=cal, detailed_index=index)
+        _write_text(main_path, overview)
+
+        files.append(_bundle_file_entry(main_path, bundle_dir))
+        files.append(_bundle_file_entry(p01, bundle_dir))
+        files.append(_bundle_file_entry(p02, bundle_dir))
+        files.append(_bundle_file_entry(p03, bundle_dir))
+        files.extend(drive_entries)
+
+    total_bytes = sum(int(f["size_bytes"]) for f in files)
+    main_content = ""
+    try:
+        with open(main_path, "r", encoding="utf-8", errors="replace") as fh:
+            main_content = fh.read()
+    except OSError:
+        main_content = ""
+    preview = main_content.encode("utf-8")[:BRIEF_PREVIEW_MAX_BYTES].decode("utf-8", errors="ignore")
+    return {
+        "mode": mode,
+        "output_dir": bundle_dir,
+        "main_file": main_path,
+        "files": files,
+        "total_bytes": int(total_bytes),
+        "total_size_fmt": format_size(total_bytes),
+        "preview": preview,
+    }
 
 
 # ---------------------------------------------------------------------------
